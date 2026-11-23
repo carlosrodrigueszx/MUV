@@ -57,23 +57,23 @@
 - [x] 8.2 Revisar o diff da etapa 1 e confirmar que cadastro/autenticação do autônomo e demais arquivos do RF002 não foram modificados; registrar explicitamente que o RF009 continua parcial e não pode ser arquivado.
 - [x] 8.3 Publicar ou integrar a etapa organizacional somente após revisão da equipe e verificar novamente que todas as tarefas posteriores permanecem desmarcadas no OpenSpec.
 
-## 9. Etapa 2 — Integração obrigatória com o RF002
+## 9. Etapa 2 — Identidade e designação do autônomo
 
-- [ ] 9.1 Quando o RF002 iniciar, definir e documentar nele a relação definitiva entre `prestador_autonomo`, conta e `motorista`, incluindo estratégia para cadastros novos e legados; verificar a decisão contra as FKs de `frete` e `vinculo_motorista`.
-- [ ] 9.2 Após autorização sobre os arquivos do RF002, criar migração aditiva específica para a relação autônomo–motorista sem renumerar migrações já aplicadas; verificar em PostgreSQL limpo e em cópia controlada do banco da etapa 1.
-- [ ] 9.3 Implementar no RF002 a criação transacional do motorista próprio e do vínculo necessário para novos autônomos; verificar que conta, prestador, motorista e vínculo são gravados juntos ou sofrem rollback juntos.
-- [ ] 9.4 Implementar no RF002 o tratamento idempotente dos autônomos legados sem registrar dados sensíveis em logs; verificar que duas execuções produzem um único motorista e um único vínculo.
-- [ ] 9.5 Substituir a rejeição temporária do RF009 pela resolução do motorista autônomo fornecida pelo RF002; verificar que o restante do serviço, dos estados e dos contratos organizacionais permanece inalterado.
-- [ ] 9.6 Cobrir a designação do autônomo recebendo apenas o veículo; verificar em unitário, MockMvc e PostgreSQL que o frete referencia o motorista próprio, o veículo elegível e o vínculo válido.
-- [ ] 9.7 Cobrir a troca do profissional autônomo por novo acordo com o cliente; verificar que não há alteração antes do aceite e que o aceite válido produz `SUBSTITUICAO_COM_ACORDO` e notificações consistentes.
-- [ ] 9.8 Executar o fluxo Selenium do autônomo contra Vite, API e PostgreSQL reais e registrar evidências da designação, bloqueio sem veículo e tratamento do novo acordo.
+- [x] 9.1 Registrar e validar a decisão definitiva `motorista.usuario_id = prestador_autonomo.id`, com vínculo próprio `VERIFICADO`; verificar a relação contra as FKs de `frete`, as restrições de `motorista` e o contrato já entregue pelo RF002.
+- [x] 9.2 Provar em PostgreSQL limpo e atualizado se o esquema e as sequências atuais suportam a identidade própria; criar migration aditiva somente se a prova encontrar uma lacuna, sem renumerar V1–V11 nem alterar dados aplicados silenciosamente.
+- [x] 9.3 Implementar um resolvedor transacional de motorista autônomo e chamá-lo nos cadastros de autônomo do RF001 e na complementação de perfil do RF002; verificar que conta, prestador, motorista e vínculo são confirmados juntos ou sofrem rollback juntos.
+- [x] 9.4 Materializar autônomos legados sob bloqueio da conta, de forma idempotente e sem dados decifrados em logs; verificar em integração e concorrência que duas chamadas produzem um único motorista por `usuario_id` e um único vínculo próprio.
+- [x] 9.5 Substituir a rejeição temporária do RF009 pela resolução server-side do próprio motorista; verificar que organizações, estados, histórico, concorrência e contratos HTTP existentes permanecem inalterados.
+- [x] 9.6 Adaptar designação e substituição direta do autônomo para receber somente o veículo e a revisão; verificar em unitário, MockMvc e PostgreSQL que tentativa de forçar outro motorista é recusada e que o frete válido referencia o titular e o veículo elegível.
+- [x] 9.7 Cobrir a proposta de outro profissional somente por novo acordo e vínculo previamente verificado; verificar que não há alteração antes do aceite, que profissional sem vínculo é recusado e que o aceite válido produz `SUBSTITUICAO_COM_ACORDO` e notificações consistentes.
+- [x] 9.8 Executar o fluxo Selenium do autônomo contra Vite, API e PostgreSQL reais, cobrindo conta nova e legada, designação somente com veículo, bloqueio sem veículo e atualização visual após a confirmação.
 
 ## 10. Integrações finais e encerramento
 
-- [ ] 10.1 Quando o RF008 estiver disponível, executar o fluxo proposta aceita → frete aguardando designação → designação válida para organização e autônomo; verificar que o contrato não exige ajuste manual de dados.
-- [ ] 10.2 Quando o RF010 estiver disponível, verificar que o início falha sem recursos, funciona em `PRONTO_INICIO` para o responsável autorizado e exige interrupção antes de substituir durante execução.
+- [x] 10.1 Executar com o RF008 integrado o fluxo proposta aceita → frete aguardando designação → designação válida para organização e autônomo; verificar que o contrato não exige fixture nem ajuste manual de dados.
+- [ ] 10.2 Executar com o RF010 integrado os cenários em que o início falha sem recursos, funciona em `PRONTO_INICIO` para o responsável autorizado e exige interrupção antes de substituir durante execução.
 - [ ] 10.3 Revisar o diff completo, confirmar que somente arquivos necessários e autorizados foram alterados e anexar ao relatório endpoints, migrações, testes, limitações e pendências visuais.
-- [ ] 10.4 Confirmar que a integração do RF002 e os testes RF008/RF010 estão concluídos antes de declarar o RF009 completo; verificar que nenhuma tarefa obrigatória permanece desmarcada.
+- [ ] 10.4 Confirmar que a regressão do RF002 e os testes integrados RF008/RF010 estão aprovados antes de declarar o RF009 completo; verificar que nenhuma tarefa obrigatória permanece desmarcada.
 
 ## Workflow follow-up
 

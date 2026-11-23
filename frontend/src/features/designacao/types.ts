@@ -60,7 +60,7 @@ export interface SubstituicaoConfirmada extends DesignacaoConfirmada {
 }
 
 export interface ComandoSubstituicao {
-  motoristaId: number;
+  motoristaId: number | null;
   veiculoId: number;
   justificativa: string;
   revisao: number;

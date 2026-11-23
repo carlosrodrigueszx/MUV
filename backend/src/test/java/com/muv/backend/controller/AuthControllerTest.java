@@ -100,6 +100,12 @@ class AuthControllerTest {
                 SELECT a.habilitacao_cifrada FROM usuario u JOIN prestador_autonomo a ON a.id = u.id
                 JOIN passageiro p ON p.id = u.id WHERE u.email = :email
                 """).param("email", EMAIL).query(String.class).single()).doesNotContain("12345678901");
+        assertThat(db.sql("""
+                SELECT COUNT(*) FROM usuario u
+                JOIN motorista m ON m.usuario_id=u.id
+                JOIN vinculo_motorista v ON v.prestador_id=u.id AND v.motorista_id=m.id
+                WHERE u.email=:email AND v.status_verificacao='VERIFICADO'
+                """).param("email", EMAIL).query(Long.class).single()).isOne();
     }
 
     @Test

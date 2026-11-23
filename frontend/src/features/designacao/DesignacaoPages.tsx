@@ -86,14 +86,15 @@ function DesignarRecursos({ id }: { id: string }) {
   </Layout>;
   const dados = estado.dados;
   const veiculo = dados.veiculos.find(item => String(item.id) === veiculoId);
-  const podeSalvar = Boolean(motoristaId && veiculoId && veiculo?.compativel && !enviando);
+  const podeSalvar = Boolean((dados.prestadorAutonomo || motoristaId)
+    && veiculoId && veiculo?.compativel && !enviando);
 
   async function salvar() {
     if (!podeSalvar) return;
     setErro(""); setConfirmacao("");
     await executar(async () => {
       try {
-        await designar(id, Number(motoristaId), Number(veiculoId), dados.revisao);
+        await designar(id, dados.prestadorAutonomo ? null : Number(motoristaId), Number(veiculoId), dados.revisao);
         setConfirmacao("Designação salva. O frete está pronto para a próxima etapa.");
         recarregar();
       } catch (falha) {
@@ -113,14 +114,17 @@ function DesignarRecursos({ id }: { id: string }) {
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,.65fr)]">
         <section className={painel}>
           <h2 className="text-lg font-semibold">Motorista e veículo</h2>
-          {dados.motoristas.length === 0 || dados.veiculos.length === 0 ? <p className="mt-4 text-sm text-[#637479]">Não há recursos cadastrados disponíveis para concluir a designação.</p> : <>
+          {(!dados.prestadorAutonomo && dados.motoristas.length === 0) || dados.veiculos.length === 0 ? <p className="mt-4 text-sm text-[#637479]">Não há recursos cadastrados disponíveis para concluir a designação.</p> : <>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <label className="text-xs font-semibold text-[#637479]">Motorista vinculado *
+              {dados.prestadorAutonomo ? <div className="rounded-lg bg-[#e5f2ee] p-3 text-sm text-[#17695b]">
+                <p className="font-semibold">Motorista responsável</p>
+                <p className="mt-1">Você será identificado como motorista desta execução.</p>
+              </div> : <label className="text-xs font-semibold text-[#637479]">Motorista vinculado *
                 <select className={campo} value={motoristaId} disabled={enviando} onChange={evento => setMotoristaId(evento.target.value)}>
                   <option value="">Selecione um motorista</option>
                   {dados.motoristas.map(item => <option value={item.id} key={item.id}>{item.nome} · Verificado</option>)}
                 </select>
-              </label>
+              </label>}
               <label className="text-xs font-semibold text-[#637479]">Veículo *
                 <select className={campo} value={veiculoId} disabled={enviando} onChange={evento => setVeiculoId(evento.target.value)}>
                   <option value="">Selecione um veículo compatível</option>
@@ -149,7 +153,7 @@ function DesignarRecursos({ id }: { id: string }) {
             <h2 className="text-lg font-semibold">Validações do serviço</h2>
             <ul className="mt-4 grid gap-2 text-sm text-[#637479]">
               <li>✓ Prestador responsável pelo frete</li>
-              <li>{motoristaId ? "✓ Motorista vinculado e verificado" : "— Motorista ainda não selecionado"}</li>
+              <li>{dados.prestadorAutonomo ? "✓ Autônomo identificado como motorista responsável" : motoristaId ? "✓ Motorista vinculado e verificado" : "— Motorista ainda não selecionado"}</li>
               <li>{veiculo?.compativel ? "✓ Veículo compatível" : "— Veículo compatível ainda não selecionado"}</li>
               <li>{dados.modalidade === "PESSOA" ? `Capacidade necessária: ${dados.quantidadePessoas ?? 0} passageiro(s)` : `Carga necessária: ${dados.pesoEstimadoKg ?? 0} kg`}</li>
             </ul>
@@ -192,7 +196,9 @@ function SubstituirRecursos({ id }: { id: string }) {
   </Layout>;
   const atual = dados.designacaoAtual;
   const revisao = dados.revisao;
-  const podeConfirmar = Boolean(atual && motoristaId && veiculoId && veiculo?.compativel && justificativa.trim() && !enviando);
+  const autonomo = dados.prestadorAutonomo;
+  const podeConfirmar = Boolean(atual && (autonomo || motoristaId)
+    && veiculoId && veiculo?.compativel && justificativa.trim() && !enviando);
 
   async function confirmar() {
     if (!podeConfirmar) return;
@@ -200,7 +206,7 @@ function SubstituirRecursos({ id }: { id: string }) {
     await executar(async () => {
       try {
         const resposta = await substituir(id, {
-          motoristaId: Number(motoristaId), veiculoId: Number(veiculoId),
+          motoristaId: autonomo ? null : Number(motoristaId), veiculoId: Number(veiculoId),
           justificativa: justificativa.trim(), revisao,
         });
         setConfirmacao(resposta.solicitacaoAcordoId
@@ -228,12 +234,15 @@ function SubstituirRecursos({ id }: { id: string }) {
         <section className={painel}>
           <h2 className="text-lg font-semibold">Nova designação</h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <label className="text-xs font-semibold text-[#637479]">Novo motorista *
+            {dados.prestadorAutonomo ? <div className="rounded-lg bg-[#e5f2ee] p-3 text-sm text-[#17695b]">
+              <p className="font-semibold">Motorista mantido</p>
+              <p className="mt-1">A substituição direta permite trocar somente o veículo.</p>
+            </div> : <label className="text-xs font-semibold text-[#637479]">Novo motorista *
               <select className={campo} value={motoristaId} disabled={enviando} onChange={evento => setMotoristaId(evento.target.value)}>
                 <option value="">Selecione um motorista</option>
                 {dados.motoristas.map(item => <option value={item.id} key={item.id}>{item.nome} · Vinculado e verificado</option>)}
               </select>
-            </label>
+            </label>}
             <label className="text-xs font-semibold text-[#637479]">Novo veículo *
               <select className={campo} value={veiculoId} disabled={enviando} onChange={evento => setVeiculoId(evento.target.value)}>
                 <option value="">Selecione um veículo</option>

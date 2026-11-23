@@ -1,12 +1,13 @@
 import React from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import {
-  AccountPage,
   LoginPage,
   RecoveryPage,
   RegisterPage,
   ResetPage,
 } from "../features/auth/AuthPages";
+import { AccountProfilesPage } from "../features/provider-authorization/AccountProfilesPage";
+import { AdminProviderAuthorizationPage } from "../features/provider-authorization/AdminProviderAuthorizationPage";
 import FreightCancellationPage from "../features/freight-cancellation/FreightCancellationPage";
 import PaginaAvaliacao from "../features/propostas/Avaliacao";
 import Disponiveis from "../features/solicitacoes/Disponiveis";
@@ -35,7 +36,8 @@ export const Router: React.FC = () => {
         <Route path="/recuperar-senha" element={<RecoveryPage />} />
         <Route path="/redefinir-senha" element={<ResetPage />} />
         <Route path="/fretes/:freteId/cancelar" element={<FreightCancellationPage />} />
-        <Route path="/conta" element={<AccountPage />} />
+        <Route path="/conta" element={<AccountProfilesPage />} />
+        <Route path="/admin/prestadores" element={<AdminProviderAuthorizationPage />} />
         <Route path="/prestador/solicitacoes/:id/avaliacao" element={<PaginaAvaliacao />} />
         <Route path="/prestador/solicitacoes" element={<Disponiveis />} />
         <Route path="/prestador/veiculos" element={<Vehicles />} />

@@ -199,3 +199,24 @@ A implementação foi retomada após a integração do PR #20 na `main` (`6cfa45
 - Commit confirmado no remoto: `c5ff89d0b96c5f0e8974a278673ff093ec10eca9` (`feat(rf009): implementar designacao organizacional`).
 - No momento da publicação, `origin/main` permanecia em `6cfa45b`, sem divergência em relação à base da branch e sem outra migração V9.
 - Após a publicação, todas as tarefas 9.x e 10.x foram verificadas e permanecem desmarcadas; nenhuma integração dependente do RF002 ou RF010 foi declarada como concluída.
+
+## Validação da identidade autônoma — 23/11/2026
+
+- `DesignacaoSystemTest` passou com 2 testes Selenium, sem falhas ou erros, em 17,90 s, contra Chrome headless, Vite, API Spring e PostgreSQL reais.
+- O cenário organizacional anterior continuou aprovado. O novo cenário cobre autônomo recém-cadastrado pelo RF001 e conta legada com habilitação cifrada, materializada sob demanda.
+- Para ambos os autônomos, a interface apresentou apenas o seletor de veículo, manteve o salvamento bloqueado sem seleção e retirou visualmente o aviso de recursos pendentes após a confirmação.
+- As consultas ao banco confirmaram `PRONTO_INICIO`, veículo escolhido, motorista cuja `usuario_id` é a conta titular e um único vínculo próprio `VERIFICADO`.
+- O fixture de limpeza passou a remover também a conta nova e os recursos dinâmicos controlados pelo teste, sem atingir contas externas ao cenário.
+
+## Integração real RF008 → RF009 — 23/11/2026
+
+- Criado `ContratacaoDesignacaoIntegrationTest`, com preparação isolada apenas de contas e recursos; nenhum frete é inserido ou ajustado manualmente.
+- Em cada cenário, `PropostaService` registra a proposta e `ContratacaoService` realiza o aceite, produzindo o frete real em `AGUARDANDO_DESIGNACAO`; o identificador devolvido é consumido diretamente pelo RF009.
+- Organização e autônomo foram designados com sucesso, chegaram a `PRONTO_INICIO` e produziram um evento `DESIGNACAO` completo.
+- Execução: 2 testes, sem falhas ou erros, em 5,847 s, no PostgreSQL com as 12 migrations disponíveis até a V11.
+
+## Bloqueio da integração RF010 — 23/11/2026
+
+- O RF010 ainda não está integrado à revisão atual: não existem endpoint, controller, serviço ou migration de início, interrupção e retomada da execução.
+- O relatório do RF011 também registra expressamente que esta base ainda não possui o comando de início do RF010 e testa somente seu contrato SQL previsto.
+- Por isso, as tarefas 10.2, 10.3 e 10.4 permanecem abertas. O RF009 não será declarado completo nem arquivado até o RF010 ser integrado e sua regressão real ser executada.

@@ -31,15 +31,18 @@ public class AuthService {
     private final PasswordEncoder passwords;
     private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final MotoristaAutonomoService motoristaAutonomo;
     private final SecureRandom random = new SecureRandom();
 
     public AuthService(AuthRepository accounts, @Lazy PassengerPrivacy privacy, PasswordEncoder passwords,
-                       ApplicationEventPublisher events, Clock clock) {
+                       ApplicationEventPublisher events, Clock clock,
+                       MotoristaAutonomoService motoristaAutonomo) {
         this.accounts = accounts;
         this.privacy = privacy;
         this.passwords = passwords;
         this.events = events;
         this.clock = clock;
+        this.motoristaAutonomo = motoristaAutonomo;
     }
 
     public record RecoveryMail(String email, String token) {
@@ -80,6 +83,7 @@ public class AuthService {
         try {
             accounts.insertProvider(id);
             accounts.insertIndependent(id, privacy.encrypt(request.cnh() + "\n" + request.categoriaCnh(), id));
+            motoristaAutonomo.criarParaNovoCadastro(id, request.cnh(), request.categoriaCnh());
         } catch (DuplicateKeyException exception) {
             throw duplicateRegistration();
         }
@@ -150,7 +154,7 @@ public class AuthService {
         return digits;
     }
 
-    private static boolean isValidCnpj(String cnpj) {
+    static boolean isValidCnpj(String cnpj) {
         if (!cnpj.matches("[0-9]{14}") || cnpj.chars().distinct().count() == 1) return false;
         for (int length = 12; length <= 13; length++) {
             int sum = 0;

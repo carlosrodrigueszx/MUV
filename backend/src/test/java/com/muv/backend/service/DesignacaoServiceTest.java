@@ -20,12 +20,15 @@ import org.springframework.web.server.ResponseStatusException;
 
 class DesignacaoServiceTest {
     private DesignacaoRepository repositorio;
+    private MotoristaAutonomoService motoristaAutonomo;
     private DesignacaoService service;
 
     @BeforeEach
     void configurar() {
         repositorio = mock(DesignacaoRepository.class);
-        service = new DesignacaoService(repositorio, new CompatibilidadeDesignacaoService());
+        motoristaAutonomo = mock(MotoristaAutonomoService.class);
+        service = new DesignacaoService(repositorio, new CompatibilidadeDesignacaoService(),
+                motoristaAutonomo);
     }
 
     @Test
@@ -74,6 +77,25 @@ class DesignacaoServiceTest {
 
         assertThat(resultado.status()).isEqualTo("PRONTO_INICIO");
         assertThat(resultado.revisao()).isEqualTo(1L);
+        verify(repositorio).registrarDesignacao(1L, 10L, 30L, 20L, 0L);
+    }
+
+    @Test
+    void autonomoInformaSomenteVeiculoEOProprioMotoristaEForcadoPeloServidor() {
+        when(repositorio.bloquearFrete(1L, 10L)).thenReturn(Optional.of(
+                new FreteBloqueado(1L, "AGUARDANDO_DESIGNACAO", 0L,
+                        "ENCOMENDA", null, new BigDecimal("180"), true,
+                        null, null, 40L, new BigDecimal("480"), "Condições")));
+        when(motoristaAutonomo.resolver(10L)).thenReturn(30L);
+        when(repositorio.motoristaVerificado(10L, 30L)).thenReturn(true);
+        when(repositorio.buscarVeiculoParaValidacao(20L))
+                .thenReturn(Optional.of(veiculo(10L, "ENCOMENDA", true, 200)));
+        when(repositorio.registrarDesignacao(1L, 10L, 30L, 20L, 0L)).thenReturn(1L);
+
+        var resultado = service.designar(1L, 10L, new ComandoDesignacao(null, 20L, 0L));
+
+        assertThat(resultado.designacaoAtual().motoristaId()).isEqualTo(30L);
+        assertStatus(422, () -> service.designar(1L, 10L, new ComandoDesignacao(31L, 20L, 0L)));
         verify(repositorio).registrarDesignacao(1L, 10L, 30L, 20L, 0L);
     }
 

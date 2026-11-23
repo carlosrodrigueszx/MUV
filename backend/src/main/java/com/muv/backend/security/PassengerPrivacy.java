@@ -54,4 +54,16 @@ public class PassengerPrivacy {
             throw new IllegalStateException("Falha ao proteger dados do passageiro.", e);
         }
     }
+
+    public String decrypt(String data, long accountId) {
+        try {
+            byte[] bytes = Base64.getDecoder().decode(data);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, encryptionKey, new GCMParameterSpec(128, bytes, 0, 12));
+            cipher.updateAAD(ByteBuffer.allocate(Long.BYTES).putLong(accountId).array());
+            return new String(cipher.doFinal(bytes, 12, bytes.length - 12), StandardCharsets.UTF_8);
+        } catch (GeneralSecurityException | IllegalArgumentException e) {
+            throw new IllegalStateException("Não foi possível ler os dados protegidos da conta.", e);
+        }
+    }
 }
