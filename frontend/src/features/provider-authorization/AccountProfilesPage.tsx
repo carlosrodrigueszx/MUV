@@ -99,6 +99,7 @@ export function AccountProfilesPage() {
     </div></header>
     <main className="mx-auto max-w-[1344px] px-5 py-10">
       <h1 className="text-3xl font-bold">Sua conta, seus perfis</h1><p className="mt-6 text-sm text-[#637479]">Use o mesmo acesso para contratar serviços e prestar fretes quando autorizado.</p>
+      <Link className={`${secondary} mt-4 inline-block`} to="/conta/acessos">Gerenciar acessos da conta</Link>
       {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {notice && <p role="status" className="mt-5 rounded-lg bg-[#e1f1ec] p-3 text-sm text-[#155c50]">{notice}</p>}
       <div className="mt-7 grid gap-5 lg:grid-cols-2">
