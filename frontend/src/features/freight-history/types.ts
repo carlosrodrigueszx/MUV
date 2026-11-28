@@ -32,12 +32,22 @@ export interface FreightHistoryRecord {
   agreedValue: string;
   status: FreightStatus;
   podeDesignar?: boolean;
+  podeAcompanharExecucao?: boolean;
   request: {
     openedAt: string;
     requestedBy: string;
     summary: string;
+    originAddress: string;
+    destinationAddress: string;
+    departureDate: string;
+    departureTime: string;
     preservedConditions: string;
   };
+  assignment: {
+    driver: string;
+    vehicle: string;
+    plate: string;
+  } | null;
   proposals: FreightProposal[];
   timeline: FreightTimelineEvent[];
 }

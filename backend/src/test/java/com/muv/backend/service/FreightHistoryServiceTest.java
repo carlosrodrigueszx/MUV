@@ -41,12 +41,19 @@ class FreightHistoryServiceTest {
                 "ENCOMENDA",
                 "São Paulo",
                 "Santos",
+                "Rua A, 10, Centro, São Paulo - SP, 01000-000",
+                "Rua B, 20, Centro, Santos - SP, 11000-000",
+                LocalDateTime.of(2026, 11, 20, 8, 0),
                 LocalDateTime.of(2026, 11, 20, 11, 15),
                 LocalDateTime.of(2026, 11, 13, 9, 0),
                 "Ana Oliveira",
                 "12 caixas",
                 new BigDecimal("480.00"),
                 "Entrega até 12:00.",
+                "Rafael Souza",
+                "Renault",
+                "Master",
+                "ABC1D23",
                 "CONCLUIDO");
         var proposal = new FreightHistoryQueryRepository.ProposalRow(
                 9021L, "Litoral Express", new BigDecimal("480.00"), "ACEITA");
@@ -70,6 +77,13 @@ class FreightHistoryServiceTest {
         assertEquals("FR-3086", result.getFirst().id());
         assertEquals("R$ 480,00", result.getFirst().agreedValue());
         assertEquals("Concluído", result.getFirst().status());
+        assertEquals(false, result.getFirst().podeAcompanharExecucao());
+        assertEquals("Rua A, 10, Centro, São Paulo - SP, 01000-000", result.getFirst().request().originAddress());
+        assertEquals("20 nov. 2026", result.getFirst().request().departureDate());
+        assertEquals("08:00", result.getFirst().request().departureTime());
+        assertEquals("Rafael Souza", result.getFirst().assignment().driver());
+        assertEquals("Renault Master", result.getFirst().assignment().vehicle());
+        assertEquals("ABC1D23", result.getFirst().assignment().plate());
         assertEquals(1, result.getFirst().proposals().size());
         assertEquals(1, result.getFirst().timeline().size());
         verify(repository).findHistory(10L, FreightHistoryProfile.CLIENTE, "ENCOMENDA", "CONCLUIDO", month);
@@ -82,9 +96,13 @@ class FreightHistoryServiceTest {
         when(repository.hasProfile(20L, perfil)).thenReturn(true);
         when(repository.findHistory(20L, perfil, null, null, null)).thenReturn(List.of(
                 new FreightHistoryQueryRepository.HistoryRow(2L, null, "PESSOA", "Jandira", "São Paulo",
-                        data, data, "Passageiro", "1 pessoa", null, null, "ABERTA"),
+                        "Origem", "Destino", data,
+                        data, data, "Passageiro", "1 pessoa", null, null,
+                        null, null, null, null, "ABERTA"),
                 new FreightHistoryQueryRepository.HistoryRow(3L, 7L, "PESSOA", "Jandira", "São Paulo",
-                        data, data, "Passageiro", "1 pessoa", BigDecimal.ONE, null, "AGUARDANDO_DESIGNACAO")));
+                        "Origem", "Destino", data,
+                        data, data, "Passageiro", "1 pessoa", BigDecimal.ONE, null,
+                        null, null, null, null, "AGUARDANDO_DESIGNACAO")));
         when(repository.findProposals(2L, 20L, perfil)).thenReturn(List.of(
                 new FreightHistoryQueryRepository.ProposalRow(2L, "Empresa", BigDecimal.ONE, "ENVIADA")));
         when(repository.findProposals(3L, 20L, perfil)).thenReturn(List.of(
@@ -95,6 +113,7 @@ class FreightHistoryServiceTest {
         assertEquals("Enviada", registros.getFirst().proposals().getFirst().status());
         assertEquals(false, registros.getFirst().podeDesignar());
         assertEquals(true, registros.getLast().podeDesignar());
+        assertEquals(false, registros.getLast().podeAcompanharExecucao());
     }
 
     @Test

@@ -31,7 +31,9 @@ function initialFilters(profile: FreightHistoryFilters["profile"], month = "2026
 
 export default function FreightHistory({ fretesEmpresa = false }: { fretesEmpresa?: boolean }) {
   const location = useLocation();
+  const motoristaPortal = location.pathname.startsWith("/motorista/");
   const routeProfile: FreightHistoryFilters["profile"] = location.pathname.startsWith("/prestador/")
+    || location.pathname.startsWith("/motorista/")
     ? "prestador"
     : "cliente";
 
@@ -46,6 +48,7 @@ export default function FreightHistory({ fretesEmpresa = false }: { fretesEmpres
     routeProfile={routeProfile}
     preferredId={freight ? `FR-${freight}` : request ? `SL-${request}` : null}
     period={period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period) ? period : undefined}
+    motoristaPortal={motoristaPortal}
   />;
 }
 
@@ -55,12 +58,14 @@ function FreightHistoryContent({
   routeProfile,
   preferredId,
   period,
+  motoristaPortal,
 }: {
   fretesEmpresa: boolean;
   propostasAtivas: boolean;
   routeProfile: FreightHistoryFilters["profile"];
   preferredId: string | null;
   period?: string;
+  motoristaPortal: boolean;
 }) {
   const navigate = useNavigate();
   const historyService = useMemo(
@@ -78,6 +83,7 @@ function FreightHistoryContent({
   const [records, setRecords] = useState<FreightHistoryRecord[]>([]);
   const [allowedProfiles, setAllowedProfiles] = useState<AccountProfile[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(preferredId);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [requestVersion, setRequestVersion] = useState(0);
@@ -176,7 +182,7 @@ function FreightHistoryContent({
   const sentRequestId = state?.sentRequestId;
   useEffect(() => {
     if (!propostasAtivas && !loading && selectedRecord?.id === preferredId && hash === "#freight-details") {
-      document.getElementById("freight-details")?.scrollIntoView();
+      setDetailsOpen(true);
     }
   }, [hash, loading, preferredId, propostasAtivas, selectedRecord]);
 
@@ -184,10 +190,12 @@ function FreightHistoryContent({
     <PassengerProposals records={records} loading={loading} error={error} preferredId={preferredId}
       sentRequestId={sentRequestId === preferredId ? sentRequestId : null} />
   ) : <>
-    {!fretesEmpresa && !propostasAtivas && <p className="text-[11px] font-bold tracking-wide text-[#176A5B]">RF014 / MUV</p>}
     <h1 className="mt-7 text-3xl font-extrabold tracking-tight text-[#203139] sm:text-[34px]">
       {fretesEmpresa ? "Fretes da empresa" : propostasAtivas ? "Propostas" : "Seu histórico de fretes"}
     </h1>
+    {fretesEmpresa && <p className="mt-5 text-sm text-slate-500">
+      Gerencie os fretes ativos, designe recursos e acompanhe a execução dos serviços contratados.
+    </p>}
     {!fretesEmpresa && !propostasAtivas && <p className="mt-5 text-sm text-slate-500">
       Consulte solicitações, propostas e serviços da sua conta — como cliente ou prestador.
     </p>}
@@ -199,7 +207,7 @@ function FreightHistoryContent({
             ? "Esta conta não tem perfil de passageiro para consultar este histórico."
             : "Esta conta não tem perfil de prestador para consultar este histórico."}
         </p>
-        <Link to={`/${alternateProfile}/historico`} className="mt-3 inline-block font-semibold text-[#176A5B] underline">
+        <Link to={`/${alternateProfile}/historico`} className="mt-3 inline-block cursor-pointer font-semibold text-[#176A5B] underline">
           {alternateProfile === "prestador" ? "Abrir histórico do prestador" : "Abrir histórico do passageiro"}
         </Link>
       </section>
@@ -230,9 +238,11 @@ function FreightHistoryContent({
           Consultando o histórico de fretes...
         </div>
       ) : (
-        <HistoryList records={records} selectedId={selectedId} onSelect={(record) => setSelectedId(record.id)} />
+        <HistoryList records={records} selectedId={selectedId} cliente={routeProfile === "cliente"} motorista={motoristaPortal} operacional={fretesEmpresa}
+          onSelect={(record) => setSelectedId(record.id)} onOpenDetails={() => setDetailsOpen(true)} />
       )}
-      <HistoryDetails record={selectedRecord} cliente={routeProfile === "cliente"} />
+      {detailsOpen && selectedRecord && <HistoryDetails record={selectedRecord}
+        cliente={routeProfile === "cliente"} motorista={motoristaPortal} onClose={() => setDetailsOpen(false)} />}
     </div>}
   </>;
 

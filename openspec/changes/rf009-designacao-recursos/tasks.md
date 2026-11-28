@@ -71,9 +71,9 @@
 ## 10. Integrações finais e encerramento
 
 - [x] 10.1 Executar com o RF008 integrado o fluxo proposta aceita → frete aguardando designação → designação válida para organização e autônomo; verificar que o contrato não exige fixture nem ajuste manual de dados.
-- [ ] 10.2 Executar com o RF010 integrado os cenários em que o início falha sem recursos, funciona em `PRONTO_INICIO` para o responsável autorizado e exige interrupção antes de substituir durante execução.
-- [ ] 10.3 Revisar o diff completo, confirmar que somente arquivos necessários e autorizados foram alterados e anexar ao relatório endpoints, migrações, testes, limitações e pendências visuais.
-- [ ] 10.4 Confirmar que a regressão do RF002 e os testes integrados RF008/RF010 estão aprovados antes de declarar o RF009 completo; verificar que nenhuma tarefa obrigatória permanece desmarcada.
+- [x] 10.2 Executar com o RF010 integrado os cenários em que o início falha sem recursos, funciona em `PRONTO_INICIO` para o responsável autorizado e exige interrupção antes de substituir durante execução.
+- [x] 10.3 Revisar o diff completo, confirmar que somente arquivos necessários e autorizados foram alterados e anexar ao relatório endpoints, migrações, testes, limitações e pendências visuais.
+- [x] 10.4 Confirmar que a regressão do RF002 e os testes integrados RF008/RF010 estão aprovados antes de declarar o RF009 completo; verificar que nenhuma tarefa obrigatória permanece desmarcada.
 
 ## Workflow follow-up
 

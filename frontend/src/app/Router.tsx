@@ -1,5 +1,6 @@
 import React from "react";
 import PortalOverview from "../pages/PortalOverview";
+import DriverAgendaPage from "../pages/DriverAgendaPage";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import {
   AccountPage,
@@ -52,8 +53,13 @@ export const Router: React.FC = () => {
         <Route path="/prestador/solicitacoes/:id/avaliacao" element={<PaginaAvaliacao />} />
         <Route path="/prestador" element={<PortalOverview />} />
         <Route path="/motorista" element={<PortalOverview driver />} />
+        <Route path="/motorista/agenda" element={<DriverAgendaPage />} />
         <Route path="/motorista/solicitacoes" element={<Disponiveis />} />
         <Route path="/motorista/solicitacoes/:id/avaliacao" element={<PaginaAvaliacao />} />
+        <Route path="/motorista/fretes/:id/designacao" element={<DesignarRecursosPage />} />
+        <Route path="/motorista/fretes/:id/substituicao" element={<SubstituirRecursosPage />} />
+        <Route path="/motorista/fretes/:freteId/execucao" element={<AcompanhamentoExecucaoPage />} />
+        <Route path="/motorista/historico" element={<FreightHistory />} />
         <Route path="/motorista/veiculos" element={<Vehicles />} />
         <Route path="/prestador/solicitacoes" element={<Disponiveis />} />
         <Route path="/prestador/veiculos" element={<Vehicles />} />
@@ -66,6 +72,7 @@ export const Router: React.FC = () => {
         <Route path="/prestador/fretes" element={<FreightHistory fretesEmpresa />} />
         <Route path="/prestador/fretes/:id/designacao" element={<DesignarRecursosPage />} />
         <Route path="/prestador/fretes/:id/substituicao" element={<SubstituirRecursosPage />} />
+        <Route path="/prestador/fretes/:freteId/execucao" element={<AcompanhamentoExecucaoPage />} />
         <Route path="/cliente/solicitacoes/:id/propostas" element={<CompararPropostas />} />
         <Route path="/cliente/fretes/:id" element={<FreteContratado />} />
         <Route path="/cliente/historico" element={<FreightHistory />} />

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ProviderLayout } from "../../components/layout/ProviderLayout";
 import { DesignacaoApiError, designar, substituir } from "./api";
 import type { ConsultaDesignacao, VeiculoDisponivel } from "./types";
@@ -7,7 +7,7 @@ import { useDesignacao, useEnvioUnico } from "./useDesignacao";
 
 const painel = "rounded-xl border border-[#dfe6e7] bg-white p-5 sm:p-6";
 const campo = "mt-2 h-11 w-full rounded-lg border border-[#d8e2e5] bg-[#f8fafb] px-3 text-sm outline-none focus:border-[#17695b]";
-const botao = "inline-flex min-h-11 items-center justify-center rounded-lg border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] disabled:cursor-not-allowed disabled:opacity-55";
+const botao = "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] disabled:cursor-not-allowed disabled:opacity-55";
 const primario = `${botao} border-[#17695b] bg-[#17695b] text-white hover:bg-[#104e43]`;
 const secundario = `${botao} border-[#d8e2e5] bg-white text-[#17695b] hover:border-[#17695b]`;
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -40,7 +40,6 @@ function EstadoConsulta({ tipo, mensagem, recarregar }: {
 function Cabecalho({ dados, titulo }: { dados: ConsultaDesignacao; titulo: string }) {
   const modalidade = dados.modalidade === "ENCOMENDA" ? "Encomendas" : "Pessoas";
   return <div className="grid gap-2">
-    <p className="text-[11px] font-semibold text-[#17695b]">RF009&nbsp; / &nbsp;MUV</p>
     <h1 className="text-2xl font-bold tracking-[-0.02em] sm:text-[30px]">{titulo}</h1>
     <p className="text-sm text-[#637479]">
       FR-{dados.freteId} · {modalidade} · {dados.origem} → {dados.destino} · {dataHora.format(new Date(dados.dataPretendida))}
@@ -120,13 +119,13 @@ function DesignarRecursos({ id }: { id: string }) {
                 <p className="font-semibold">Motorista responsável</p>
                 <p className="mt-1">Você será identificado como motorista desta execução.</p>
               </div> : <label className="text-xs font-semibold text-[#637479]">Motorista vinculado *
-                <select className={campo} value={motoristaId} disabled={enviando} onChange={evento => setMotoristaId(evento.target.value)}>
+                <select className={`${campo} cursor-pointer disabled:cursor-not-allowed`} value={motoristaId} disabled={enviando} onChange={evento => setMotoristaId(evento.target.value)}>
                   <option value="">Selecione um motorista</option>
                   {dados.motoristas.map(item => <option value={item.id} key={item.id}>{item.nome}</option>)}
                 </select>
               </label>}
               <label className="text-xs font-semibold text-[#637479]">Veículo *
-                <select className={campo} value={veiculoId} disabled={enviando} onChange={evento => setVeiculoId(evento.target.value)}>
+                <select className={`${campo} cursor-pointer disabled:cursor-not-allowed`} value={veiculoId} disabled={enviando} onChange={evento => setVeiculoId(evento.target.value)}>
                   <option value="">Selecione um veículo compatível</option>
                   {dados.veiculos.map(item => <option value={item.id} key={item.id} disabled={!item.compativel}>{descricaoVeiculo(item)}{item.compativel ? "" : " · Incompatível"}</option>)}
                 </select>
@@ -140,7 +139,7 @@ function DesignarRecursos({ id }: { id: string }) {
                   {item.compativel ? `Compatível · ${item.capacidadePassageiros} passageiros · ${item.capacidadeCargaKg} kg`
                     : `Incompatível: ${item.incompatibilidades.join(", ")}`}
                 </p>
-                {item.compativel && <button type="button" className="mt-3 text-xs font-semibold text-[#17695b] hover:underline" onClick={() => setVeiculoId(String(item.id))}>Selecionar veículo</button>}
+                {item.compativel && <button type="button" className="mt-3 cursor-pointer text-xs font-semibold text-[#17695b] hover:underline" onClick={() => setVeiculoId(String(item.id))}>Selecionar veículo</button>}
               </article>)}
             </div>
             {erro && <p role="alert" className="mt-4 text-sm text-red-700">{erro}</p>}
@@ -172,6 +171,7 @@ export function SubstituirRecursosPage() {
 
 function SubstituirRecursos({ id }: { id: string }) {
   const navegar = useNavigate();
+  const portalMotorista = useLocation().pathname.startsWith("/motorista/");
   const { estado, recarregar } = useDesignacao(id);
   const { enviando, executar } = useEnvioUnico();
   const [motoristaSelecionado, setMotoristaId] = useState<string>();
@@ -187,7 +187,7 @@ function SubstituirRecursos({ id }: { id: string }) {
     ?? String(dados?.designacaoAtual?.veiculoId ?? "");
   const veiculo = useMemo(() => dados?.veiculos.find(item => String(item.id) === veiculoId), [dados, veiculoId]);
 
-  if (!dados) return <Layout titulo="Substituir recursos">
+  if (!dados) return <Layout titulo={portalMotorista ? "Substituir veículo" : "Substituir recursos"}>
     <EstadoConsulta
       tipo={estado.tipo === "erro" ? "erro" : estado.tipo === "vazio" ? "vazio" : "carregando"}
       mensagem={estado.tipo === "erro" ? estado.mensagem : undefined}
@@ -220,9 +220,9 @@ function SubstituirRecursos({ id }: { id: string }) {
     });
   }
 
-  return <Layout titulo="Substituir recursos">
+  return <Layout titulo={autonomo ? "Substituir veículo" : "Substituir recursos"}>
     <div className="grid gap-6">
-      <Cabecalho dados={dados} titulo="Substitua motorista ou veículo" />
+      <Cabecalho dados={dados} titulo={autonomo ? "Substitua o veículo" : "Substitua motorista ou veículo"} />
       {!atual ? <div className={painel}><p className="text-sm">Este frete ainda não possui uma designação para substituir.</p></div> : <>
         <section className={painel}>
           <h2 className="text-lg font-semibold">Designação atual</h2>
@@ -232,19 +232,19 @@ function SubstituirRecursos({ id }: { id: string }) {
           </dl>
         </section>
         <section className={painel}>
-          <h2 className="text-lg font-semibold">Nova designação</h2>
+          <h2 className="text-lg font-semibold">{autonomo ? "Novo veículo" : "Nova designação"}</h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             {dados.prestadorAutonomo ? <div className="rounded-lg bg-[#e5f2ee] p-3 text-sm text-[#17695b]">
               <p className="font-semibold">Motorista mantido</p>
               <p className="mt-1">A substituição direta permite trocar somente o veículo.</p>
             </div> : <label className="text-xs font-semibold text-[#637479]">Novo motorista *
-              <select className={campo} value={motoristaId} disabled={enviando} onChange={evento => setMotoristaId(evento.target.value)}>
+              <select className={`${campo} cursor-pointer disabled:cursor-not-allowed`} value={motoristaId} disabled={enviando} onChange={evento => setMotoristaId(evento.target.value)}>
                 <option value="">Selecione um motorista</option>
                 {dados.motoristas.map(item => <option value={item.id} key={item.id}>{item.nome}</option>)}
               </select>
             </label>}
             <label className="text-xs font-semibold text-[#637479]">Novo veículo *
-              <select className={campo} value={veiculoId} disabled={enviando} onChange={evento => setVeiculoId(evento.target.value)}>
+              <select className={`${campo} cursor-pointer disabled:cursor-not-allowed`} value={veiculoId} disabled={enviando} onChange={evento => setVeiculoId(evento.target.value)}>
                 <option value="">Selecione um veículo</option>
                 {dados.veiculos.map(item => <option value={item.id} key={item.id} disabled={!item.compativel}>{descricaoVeiculo(item)}{item.compativel ? "" : " · Incompatível"}</option>)}
               </select>
@@ -263,7 +263,7 @@ function SubstituirRecursos({ id }: { id: string }) {
           {erro && <p role="alert" className="mt-4 text-sm text-red-700">{erro}</p>}
           {confirmacao && <p role="status" className="mt-4 text-sm font-semibold text-[#17695b]">{confirmacao}</p>}
           <div className="mt-5 flex flex-wrap gap-3">
-            <button type="button" className={primario} disabled={!podeConfirmar} onClick={confirmar}>{enviando ? "Confirmando…" : "Confirmar substituição"}</button>
+            <button type="button" className={primario} disabled={!podeConfirmar} onClick={confirmar}>{enviando ? "Confirmando…" : autonomo ? "Substituir veículo" : "Confirmar substituição"}</button>
             <button type="button" className={secundario} disabled={enviando} onClick={() => navegar(-1)}>Manter designação atual</button>
           </div>
         </section>

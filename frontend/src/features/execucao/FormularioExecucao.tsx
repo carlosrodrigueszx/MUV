@@ -100,7 +100,6 @@ export function FormularioExecucao({
 
   return (
     <>
-      <p className="mb-5 text-xs font-semibold text-[#17695b]">RF010 / MUV</p>
       <h1 tabIndex={-1} ref={focarAoMontar} className="text-2xl font-bold">{textos.titulo}</h1>
       <p className="mt-2 text-sm text-[#637479]">
         FR-{contexto.freteId} · {interrompido ? "Interrompido" : "Em execução"}{!interrompido && ` · Usuário autorizado: ${contexto.usuarioAutenticado}`}
