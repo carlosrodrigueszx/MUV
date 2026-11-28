@@ -46,8 +46,8 @@ public class PrestadorConsultaRepository {
     }
 
     public List<Municipio> listarMunicipios() {
-        return db.sql("SELECT codigo_ibge, nome, uf FROM municipio ORDER BY uf, nome, codigo_ibge")
-                .query((rs, row) -> new Municipio(rs.getInt(1), rs.getString(2), rs.getString(3))).list();
+        return db.sql("SELECT codigo_ibge, nome, uf, latitude, longitude FROM municipio ORDER BY uf, nome, codigo_ibge")
+                .query((rs, row) -> new Municipio(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getDouble(4), rs.getDouble(5))).list();
     }
 
     private List<PrestadorConsultaResponse> consultar(String modalidade, String cidade, String estado,
@@ -76,7 +76,7 @@ public class PrestadorConsultaRepository {
                     """);
         }
         sql.append("""
-                SELECT p.id,
+                SELECT p.id, p.avaliacao_media, p.total_avaliacoes,
                        COALESCE(NULLIF(pe.nome_fantasia, ''), u.nome) AS nome,
                        CASE WHEN pe.id IS NOT NULL THEN 'EMPRESA' ELSE 'AUTONOMO' END AS tipo,
                        am.modalidade AS modalidade_autorizada,
@@ -88,7 +88,8 @@ public class PrestadorConsultaRepository {
                        v.ano,
                        v.modalidade AS modalidade_veiculo,
                        v.capacidade_passageiros,
-                       v.capacidade_carga_kg
+                       v.capacidade_carga_kg, v.cor,
+                       ARRAY(SELECT f.url FROM foto_veiculo f WHERE f.id_veiculo = v.id ORDER BY f.id) AS fotos
                 """);
         if (regional) {
             sql.append(", c.codigo_ibge, c.nome AS municipio, c.uf, c.direta");
@@ -179,15 +180,19 @@ public class PrestadorConsultaRepository {
                 rs.getString("modalidade_veiculo"),
                 rs.getInt("capacidade_passageiros"),
                 rs.getBigDecimal("capacidade_carga_kg"),
+                rs.getString("cor"),
+                List.of((String[]) rs.getArray("fotos").getArray()),
+                rs.getBigDecimal("avaliacao_media"),
+                rs.getInt("total_avaliacoes"),
                 regional ? new Cobertura(rs.getBoolean("direta") ? "DIRETA" : "PROXIMA",
                         new Municipio(rs.getInt("codigo_ibge"), rs.getString("municipio"), rs.getString("uf"))) : null
                 )).list().forEach(row -> {
             ProviderAccumulator provider = providers.computeIfAbsent(row.id(),
-                    ignored -> new ProviderAccumulator(row.id(), row.nome(), row.tipo(), row.cobertura()));
+                    ignored -> new ProviderAccumulator(row));
             provider.modalidades.add(row.modalidadeAutorizada());
             if (row.cidade() != null) provider.regioes.add(new Regiao(row.cidade(), row.estado()));
             provider.veiculos.add(new Veiculo(row.veiculoId(), row.marca(), row.modelo(), row.ano(),
-                    row.modalidadeVeiculo(), row.capacidadePassageiros(), row.capacidadeCargaKg()));
+                    row.modalidadeVeiculo(), row.capacidadePassageiros(), row.capacidadeCargaKg(), row.cor(), row.fotos()));
         });
 
         return providers.values().stream().map(ProviderAccumulator::toResponse).toList();
@@ -207,27 +212,26 @@ public class PrestadorConsultaRepository {
             String modalidadeVeiculo,
             int capacidadePassageiros,
             java.math.BigDecimal capacidadeCargaKg,
+            String cor,
+            List<String> fotos,
+            java.math.BigDecimal avaliacaoMedia,
+            int totalAvaliacoes,
             Cobertura cobertura) {}
 
     private static final class ProviderAccumulator {
-        private final Long id;
-        private final String nome;
-        private final String tipo;
-        private final Cobertura cobertura;
+        private final ProviderRow dados;
         private final Set<String> modalidades = new LinkedHashSet<>();
         private final Set<Regiao> regioes = new LinkedHashSet<>();
         private final Set<Veiculo> veiculos = new LinkedHashSet<>();
 
-        private ProviderAccumulator(Long id, String nome, String tipo, Cobertura cobertura) {
-            this.id = id;
-            this.nome = nome;
-            this.tipo = tipo;
-            this.cobertura = cobertura;
+        private ProviderAccumulator(ProviderRow dados) {
+            this.dados = dados;
         }
 
         private PrestadorConsultaResponse toResponse() {
-            return new PrestadorConsultaResponse(id, nome, tipo,
-                    new ArrayList<>(modalidades), new ArrayList<>(regioes), new ArrayList<>(veiculos), cobertura);
+            return new PrestadorConsultaResponse(dados.id(), dados.nome(), dados.tipo(),
+                    new ArrayList<>(modalidades), new ArrayList<>(regioes), new ArrayList<>(veiculos),
+                    dados.cobertura(), dados.avaliacaoMedia(), dados.totalAvaliacoes());
         }
     }
 }

@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -129,23 +130,16 @@ class PrestadorConsultaSystemTest {
             search();
             wait.until(ExpectedConditions.elementToBeClickable(
                     By.cssSelector("#prestador-991001 a[href='/cliente/planejar-viagem']"))).click();
-            wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("embarque"))).sendKeys("Embarque");
-            driver.findElement(By.name("destino")).sendKeys("Destino");
-            ((JavascriptExecutor) driver).executeScript("""
-                    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-                    for (const [name, value] of [['dataIda', arguments[0]], ['horaIda', '09:00']]) {
-                      const input = document.querySelector('[name=' + name + ']');
-                      setValue.call(input, value);
-                      input.dispatchEvent(new Event('input', {bubbles: true}));
-                      input.dispatchEvent(new Event('change', {bubbles: true}));
-                    }
-                    """, LocalDate.now().plusDays(5).toString());
-            clickButton("Consultar prestadores");
-            wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//summary[.='Ver detalhes']"))).click();
-            clickButton("Revisar solicitação para Autônomo Horizonte Teste");
-            preencherEnderecos("Fortaleza", "CE");
-            clickButton("Enviar solicitação direcionada");
-            wait.until(ExpectedConditions.visibilityOfElementLocated(By.partialLinkText("Acompanhar em Meus fretes")));
+            for (String ponto : List.of("origem", "destino")) {
+                wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector(
+                        "[data-endereco='" + ponto + "'] button[aria-expanded]"))).click();
+                preencherEndereco(ponto, "Fortaleza", "CE");
+            }
+            preencherHorario("dataIda", "horaIda");
+            clickButton("Encontrar meu motorista");
+            wait.until(ExpectedConditions.elementToBeClickable(By.linkText("Ver detalhes"))).click();
+            clickButton("Solicitar ao prestador");
+            wait.until(ExpectedConditions.urlContains("propostas=ativas"));
             Long destinatario = jdbc.queryForObject("""
                     SELECT id_prestador FROM solicitacao_frete
                     WHERE id_passageiro = ? AND modalidade = 'PESSOA' AND status = 'ABERTA'
@@ -174,20 +168,20 @@ class PrestadorConsultaSystemTest {
             clickButton("Solicitar a este prestador");
             wait.until(ExpectedConditions.textToBePresentInElementLocated(By.id("solicitar-encomenda"),
                     "Cooperativa Rota Azul Fictícia"));
-            ((JavascriptExecutor) driver).executeScript(
-                    "document.querySelector('[name=partida]').value = arguments[0]",
-                    LocalDate.now().plusDays(5) + "T09:00");
-            Map.of("descricaoVolumes", "2 caixas", "pesoKg", "25", "alturaCm", "50", "larguraCm", "40",
-                    "profundidadeCm", "30", "coleta.nome", "Coleta Teste", "coleta.telefone", "85999999999",
-                    "entrega.nome", "Entrega Teste", "entrega.telefone", "85999999999")
+            preencherHorario("partida", "horaColeta");
+            Map.of("descricao", "caixas", "quantidade", "2", "pesoKg", "25", "alturaCm", "50",
+                    "larguraCm", "40", "profundidadeCm", "30", "coleta.nome", "Coleta Teste",
+                    "coleta.telefone", "85999999999", "entrega.nome", "Entrega Teste",
+                    "entrega.telefone", "85999999999")
                     .forEach((name, value) -> driver.findElement(By.name(name)).sendKeys(value));
-            preencherEnderecos("Recife", "PE");
+            preencherEndereco("0", "Recife", "PE");
+            preencherEndereco("1", "Recife", "PE");
             clickButton("Enviar solicitação direcionada");
-            wait.until(ExpectedConditions.visibilityOfElementLocated(By.partialLinkText("Acompanhar em Meus fretes")));
+            wait.until(ExpectedConditions.urlContains("propostas=ativas"));
             long id = jdbc.queryForObject("""
                     SELECT sf.id FROM solicitacao_frete sf JOIN solicitacao_encomenda se ON se.id = sf.id
                     WHERE sf.id_passageiro = ? AND sf.id_prestador = 991003 AND sf.modalidade = 'ENCOMENDA'
-                      AND sf.status = 'ABERTA' AND se.descricao_volumes = '2 caixas'
+                      AND sf.status = 'ABERTA' AND se.descricao_volumes = '2 vol. — caixas'
                     """, Long.class, cliente);
             assertTrue(solicitacoesDisponiveis.listar(991003, "ENCOMENDA", null, null)
                     .stream().anyMatch(item -> item.id() == id && item.direcionada()));
@@ -210,14 +204,23 @@ class PrestadorConsultaSystemTest {
         wait.until(ExpectedConditions.urlContains("/cliente/planejar-viagem"));
     }
 
-    private void preencherEnderecos(String cidade, String estado) {
-        for (int point = 0; point < 2; point++) {
-            Map<String, String> address = Map.of("logradouro", "Rua Teste", "numero", "10",
-                    "bairro", "Centro", "cidade", cidade, "estado", estado, "cep", "60000000");
-            for (var field : address.entrySet()) {
-                driver.findElement(By.name(point + "." + field.getKey())).sendKeys(field.getValue());
-            }
-        }
+    private void preencherEndereco(String prefixo, String cidade, String estado) {
+        Map.of("logradouro", "Rua Teste", "numero", "10", "bairro", "Centro",
+                "cidade", cidade, "cep", "60000000").forEach((campo, valor) ->
+                driver.findElement(By.name(prefixo + "." + campo)).sendKeys(valor));
+        new Select(driver.findElement(By.name(prefixo + ".uf"))).selectByValue(estado);
+    }
+
+    private void preencherHorario(String data, String hora) {
+        ((JavascriptExecutor) driver).executeScript("""
+                const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+                for (const [name, value] of [[arguments[0], arguments[2]], [arguments[1], '09:00']]) {
+                  const input = document.querySelector('[name=' + name + ']');
+                  setValue.call(input, value);
+                  input.dispatchEvent(new Event('input', {bubbles: true}));
+                  input.dispatchEvent(new Event('change', {bubbles: true}));
+                }
+                """, data, hora, LocalDate.now().plusDays(5).toString());
     }
 
     private void limparCliente(long cliente) {

@@ -1,3 +1,5 @@
+import { DateTimeInput } from "../../../components/ui/DateTimeInput";
+import { aplicarFormato, formatarCpf, formatarDigitos, formatarTelefone } from "../../../components/ui/formInputFormat";
 import {
   useEffect,
   useId,
@@ -175,9 +177,12 @@ function AddDriverModalContent({
   };
 
   const setField =
-    (field: keyof NewDriverPayload) =>
-    (event: ChangeEvent<HTMLInputElement>) =>
-      setForm((current) => ({ ...current, [field]: event.target.value }));
+    (field: keyof NewDriverPayload, formato?: (valor: string) => string) =>
+    (event: ChangeEvent<HTMLInputElement>) => {
+      if (formato) aplicarFormato(event, formato);
+      const value = event.currentTarget.value;
+      setForm((current) => ({ ...current, [field]: value }));
+    };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -252,13 +257,12 @@ function AddDriverModalContent({
           </Field>
 
           <Field label="Data de Nascimento" htmlFor={id("birth")}>
-            <input
+            <DateTimeInput
               id={id("birth")}
+              type="date"
               required
               value={form.birthDate}
               onChange={setField("birthDate")}
-              placeholder="Ex: 01/01/2000"
-              inputMode="numeric"
               className={inputBox}
             />
           </Field>
@@ -277,7 +281,8 @@ function AddDriverModalContent({
               id={id("cpf")}
               required
               value={form.cpf}
-              onChange={setField("cpf")}
+              onChange={setField("cpf", formatarCpf)}
+              pattern={String.raw`[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}`}
               placeholder="CPF do Motorista"
               inputMode="numeric"
               className={inputBox}
@@ -291,7 +296,7 @@ function AddDriverModalContent({
               pattern="[0-9]{11}"
               maxLength={11}
               value={form.cnh}
-              onChange={setField("cnh")}
+              onChange={setField("cnh", formatarDigitos)}
               placeholder="CNH do Motorista"
               inputMode="numeric"
               className={inputBox}
@@ -313,7 +318,7 @@ function AddDriverModalContent({
               type="tel"
               required
               value={form.phone}
-              onChange={setField("phone")}
+              onChange={setField("phone", formatarTelefone)}
               placeholder="Telefone do Motorista"
               className={inputBox}
             />

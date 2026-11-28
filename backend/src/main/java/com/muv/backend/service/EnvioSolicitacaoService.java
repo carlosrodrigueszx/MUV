@@ -86,7 +86,7 @@ public class EnvioSolicitacaoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Confira os horários de ida e retorno.");
         }
         String condicoes = envio.condicoes() == null || envio.condicoes().isBlank() ? null : envio.condicoes().trim();
-        if ((envio.valor() == null) != (condicoes == null)) {
+        if (envio.valor() != null && condicoes == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe o valor e as condições da oferta juntos.");
         }
 

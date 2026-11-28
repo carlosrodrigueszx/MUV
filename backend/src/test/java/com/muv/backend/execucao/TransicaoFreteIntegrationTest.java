@@ -85,7 +85,7 @@ class TransicaoFreteIntegrationTest {
         db.sql("""
                 UPDATE frete SET status = 'EM_EXECUCAO', motorista_atual_id = 910011, revisao_designacao = 1,
                     data_hora_conclusao = NULL, responsavel_registro_conclusao_id = NULL,
-                    nome_destinatario = NULL, cpf_destinatario = NULL WHERE id = 910063
+                    nome_destinatario = NULL, cpf_destinatario = NULL, identificacao_recebedor = NULL WHERE id = 910063
                 """).update();
     }
 
@@ -96,7 +96,8 @@ class TransicaoFreteIntegrationTest {
         String rota = ROTA + "/conclusao";
         String comando = """
                 {"revisaoDesignacao":1,"cicloExecucaoId":910073,"data":"2026-11-23","horario":"09:00",
-                 "nomeRecebedor":"Pessoa de Teste","cpfRecebedor":"529.982.247-25"}
+                 "nomeRecebedor":"Pessoa de Teste","cpfRecebedor":"529.982.247-25",
+                 "identificacaoRecebedor":"RG de teste","observacoes":"Entrega sem divergências."}
                 """;
         enviarComando(rota, prestador, comando, 403);
         enviarComando(rota, motorista, "{\"revisaoDesignacao\":1,\"cicloExecucaoId\":910073}", 400);
@@ -111,17 +112,23 @@ class TransicaoFreteIntegrationTest {
                 .isEqualTo("CONCLUIDO");
         assertThat(db.sql("SELECT cpf_destinatario FROM frete WHERE id = 910063").query(String.class).single())
                 .isEqualTo("52998224725");
+        assertThat(db.sql("SELECT identificacao_recebedor FROM frete WHERE id = 910063").query(String.class).single())
+                .isEqualTo("RG de teste");
+        enviarComando(rota, motorista, comando.replace("sem divergências", "com divergências"), 409);
         assertThat(db.sql("SELECT count(*) FROM historico_execucao_frete WHERE frete_id = 910063 AND tipo_evento = 'CONCLUSAO'")
                 .query(Long.class).single()).isEqualTo(1);
         assertThat(db.sql("SELECT count(*) FROM notificacao WHERE frete_id = 910063 AND usuario_destino_id = 910001 AND titulo = 'Frete concluído'")
                 .query(Long.class).single()).isEqualTo(1);
         mvc.perform(get(ROTA).session(motorista.session())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.eventos[0].tipo").value("CONCLUSAO"))
+                .andExpect(jsonPath("$.eventos[0].descricao").value("Entrega sem divergências."))
+                .andExpect(jsonPath("$.resumo.cliente").isNotEmpty())
                 .andExpect(jsonPath("$.acoesElegiveis").isEmpty());
         mvc.perform(get("/api/cliente/fretes/910063").session(entrar("cliente").session()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.frete.conclusao.nomeRecebedor").value("Pessoa de Teste"))
-                .andExpect(jsonPath("$.frete.conclusao.cpfRecebedor").doesNotExist());
+                .andExpect(jsonPath("$.frete.conclusao.cpfRecebedor").doesNotExist())
+                .andExpect(jsonPath("$.frete.conclusao.identificacaoRecebedor").doesNotExist());
     }
 
     @Test
@@ -135,6 +142,22 @@ class TransicaoFreteIntegrationTest {
         enviarComando(PESSOAS + "/conclusao", motorista, comando, 204);
         assertThat(db.sql("SELECT data_hora_conclusao FROM frete WHERE id = 910061")
                 .query(LocalDateTime.class).single()).isNotNull();
+    }
+
+    @Test
+    void rf012ConcluiPessoasComHorarioInformadoEObservacoes() throws Exception {
+        var motorista = entrar("atual");
+        var resultado = enviarComando(INICIO, motorista, dadosInicio(), 200);
+        long ciclo = json.readTree(resultado.getResponse().getContentAsString()).get("eventoId").asLong();
+        String comando = """
+                {"revisaoDesignacao":1,"cicloExecucaoId":%d,"data":"2026-11-23","horario":"09:00",
+                 "observacoes":"Grupo desembarcou no retorno."}
+                """.formatted(ciclo);
+        enviarComando(PESSOAS + "/conclusao", motorista, comando.replace("2026", "2099"), 400);
+        enviarComando(PESSOAS + "/conclusao", motorista, comando, 204);
+        enviarComando(PESSOAS + "/conclusao", motorista, comando, 204);
+        assertThat(db.sql("SELECT data_hora_conclusao FROM frete WHERE id = 910061")
+                .query(LocalDateTime.class).single()).isEqualTo(LocalDateTime.parse("2026-11-23T09:00"));
     }
 
     private String dadosInicio() {

@@ -88,7 +88,8 @@ function AcompanhamentoDoFrete({ freteId }: { freteId: string }) {
   }
   const { dados } = consulta;
   const prestador = dados.prestadorResponsavel;
-  const titulo = conclusao ? "Registrar conclusão" : acao ? titulosFormulario[acao] : "Acompanhamento da execução";
+  const tituloConclusao = dados.modalidade === "ENCOMENDA" ? "Concluir entrega" : "Concluir transporte de pessoas";
+  const titulo = conclusao ? tituloConclusao : acao ? titulosFormulario[acao] : "Acompanhamento da execução";
   const navItems = providerNavItems.flatMap((item) => {
     if (item.key === "freights") return [{ ...item, to: `/fretes/${dados.freteId}/execucao` }];
     return prestador ? [item] : [];

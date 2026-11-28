@@ -4,6 +4,7 @@ import com.muv.backend.service.EnvioSolicitacaoService;
 import com.muv.backend.service.EnvioSolicitacaoService.ItinerarioEstimativa;
 import com.muv.backend.service.EstimativaFreteService;
 import com.muv.backend.service.EnvioSolicitacaoService.Envio;
+import com.muv.backend.service.PercursoService;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import org.springframework.http.HttpStatus;
@@ -19,16 +20,30 @@ public class EnvioSolicitacaoController {
 
     private final EstimativaFreteService estimativas;
 
-    public EnvioSolicitacaoController(EnvioSolicitacaoService service, EstimativaFreteService estimativas) {
+    private final PercursoService percursos;
+
+    public EnvioSolicitacaoController(EnvioSolicitacaoService service, EstimativaFreteService estimativas,
+            PercursoService percursos) {
         this.service = service;
         this.estimativas = estimativas;
+        this.percursos = percursos;
     }
 
-    @PostMapping(params = "estimativa")
+    @PostMapping(params = {"estimativa", "!percurso"})
     public EstimativaFreteService.Estimativa estimar(@Valid @RequestBody ItinerarioEstimativa itinerario, Principal principal) {
         service.consultarEnvioPessoa(principal.getName(), null);
         return estimativas.calcularParaEnderecos("PESSOA", itinerario.enderecos());
     }
+
+    @PostMapping(params = {"estimativa", "percurso"})
+    public ConsultaItinerario consultarItinerario(@Valid @RequestBody ItinerarioEstimativa itinerario,
+            Principal principal) {
+        service.consultarEnvioPessoa(principal.getName(), null);
+        var percurso = percursos.consultarEnderecos(itinerario.enderecos());
+        return new ConsultaItinerario(percurso, estimativas.calcular("PESSOA", percurso.distanciaKm()));
+    }
+
+    public record ConsultaItinerario(PercursoService.Percurso percurso, EstimativaFreteService.Estimativa estimativa) {}
 
     @PostMapping(params = "!estimativa")
     @ResponseStatus(HttpStatus.CREATED)

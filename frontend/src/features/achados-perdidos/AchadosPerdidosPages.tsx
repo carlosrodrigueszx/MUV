@@ -1,3 +1,4 @@
+import { DateTimeInput } from "../../components/ui/DateTimeInput";
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LuArchive, LuCheck, LuLayoutDashboard, LuPlus, LuSearch } from "react-icons/lu";
@@ -243,8 +244,8 @@ export function RegistrarAchadoPage() {
               {opcoes?.veiculos.length === 0 && <span className="mt-1 block font-normal">Não há veículos ativos disponíveis para esta conta.</span>}
             </label>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="text-xs font-semibold text-[#637479]">Data *<input className={campo} type="date" required value={data} onChange={event => setData(event.target.value)} /></label>
-              <label className="text-xs font-semibold text-[#637479]">Horário *<input className={campo} type="time" required value={hora} onChange={event => setHora(event.target.value)} /></label>
+              <label className="text-xs font-semibold text-[#637479]">Data *<DateTimeInput className={campo} type="date" required value={data} onChange={event => setData(event.target.value)} /></label>
+              <label className="text-xs font-semibold text-[#637479]">Horário *<DateTimeInput className={campo} type="time" required value={hora} onChange={event => setHora(event.target.value)} /></label>
             </div>
             <label className="text-xs font-semibold text-[#637479]">Frete relacionado (opcional)
               <select className={campo} value={freteId} onChange={event => setFreteId(event.target.value)}>

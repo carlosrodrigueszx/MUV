@@ -67,10 +67,10 @@ class ContratacaoSystemTest {
         driver.manage().window().setSize(solicitacao == 907032
                 ? new Dimension(390, 844) : new Dimension(1440, 1100));
         jdbc.update("UPDATE solicitacao_frete SET data_hora_pretendida = '2026-11-20 08:00' WHERE id = ?", solicitacao);
-        driver.get(base + "/cliente/historico");
+        driver.get(base + "/cliente/historico?propostas=ativas");
         wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
-                "//button[@aria-pressed][contains(normalize-space(.), 'SL-" + solicitacao + "')]"))).click();
-        wait.until(ExpectedConditions.elementToBeClickable(By.linkText("Comparar propostas"))).click();
+                "//tr[.//th[contains(normalize-space(.), 'SL-" + solicitacao + "')]]//button[@aria-haspopup='dialog']"))).click();
+        wait.until(ExpectedConditions.elementToBeClickable(By.linkText("Revisar contratação"))).click();
         wait.until(ExpectedConditions.elementToBeClickable(
                 By.xpath("//button[normalize-space(.)='Ver proposta']"))).click();
         By confirmar = By.xpath("//button[starts-with(normalize-space(.), 'Confirmar contratação')]");

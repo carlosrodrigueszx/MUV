@@ -5,6 +5,8 @@ import com.muv.backend.execucao.RegrasExecucao.Acao;
 import com.muv.backend.execucao.RegrasExecucao.Contexto;
 import com.muv.backend.repository.DesignacaoRepository;
 import com.muv.backend.service.CompatibilidadeDesignacaoService;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -31,10 +33,12 @@ public class ExecucaoFreteService {
     public record Evento(long id, Acao tipo, String autor, String descricao, String justificativa,
                          OffsetDateTime horarioRegistro, java.time.LocalDateTime horarioInformado,
                          String localOcorrencia, String situacaoEncomenda) {}
+    public record Resumo(String origem, String destino, String cliente, String prestador,
+                         BigDecimal valor, Integer quantidadePessoas, LocalDateTime ida, LocalDateTime retorno) {}
     public record Acompanhamento(
             long freteId, String modalidade, String estado, long revisaoDesignacao,
             Recursos recursos, Long cicloExecucaoId, Long interrupcaoId, List<Evento> eventos,
-            List<Acao> acoesElegiveis, boolean prestadorResponsavel, String usuarioAutenticado) {}
+            List<Acao> acoesElegiveis, boolean prestadorResponsavel, String usuarioAutenticado, Resumo resumo) {}
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Acompanhamento consultar(long freteId, long contaId, String nomeDaConta) {
@@ -65,7 +69,7 @@ public class ExecucaoFreteService {
         var recursos = frete.motoristaId() == null || frete.veiculoId() == null
                 ? null : new Recursos(frete.motorista(), frete.veiculo(), frete.placa());
         return new Acompanhamento(frete.id(), frete.modalidade(), frete.estado(), frete.revisaoDesignacao(),
-                recursos, ciclo, interrupcao, eventos, acoes, vinculos.prestadorResponsavel(), nomeDaConta);
+                recursos, ciclo, interrupcao, eventos, acoes, vinculos.prestadorResponsavel(), nomeDaConta, frete.resumo());
     }
 
     boolean recursosValidos(Frete frete) {

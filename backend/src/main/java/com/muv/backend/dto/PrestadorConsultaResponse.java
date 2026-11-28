@@ -11,10 +11,16 @@ public record PrestadorConsultaResponse(
         List<Regiao> regioesAtendidas,
         List<Veiculo> veiculosDisponiveis,
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-        Cobertura cobertura) {
+        Cobertura cobertura,
+        BigDecimal avaliacaoMedia,
+        int totalAvaliacoes) {
 
     public record Regiao(String cidade, String estado) {}
-    public record Municipio(int codigo, String cidade, String estado) {}
+    public record Municipio(int codigo, String cidade, String estado, Double latitude, Double longitude) {
+        public Municipio(int codigo, String cidade, String estado) {
+            this(codigo, cidade, estado, null, null);
+        }
+    }
     public record Cobertura(String nivel, Municipio municipio) {}
 
     public record Veiculo(
@@ -24,5 +30,7 @@ public record PrestadorConsultaResponse(
             int ano,
             String modalidade,
             int capacidadePassageiros,
-            BigDecimal capacidadeCargaKg) {}
+            BigDecimal capacidadeCargaKg,
+            String cor,
+            List<String> fotos) {}
 }

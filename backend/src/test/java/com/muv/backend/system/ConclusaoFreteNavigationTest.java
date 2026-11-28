@@ -43,7 +43,10 @@ class ConclusaoFreteNavigationTest extends NavegacaoExecucaoFixture {
                     document.querySelector('[name=horario]').value = '10:30';
                     """, LocalDate.now(ZoneId.of("America/Fortaleza")).minusDays(1).toString());
             motorista.findElement(By.name("nomeRecebedor")).sendKeys("Recebedor Teste");
-            clicar(motorista, "Confirmar conclusão");
+            motorista.findElement(By.name("identificacaoRecebedor")).sendKeys("RG de teste");
+            motorista.findElement(By.name("observacoes")).sendKeys("Entrega sem divergências.");
+            motorista.findElement(By.name("confirmou")).click();
+            clicar(motorista, "Confirmar conclusão da entrega");
             esperarTexto(motorista, "Conclusão registrada.");
             motorista.navigate().refresh();
             esperarTexto(motorista, "Frete concluído");
@@ -59,9 +62,37 @@ class ConclusaoFreteNavigationTest extends NavegacaoExecucaoFixture {
         try {
             cliente.get(base + "/cliente/fretes/910063");
             esperarTexto(cliente, "Recebido por Recebedor Teste");
-            assertThat(cliente.findElement(By.tagName("main")).getText()).doesNotContain("52998224725");
+            assertThat(cliente.findElement(By.tagName("main")).getText()).doesNotContain("RG de teste");
         } finally {
             cliente.quit();
         }
+    }
+
+    @Test
+    void motoristaConcluiTransporteDePessoas() {
+        db.sql("ALTER SEQUENCE historico_execucao_frete_id_seq RESTART WITH 910090").update();
+        WebDriver motorista = entrar("atual");
+        try {
+            motorista.get(base + "/fretes/910061/execucao");
+            clicar(motorista, "Iniciar execução");
+            clicar(motorista, "Confirmar início");
+            esperarTexto(motorista, "Em execução");
+            clicar(motorista, "Registrar conclusão");
+            clicar(motorista, "Registrar conclusão do frete");
+            assertThat(js(motorista).executeScript("return document.activeElement.name")).isEqualTo("data");
+            js(motorista).executeScript("""
+                    document.querySelector('[name=data]').value = arguments[0];
+                    document.querySelector('[name=horario]').value = '14:30';
+                    """, LocalDate.now(ZoneId.of("America/Fortaleza")).minusDays(1).toString());
+            motorista.findElement(By.name("observacoes")).sendKeys("Grupo desembarcou no destino.");
+            motorista.findElement(By.name("confirmou")).click();
+            clicar(motorista, "Registrar conclusão do frete");
+            esperarTexto(motorista, "Conclusão registrada.");
+            esperarTexto(motorista, "Grupo desembarcou no destino.");
+        } finally {
+            motorista.quit();
+        }
+        assertThat(db.sql("SELECT status FROM frete WHERE id = 910061").query(String.class).single())
+                .isEqualTo("CONCLUIDO");
     }
 }

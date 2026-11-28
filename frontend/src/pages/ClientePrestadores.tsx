@@ -14,11 +14,12 @@ import {
 
 import { getSession, readRecentSession, type Session } from "../features/auth/api";
 import { DirectedRequestForm } from "../features/trip-planning/DirectedRequestForm";
+import { ReviewItinerary } from "../features/trip-planning/ReviewItinerary";
 import { readTripDraft } from "../features/trip-planning/draft";
-import type { TripNavigationState } from "../features/trip-planning/criteria";
+import { formatarEndereco } from "../features/trip-planning/endereco";
+import { tripDetails, type TripNavigationState } from "../features/trip-planning/criteria";
 
 const dateTimeFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
-const currencyFormat = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 const fieldLabel = "flex min-w-0 flex-col gap-2 text-[12px] font-semibold leading-[17px] text-[#637479]";
 const fieldControl = "h-[46px] w-full rounded-[8px] border border-[#dfe7e8] bg-[#f5f7f8] px-3 text-[14px] font-normal text-[#1d2d32] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] disabled:opacity-60";
@@ -37,9 +38,10 @@ function Coverage({ coverage }: { coverage: NonNullable<ProviderSearchResult["co
 interface ProviderCardProps {
   provider: ProviderSearchResult;
   onEncomenda: () => void;
+  planejaEncomenda: boolean;
 }
 
-function ProviderCard({ provider, onEncomenda }: ProviderCardProps) {
+function ProviderCard({ provider, onEncomenda, planejaEncomenda }: ProviderCardProps) {
   const [showRegions, setShowRegions] = useState(false);
   const authorizedModalities = provider.modalidadesAutorizadas
     .map((modality) => modality === "PESSOA" ? "Pessoas" : "Encomendas")
@@ -81,7 +83,7 @@ function ProviderCard({ provider, onEncomenda }: ProviderCardProps) {
         ))}
       </div>
       <div className="flex flex-wrap items-start gap-5">
-        {provider.modalidadesAutorizadas.includes("PESSOA") ? (
+        {!planejaEncomenda && provider.modalidadesAutorizadas.includes("PESSOA") ? (
           <Link to="/cliente/planejar-viagem" state={{ prestadorId: provider.id }}
             className="inline-flex min-h-[44px] min-w-[194px] cursor-pointer items-center justify-center rounded-[8px] bg-[#17695b] px-[18px] text-[13px] font-semibold text-white hover:bg-[#12584d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b]">
             Solicitar a este prestador
@@ -133,6 +135,8 @@ export default function ClientePrestadores() {
     ? readTripDraft(session.id) ?? navigation.trip
     : undefined;
 
+  const planejamento = session?.passageiro ? navigation?.encomenda : undefined;
+
   return (
     <div className="min-h-screen bg-[#f5f7f8] text-[#1d2d32]">
       <AccountNavbar fixed={false} currentSession={session ?? undefined} />
@@ -148,7 +152,7 @@ export default function ClientePrestadores() {
         </main>
       ) : (
         <ProviderResults key={`${key}:${session?.id ?? "visitante"}`}
-          state={trip ? { trip, prestadorId: navigation?.prestadorId } : null}
+          state={trip || planejamento ? { trip, encomenda: planejamento, prestadorId: navigation?.prestadorId } : null}
           podeSolicitar={Boolean(session?.passageiro)} />
       )}
     </div>
@@ -160,10 +164,12 @@ function ProviderResults({ state, podeSolicitar }: {
   podeSolicitar: boolean;
 }) {
   const trip = state?.trip;
+  const planejamento = state?.encomenda;
+  const planejado = Boolean(trip || planejamento);
   const tripFilters: ProviderSearchFilters | undefined = trip
     ? { modalidade: "PESSOA", quantidadePassageiros: trip.passengers }
-    : undefined;
-  const [service, setService] = useState<FreightModality | "">(trip ? "PESSOA" : "");
+    : planejamento ? { modalidade: "ENCOMENDA" } : undefined;
+  const [service, setService] = useState<FreightModality | "">(tripFilters?.modalidade ?? "");
   const [municipalities, setMunicipalities] = useState<Municipality[]>([]);
   const [catalogRequest, setCatalogRequest] = useState(0);
   const [catalogError, setCatalogError] = useState(false);
@@ -183,8 +189,8 @@ function ProviderResults({ state, podeSolicitar }: {
   const [encomenda, setEncomenda] = useState<ProviderSearchResult>();
 
   useEffect(() => {
-    if (trip) window.scrollTo(0, 0);
-  }, [trip]);
+    if (planejado) window.scrollTo(0, 0);
+  }, [planejado]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -218,7 +224,7 @@ function ProviderResults({ state, podeSolicitar }: {
     setEncomenda(undefined);
     setRequest({
       ...(municipality && { municipioCodigo: Number(municipality) }),
-      ...(trip ? tripFilters : service && { modalidade: service }),
+      ...(planejado ? tripFilters : service && { modalidade: service }),
       ...(providerType && { tipo: providerType }),
     });
   }
@@ -229,6 +235,7 @@ function ProviderResults({ state, podeSolicitar }: {
     setProviderType("");
     setSortByName(false);
     setSelectedVehicleId(undefined);
+    setEncomenda(undefined);
     setRequest(tripFilters);
   }
 
@@ -249,6 +256,9 @@ function ProviderResults({ state, podeSolicitar }: {
   return (
     <div className="[font-family:Inter,'Noto_Sans',Arial,sans-serif]">
       <main className={`mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-12 pb-[79px] pt-9 max-lg:px-8 max-md:px-4 max-md:pb-12 max-md:pt-6 ${trip ? "lg:grid lg:grid-cols-[minmax(240px,1fr)_minmax(0,3fr)] lg:items-start" : ""}`}>
+        {planejamento && <section aria-label="Resumo da encomenda" className="grid gap-3 rounded-[14px] border border-[#dfe7e8] bg-white p-6">
+          <ReviewItinerary state={state ?? { encomenda: planejamento }} />
+        </section>}
         {trip && (
           <section aria-labelledby="trip-summary" className="grid gap-3 rounded-[14px] border border-[#dfe7e8] bg-white p-6 wrap-anywhere lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -259,14 +269,13 @@ function ProviderResults({ state, podeSolicitar }: {
             <p>Partida em {dateTimeFormat.format(new Date(trip.departure))}</p>
             {trip.returnAt && <p>Retorno em {dateTimeFormat.format(new Date(trip.returnAt))}</p>}
             <ol className="list-decimal space-y-1 pl-5">
-              <li>Embarque – {trip.origin}</li>
-              {trip.stops.map((stop, index) => <li key={index}>Parada {index + 1} – {stop}</li>)}
-              <li>Destino – {trip.destination}</li>
+              <li>Embarque – {formatarEndereco(trip.origin)}</li>
+              {trip.stops.map((stop, index) => <li key={index}>Parada {index + 1} – {formatarEndereco(stop)}</li>)}
+              <li>Destino – {formatarEndereco(trip.destination)}</li>
             </ol>
-            {trip.offer && <div>
-              <h3 className="font-semibold">Oferta original</h3>
-              <p>{currencyFormat.format(Number(trip.offer.amount))}</p>
-              <p className="whitespace-pre-wrap">{trip.offer.terms}</p>
+            {tripDetails(trip) && <div>
+              <h3 className="font-semibold">Condições e detalhes da viagem</h3>
+              <p className="whitespace-pre-wrap">{tripDetails(trip)}</p>
             </div>}
           </section>
         )}
@@ -297,8 +306,8 @@ function ProviderResults({ state, podeSolicitar }: {
                 Modalidade
                 <select
                   id="service"
-                  disabled={Boolean(trip)}
-                  required={!trip}
+                  disabled={planejado}
+                  required={!planejado}
                   value={service}
                   onChange={(event) => {
                     const value = event.target.value;
@@ -320,13 +329,13 @@ function ProviderResults({ state, podeSolicitar }: {
                   className={fieldControl}
                   value={uf}
                   disabled={states.length === 0}
-                  required={!trip}
+                  required={!planejado}
                   onChange={event => {
                     setUf(event.target.value);
                     setMunicipality("");
                   }}
                 >
-                  <option value="">{trip ? "Todos" : "Selecione a UF"}</option>
+                  <option value="">{planejado ? "Todos" : "Selecione a UF"}</option>
                   {states.map(state => <option key={state} value={state}>{state}</option>)}
                 </select>
               </label>
@@ -337,7 +346,7 @@ function ProviderResults({ state, podeSolicitar }: {
                   className={fieldControl}
                   value={municipality}
                   disabled={!uf}
-                  required={!trip || Boolean(uf)}
+                  required={!planejado || Boolean(uf)}
                   onChange={event => setMunicipality(event.target.value)}
                 >
                   <option value="">{uf ? "Selecione a cidade" : "Selecione a UF primeiro"}</option>
@@ -371,7 +380,7 @@ function ProviderResults({ state, podeSolicitar }: {
               </label>
               <button
                 type="submit"
-                disabled={!trip && states.length === 0}
+                disabled={!planejado && states.length === 0}
                 className="disabled:opacity-60 h-[46px] rounded-[8px] bg-[#17695b] px-[18px] text-[13px] font-semibold text-white cursor-pointer transition-colors hover:bg-[#12584d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] max-md:w-full"
               >
                 Pesquisar
@@ -387,7 +396,7 @@ function ProviderResults({ state, podeSolicitar }: {
               </div>
             ) : states.length === 0 ? <p role="status" className="text-sm text-[#637479]">Carregando municípios…</p> : null}
             {trip && <div className="flex flex-wrap items-center justify-between gap-3">
-              <button type="button" onClick={clearFilters} className="cursor-pointer text-sm font-semibold text-[#17695b] underline transition-colors hover:text-[#0e4940] hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b]">Limpar filtros</button>
+              <button type="button" onClick={clearFilters} className="cursor-pointer text-sm font-semibold text-[#17695b] transition-colors hover:text-[#0e4940] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b]">Limpar filtros</button>
               <label className="flex flex-wrap items-center gap-2 text-sm">
                 Ordenar por
                 <select disabled={Boolean(request?.municipioCodigo)} value={sortByName && !request?.municipioCodigo ? "nome" : ""} onChange={event => setSortByName(event.target.value === "nome")}
@@ -460,6 +469,7 @@ function ProviderResults({ state, podeSolicitar }: {
               <ProviderCard
                 key={provider.id}
                 provider={provider}
+                planejaEncomenda={Boolean(planejamento)}
                 onEncomenda={() => {
                   if (!podeSolicitar) {
                     setFeedback("Entre com uma conta de cliente para enviar a solicitação de encomenda.");
@@ -481,6 +491,7 @@ function ProviderResults({ state, podeSolicitar }: {
               {request
                 ? request.municipioCodigo
                   ? "Nenhum prestador encontrado na cidade selecionada ou nas proximidades para os filtros informados."
+                  : planejamento ? "Nenhum prestador de encomendas encontrado para os filtros informados."
                   : "Nenhum veículo compatível para os filtros informados."
                 : "Informe os filtros desejados e pesquise para consultar os prestadores."}
             </p>
@@ -495,7 +506,7 @@ function ProviderResults({ state, podeSolicitar }: {
         </section>}
         {encomenda && <section aria-labelledby="solicitar-encomenda" className="rounded-[14px] border border-[#dfe7e8] bg-white p-6">
           <h2 id="solicitar-encomenda" tabIndex={-1} className="text-lg font-semibold">Solicitar encomenda a {encomenda.nome}</h2>
-          <DirectedRequestForm key={encomenda.id} providerId={encomenda.id} />
+          <DirectedRequestForm key={encomenda.id} providerId={encomenda.id} encomenda={planejamento} usePlannedDetails={Boolean(planejamento)} />
         </section>}
         {!trip && <section className="flex min-h-[172px] w-full flex-col items-start gap-4 rounded-[14px] border border-[#dfe7e8] bg-white p-6">
           <h2 className="text-[19px] font-semibold leading-[1.45] text-[#1d2d32]">

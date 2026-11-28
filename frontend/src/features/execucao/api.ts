@@ -35,6 +35,16 @@ export type Acompanhamento = {
   acoesElegiveis: (AcaoExecucao | "CONCLUSAO")[];
   prestadorResponsavel: boolean;
   usuarioAutenticado: string;
+  resumo?: {
+    origem: string;
+    destino: string;
+    cliente: string;
+    prestador: string;
+    valor: number;
+    quantidadePessoas: number | null;
+    ida: string | null;
+    retorno: string | null;
+  };
 };
 
 const API = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
@@ -119,13 +129,14 @@ export async function concluirFrete(freteId: number, comando: {
   data?: string;
   horario?: string;
   nomeRecebedor?: string;
-  cpfRecebedor?: string;
+  identificacaoRecebedor?: string;
+  observacoes?: string;
 }): Promise<void> {
   const resposta = await postarOperacao(freteId, "conclusao", comando);
   if (resposta.ok) return;
   const problema = await resposta.json().catch(() => null) as { detail?: string } | null;
   const mensagens: Record<number, string> = {
-    400: "Os dados da entrega não puderam ser lidos. Confira o formato da data e da hora.",
+    400: "Os dados da conclusão não puderam ser lidos. Confira o formato da data e da hora.",
     401: "Sua sessão terminou. Entre novamente para confirmar a conclusão.",
     403: "A confirmação exige uma sessão válida do motorista designado. Volte ao acompanhamento.",
     404: "O frete não foi encontrado.",

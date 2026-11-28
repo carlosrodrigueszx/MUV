@@ -154,7 +154,7 @@ export function FreteContratado() {
   ];
   return <Layout>
     <h1 className="text-3xl font-bold">Frete contratado. Tudo registrado.</h1>
-    <p className="text-sm text-[#61747c]">FR-{solicitacao.id} · Contratação confirmada em {dataHora.format(new Date(frete.contratadoEm))}</p>
+    <p className="text-sm text-[#61747c]">FR-{frete.id} · Contratação confirmada em {dataHora.format(new Date(frete.contratadoEm))}</p>
     <div className={destaque}>
       <p className="font-semibold text-[#124d43]">Uma única proposta aceita</p>
       <p className="mt-1">{frete.prestador} é o prestador responsável.{outrasPropostas.length > 0 && " As demais propostas foram encerradas."}</p>
@@ -183,6 +183,9 @@ export function FreteContratado() {
             )}
             {frete.status === "AGUARDANDO_DESIGNACAO" && <p className="mt-1">O prestador deverá designar um motorista e um veículo compatíveis antes de iniciar o serviço.</p>}
           </div>
+          <p className="text-sm text-[#61747c]">
+            Você receberá notificações sobre a equipe, mudanças de recursos e alterações na situação do frete.
+          </p>
           <Link className={primario + " w-fit"} to={historico}>Acompanhar frete</Link>
           {canCancelFreight(frete.status) && (
             <Link className={botao + " w-fit"} to={`/fretes/${frete.id}/cancelar`}>Cancelar frete</Link>

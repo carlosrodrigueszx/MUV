@@ -1,7 +1,8 @@
-import { useState, type Ref } from "react";
+import { useImperativeHandle, useState, type Ref } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { LuLogOut } from "react-icons/lu";
 import chevronDownIcon from "../../assets/figma/chevron-down.svg";
+import { useDismissDetails } from "../../components/ui/useDismissDetails";
 import { Avatar } from "../../components/ui/Avatar";
 import { authPost, type Session } from "./api";
 
@@ -12,6 +13,11 @@ export function AccountMenu({ session, menuRef, avatarUrl, showProfessionalPorta
   showProfessionalPortal?: boolean;
 }) {
   const navigate = useNavigate();
+  const detailsRef = useDismissDetails();
+  const hasSession = Boolean(session);
+  useImperativeHandle<HTMLDetailsElement | null, HTMLDetailsElement | null>(
+    menuRef, () => hasSession ? detailsRef.current : null, [detailsRef, hasSession],
+  );
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   async function logout() {
@@ -29,7 +35,7 @@ export function AccountMenu({ session, menuRef, avatarUrl, showProfessionalPorta
   }
 
   return (<>
-    {session ? <details ref={menuRef} className="group/account relative" onKeyDown={event => {
+    {session ? <details ref={detailsRef} className="group/account relative" onKeyDown={event => {
       if (event.key === "Escape" && event.currentTarget.open) {
         event.currentTarget.open = false;
         event.currentTarget.querySelector("summary")?.focus();

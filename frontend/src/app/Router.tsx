@@ -17,7 +17,7 @@ import Home from "../pages/Home";
 import Vehicles from "../pages/Vehicles";
 import DriverLinking from "../pages/DriverLinking";
 import FreightHistory from "../pages/FreightHistory";
-import ClientePrestadores from "../pages/ClientePrestadores";
+import ProviderSearchEntry from "../features/vehicle-search/VehicleSearch";
 import PlanejarViagem from "../pages/PlanejarViagem";
 import {
   DesignarRecursosPage,
@@ -31,7 +31,7 @@ export const Router: React.FC = () => {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/cliente/prestadores" element={<ClientePrestadores />} />
+        <Route path="/cliente/prestadores" element={<ProviderSearchEntry />} />
         <Route path="/cliente/planejar-viagem" element={<PlanejarViagem />} />
         <Route path="/entrar" element={<LoginPage />} />
         <Route path="/cadastro" element={<RegisterPage />} />

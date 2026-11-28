@@ -148,3 +148,5 @@ Encerre o frontend e o backend com `Ctrl+C`. Para parar o banco local preservand
 ```bash
 docker compose -f docker-compose.test.yaml stop postgres-teste
 ```
+
+chave de sessão: 10aJttkDJVxfejgRWzMg6yNBWeVvL3YJ+jWRvlI9GALZRl9CpRAFgQhQbBAI5sYIQf3QXuy22XuW7F9uehsqtQ==

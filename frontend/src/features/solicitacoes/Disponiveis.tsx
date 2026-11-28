@@ -1,3 +1,4 @@
+import { DateTimeInput } from "../../components/ui/DateTimeInput";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ProviderLayout } from "../../components/layout/ProviderLayout";
@@ -124,7 +125,7 @@ export default function Disponiveis() {
             <datalist id="regioes-rf006">{[...new Set([...regioesDisponiveis, ...(perfil?.regioes ?? [])])].map(r => <option key={r} value={r} />)}</datalist>
           </label>
           <label className="min-w-0 text-xs font-semibold text-[#637479]">Data do serviço
-            <input className={campo} type="date" value={data} onChange={e => setData(e.target.value)} />
+            <DateTimeInput className={campo} type="date" value={data} onChange={e => setData(e.target.value)} />
           </label>
           <button className={botao + " h-[46px] self-end"}>Aplicar filtros</button>
         </div>

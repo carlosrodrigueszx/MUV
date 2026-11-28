@@ -1,25 +1,24 @@
 import { AccountNavbar } from "../features/freight-history/components/AccountNavbar";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { LuArrowRight, LuPlus, LuSearch, LuX } from "react-icons/lu";
+import { LuArrowRight, LuPlus, LuSearch } from "react-icons/lu";
 import litoral from "../assets/viagens/litoral.webp";
 import saoPaulo from "../assets/viagens/sao-paulo.webp";
 import santos from "../assets/viagens/santos.webp";
 import serra from "../assets/viagens/serra.webp";
 import { getSession, readRecentSession, type Session } from "../features/auth/api";
 
-import { validateTrip, type TripCriteria, type TripNavigationState } from "../features/trip-planning/criteria";
+import { tripDetails, validateTrip, validarPlanejamentoEncomenda, type PlanejamentoEncomenda, type TripCriteria, type TripNavigationState } from "../features/trip-planning/criteria";
 
+import { CampoOperacional, CamposEncomenda, CamposHorarioColeta } from "../features/trip-planning/CamposFrete";
+import { PontoRoteiro } from "../features/trip-planning/PontoRoteiro";
 import { saveTripDraft } from "../features/trip-planning/draft";
 
 const field = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm";
-const primary = "inline-flex items-center justify-center gap-2 rounded-lg bg-[#176457] px-4 py-2.5 text-sm font-semibold text-white cursor-pointer transition-colors hover:bg-[#0e4940] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176457]";
+const primary = "inline-flex items-center justify-center gap-2 rounded-lg bg-[#046A52] px-4 py-2.5 text-sm font-semibold text-white cursor-pointer transition-colors hover:bg-[#0e4940] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176457]";
 const label = "grid gap-1 text-sm font-medium";
 const helper = "text-xs leading-relaxed text-slate-500";
-const offerAmountFormat = new Intl.NumberFormat("pt-BR", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
 const routes = [
   { name: "São Paulo em boa companhia", detail: "City tour · São Paulo", price: "R$ 540 / grupo", image: saoPaulo },
   { name: "Um dia de mar em Santos", detail: "Litoral · Santos", price: "R$ 780 / grupo", image: santos },
@@ -62,24 +61,40 @@ export default function PlanejarViagem() {
     return <Navigate to={destination} replace />;
   }
 
-  const { trip, prestadorId } = (state as TripNavigationState | null) ?? {};
+  const { trip, encomenda, prestadorId } = (state as TripNavigationState | null) ?? {};
   return <TripPlanner key={`${session.id}:${key}`} session={session} sessionError={sessionError}
-    trip={trip} prestadorId={prestadorId} />;
+    trip={trip} encomenda={encomenda} prestadorId={prestadorId} />;
 }
 
-function TripPlanner({ session, sessionError, trip, prestadorId }: {
+function TripPlanner({ session, sessionError, trip, encomenda, prestadorId }: {
   session: Session;
   sessionError: string;
   trip?: TripCriteria;
+  encomenda?: PlanejamentoEncomenda;
   prestadorId?: number;
 }) {
   const navigate = useNavigate();
+  const [modalidade, setModalidade] = useState(encomenda ? "ENCOMENDA" : "PESSOA");
+  const pessoa = modalidade === "PESSOA";
+  const origem = encomenda?.origin ?? trip?.origin;
+  const destino = encomenda?.destination ?? trip?.destination;
   const [formError, setFormError] = useState("");
-  const [offerAmount, setOfferAmount] = useState(() =>
-    trip?.offer ? offerAmountFormat.format(Number(trip.offer.amount)) : "",
-  );
   const [roundTrip, setRoundTrip] = useState(Boolean(trip?.returnAt));
-  const [stops, setStops] = useState(trip?.stops ?? []);
+  const [pontoAtivo, setPontoAtivo] = useState<string | null>(null);
+  const [stops, setStops] = useState<Array<{ prefix: string; inicial?: TripCriteria["stops"][number] }>>(() => (trip?.stops ?? []).map((inicial, index) => ({
+    prefix: `parada-${index}`, inicial,
+  })));
+  const proximaParada = useRef(stops.length);
+
+  function alternarPonto(prefix: string) {
+    setPontoAtivo(atual => atual === prefix ? null : prefix);
+  }
+
+  function focarCampo(campo: HTMLInputElement | HTMLTextAreaElement | null) {
+    const prefix = campo?.closest<HTMLElement>("[data-endereco]")?.dataset.endereco;
+    if (prefix) flushSync(() => setPontoAtivo(prefix));
+    campo?.focus();
+  }
   const [departure, setDeparture] = useState(trip?.departure.split("T")[0] ?? "");
   const [returnDate, setReturnDate] = useState(trip?.returnAt?.split("T")[0] ?? "");
   const [returnTime, setReturnTime] = useState(trip?.returnAt?.split("T")[1] ?? "");
@@ -92,119 +107,128 @@ function TripPlanner({ session, sessionError, trip, prestadorId }: {
       <section className="grid overflow-hidden rounded-3xl bg-[#e4f0eb] shadow-[0_4px_20px_#142d251a] md:min-h-[267px] md:grid-cols-[47.6%_52.4%]">
         <div className="px-6 py-7 sm:px-9 sm:py-8">
           <p className="text-[11px] font-bold text-[#00695b]">SEU GRUPO. SEU ROTEIRO. SEU TEMPO.</p>
-          <h1 className="mt-3.5 max-w-[440px] text-3xl leading-[1.12] font-bold tracking-[-0.035em] text-[#005447] lg:text-[42px]">Defina seu roteiro e escolha o motorista.</h1>
-          <p className="mt-4 text-sm leading-5 text-[#5c717a]">Você define o trajeto, as paradas e o horário. Depois, escolhe o motorista para sua viagem.</p>
+          <h1 className="mt-3.5 max-w-[440px] text-3xl leading-[1.12] font-bold tracking-[-0.035em] text-[#005447] lg:text-[42px]">Planejar frete</h1>
+          <p className="mt-4 text-sm leading-5 text-[#5c717a]">Defina o trajeto e consulte prestadores para transportar passageiros ou encomendas.</p>
         </div>
         <div className="relative h-44 md:h-auto">
           <img src={litoral} alt="" className="absolute inset-0 h-full w-full object-cover" />
         </div>
       </section>
 
-      <form className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+      <form noValidate className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
         onInput={() => setFormError("")}
         onSubmit={event => {
           event.preventDefault();
           const form = event.currentTarget;
+          const invalido = form.querySelector<HTMLInputElement | HTMLTextAreaElement>("input:invalid, textarea:invalid");
+          if (invalido) {
+            setFormError(invalido.validationMessage);
+            focarCampo(invalido);
+            return;
+          }
           const data = new FormData(form);
-          data.set("valor", offerAmount.replaceAll(".", "").replace(",", "."));
-          const result = validateTrip(data, roundTrip);
+          const result = pessoa ? validateTrip(data, roundTrip) : validarPlanejamentoEncomenda(data);
           if (result.error) {
             setFormError(result.error);
-            const fields = form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(`[name="${result.field}"]`);
-            const invalidField = result.field === "parada"
-              ? Array.from(fields).find(input => !input.value.trim())
-              : fields[0];
-            invalidField?.focus();
+            const campo = form.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${result.field}"]`);
+            focarCampo(campo);
             return;
           }
           // Keep the submitted criteria on both entries so browser Back also restores them.
-          saveTripDraft(session.id, result.trip);
-          const state = { trip: result.trip, prestadorId };
+          const state: TripNavigationState = { prestadorId };
+          if ("trip" in result) {
+            state.trip = result.trip;
+            saveTripDraft(session.id, result.trip);
+          } else if ("encomenda" in result) {
+            state.encomenda = result.encomenda;
+          }
           navigate("/cliente/planejar-viagem", { replace: true, state });
           navigate("/cliente/prestadores", { state });
         }}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold">Defina seu roteiro</h2>
-          <fieldset className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
-            <legend className="sr-only">Tipo de viagem</legend>
-            <label className="cursor-pointer rounded-md px-3 py-1.5 has-checked:bg-white has-checked:font-semibold has-checked:text-[#176457] has-focus-visible:outline">
-              <input className="sr-only" type="radio" name="trajeto" checked={!roundTrip} onChange={() => setRoundTrip(false)} /> Ida
+        <fieldset className="grid min-w-0 grid-cols-2 border-b border-slate-200 bg-[#e2f1ed] text-sm text-[#005447]">
+          <legend className="sr-only">Modalidade</legend>
+          {[["ENCOMENDA", "Encomendas"], ["PESSOA", "Passageiros"]].map(([valor, texto]) =>
+            <label key={valor} className="flex min-h-[53px] cursor-pointer items-center justify-center px-3 py-2 text-center has-checked:bg-[#046A52] has-checked:font-semibold has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-[-4px]">
+              <input className="sr-only" type="radio" name="modalidade" value={valor} checked={modalidade === valor}
+                onChange={() => { setModalidade(valor); setPontoAtivo(null); setFormError(""); }} />
+              {texto}
             </label>
-            <label className="cursor-pointer rounded-md px-3 py-1.5 has-checked:bg-white has-checked:font-semibold has-checked:text-[#176457] has-focus-visible:outline">
-              <input className="sr-only" type="radio" name="trajeto" checked={roundTrip} onChange={() => setRoundTrip(true)} /> Ida e volta
-            </label>
-          </fieldset>
-        </div>
-        <label className={label}>Embarque<input className={field} name="embarque" defaultValue={trip?.origin} required placeholder="Informe o ponto de embarque" /></label>
-        <p className="text-sm font-medium">Paradas</p>
-        {stops.map((stop, index) => <div key={index} className="flex items-center gap-3 rounded-lg border border-slate-200 p-2">
-          <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-[#e5f1eb] text-sm font-semibold text-[#176457]">{index + 1}</span>
-          <label className={`${label} flex-1`}>Parada {index + 1}
-            <input className={field} name="parada" required value={stop} onChange={event => {
-              const value = event.target.value;
-              setStops(current => current.map((item, position) => position === index ? value : item));
-            }} />
-          </label>
-          <button type="button" aria-label={`Remover parada ${index + 1}`} className="cursor-pointer rounded-lg bg-slate-100 p-3 transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176457]"
-            onClick={() => setStops(current => current.filter((_, position) => position !== index))}>
-            <LuX aria-hidden="true" />
-          </button>
-        </div>)}
-        <button type="button" className="flex items-center gap-2 cursor-pointer rounded-lg bg-slate-100 px-3 py-2 text-left text-sm text-[#176457] transition-colors hover:bg-[#e2f1ed] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176457]"
-          onClick={() => setStops(current => [...current, ""])}><LuPlus aria-hidden="true" /> Adicionar outra parada</button>
-        <label className={label}>Destino<input className={field} name="destino" defaultValue={trip?.destination} required placeholder="Informe o destino" /></label>
-        <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${roundTrip ? "lg:grid-cols-5" : "lg:grid-cols-3"}`}>
-          <label className={label}>Data de ida<input className={field} type="date" name="dataIda" required value={departure} onChange={event => setDeparture(event.target.value)} /></label>
-          <label className={label}>Horário de ida<input className={field} type="time" name="horaIda" defaultValue={trip?.departure.split("T")[1]} required /></label>
-          {roundTrip && <>
-            <label className={label}>Data de retorno<input className={field} type="date" name="dataRetorno" value={returnDate} onChange={event => setReturnDate(event.target.value)} required min={departure || undefined} /></label>
-            <label className={label}>Horário de retorno<input className={field} type="time" name="horaRetorno" value={returnTime} onChange={event => setReturnTime(event.target.value)} required /></label>
-          </>}
-          <label className={label}>Passageiros<input className={field} type="number" name="passageiros" min="1" max="2147483647" defaultValue={trip?.passengers ?? 1} required /></label>
-        </div>
-        <fieldset className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <legend className="mb-2 font-semibold">Oferta original (opcional)</legend>
-          <div>
-            <label htmlFor="valor-oferta" className={label}>Valor em reais</label>
-            <input
-              id="valor-oferta"
-              className={field + " mt-1"}
-              name="valor"
-              type="text"
-              inputMode="numeric"
-              placeholder="R$ 0,00"
-              aria-describedby="ajuda-valor-oferta"
-              value={offerAmount}
-              onChange={event => {
-                const entered = event.target.value;
-                const digits = entered.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-                if (digits.length > 13) return;
-                const clearedZero = offerAmount === "0,00" && entered.length < offerAmount.length && digits === "0";
-                setOfferAmount(digits && !clearedZero ? offerAmountFormat.format(Number(digits) / 100) : "");
-              }}
-            />
-            <p id="ajuda-valor-oferta" className={helper + " mt-1"}>
-              Informe o valor total, considerando o roteiro e todos os passageiros. Use-o como referência para comparar propostas. Nenhum pagamento é feito nesta etapa.
-            </p>
-          </div>
-          <div>
-            <label htmlFor="condicoes-oferta" className={label}>Condições e detalhes da oferta</label>
-            <textarea
-              id="condicoes-oferta"
-              className={field + " mt-1"}
-              name="condicoes"
-              placeholder="Ex.: inclui bagagem extra, tempo de espera de 1h, pagamento no PIX ou reembolso até 24h antes"
-              aria-describedby="ajuda-condicoes-oferta"
-              defaultValue={trip?.offer?.terms}
-            />
-            <p id="ajuda-condicoes-oferta" className={helper + " mt-1"}>
-              Informe o que está incluso ou regras importantes da proposta para orientar a cotação.
-            </p>
-          </div>
+          )}
         </fieldset>
-        {formError && <p role="alert" className="text-sm text-red-700">{formError}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <button className={primary}><LuSearch aria-hidden="true" /> Consultar prestadores</button>
+        <div className="grid gap-4 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-bold">Defina seu roteiro</h2>
+            {pessoa && <fieldset className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
+              <legend className="sr-only">Tipo de viagem</legend>
+              <label className="cursor-pointer rounded-md px-3 py-1.5 has-checked:bg-white has-checked:font-semibold has-checked:text-[#176457] has-focus-visible:outline">
+                <input className="sr-only" type="radio" name="trajeto" checked={!roundTrip} onChange={() => setRoundTrip(false)} /> Ida
+              </label>
+              <label className="cursor-pointer rounded-md px-3 py-1.5 has-checked:bg-white has-checked:font-semibold has-checked:text-[#176457] has-focus-visible:outline">
+                <input className="sr-only" type="radio" name="trajeto" checked={roundTrip} onChange={() => setRoundTrip(true)} /> Ida e volta
+              </label>
+            </fieldset>}
+          </div>
+          <PontoRoteiro prefix="origem" titulo={pessoa ? "Embarque" : "Coleta"}
+            placeholder={pessoa ? "Clique para informar o endereço de embarque" : "Clique para informar o endereço de coleta"}
+            inicial={origem} aberto={pontoAtivo === "origem"} onToggle={() => alternarPonto("origem")} />
+          <fieldset hidden={!pessoa} disabled={!pessoa} className="min-w-0">
+            <legend className="mb-2 text-sm font-semibold text-slate-600">Paradas</legend>
+            <div className="grid gap-2.5">
+              {stops.map(({ prefix, inicial }, index) => <div key={prefix} className="min-w-0">
+                <input type="hidden" name="paradaEndereco" value={prefix} />
+                <PontoRoteiro prefix={prefix} titulo={`Parada ${index + 1}`} numero={index + 1}
+                  placeholder="Clique para informar o endereço da parada" inicial={inicial}
+                  aberto={pontoAtivo === prefix} onToggle={() => alternarPonto(prefix)}
+                  onRemover={() => {
+                    setStops(atual => atual.filter(stop => stop.prefix !== prefix));
+                    setPontoAtivo(atual => atual === prefix ? null : atual);
+                  }} />
+              </div>)}
+              <button type="button" disabled={stops.length >= 50}
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-[#046A52] hover:bg-[#e2f1ed] focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={() => {
+                  const prefix = `parada-${proximaParada.current++}`;
+                  setStops(atual => [...atual, { prefix }]);
+                  setPontoAtivo(prefix);
+                }}>
+                <span className="grid size-6 place-items-center rounded-full bg-[#e2f1ed]"><LuPlus aria-hidden="true" /></span>
+                Adicionar outra parada
+              </button>
+            </div>
+          </fieldset>
+          <PontoRoteiro prefix="destino" titulo="Destino" placeholder="Clique para informar o endereço de destino"
+            inicial={destino} aberto={pontoAtivo === "destino"} onToggle={() => alternarPonto("destino")} />
+          {!pessoa && <>
+            <CamposHorarioColeta inicial={encomenda?.departure} />
+            <CamposEncomenda inicial={encomenda?.dadosEncomenda} nomeConta={session.nome} />
+          </>}
+          {pessoa && <>
+            <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${roundTrip ? "lg:grid-cols-5" : "lg:grid-cols-3"}`}>
+              <CampoOperacional rotulo="Data de ida" type="date" name="dataIda" value={departure} onChange={event => setDeparture(event.target.value)} />
+              <CampoOperacional rotulo="Horário de ida" type="time" name="horaIda" defaultValue={trip?.departure.split("T")[1]} />
+              {roundTrip && <>
+                <CampoOperacional rotulo="Data de retorno" type="date" name="dataRetorno" value={returnDate} onChange={event => setReturnDate(event.target.value)} min={departure || undefined} />
+                <CampoOperacional rotulo="Horário de retorno" type="time" name="horaRetorno" value={returnTime} onChange={event => setReturnTime(event.target.value)} />
+              </>}
+              <CampoOperacional rotulo="Passageiros" type="number" name="passageiros" min={1} max={2147483647} defaultValue={trip?.passengers ?? 1} />
+            </div>
+            <label htmlFor="condicoes-viagem" className={label}>
+              Condições e detalhes da viagem (opcional)
+              <textarea
+                id="condicoes-viagem"
+                className={field}
+                name="condicoes"
+                maxLength={4000}
+                placeholder="Ex.: bagagem extra ou tempo de espera"
+                defaultValue={tripDetails(trip)}
+              />
+            </label>
+          </>}
+          {formError && <p role="alert" className="text-sm text-red-700">{formError}</p>}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {pessoa && <p className={helper}>Adicione até 50 paradas. Você define a ordem e o destino final.</p>}
+            <button className={`${primary} ml-auto`}><LuSearch aria-hidden="true" /> {pessoa ? "Encontrar meu motorista" : "Encontrar prestadores"}</button>
+          </div>
         </div>
       </form>
 

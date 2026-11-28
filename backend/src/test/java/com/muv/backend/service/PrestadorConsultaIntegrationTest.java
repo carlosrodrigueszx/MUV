@@ -77,7 +77,7 @@ class PrestadorConsultaIntegrationTest {
         assertThat(provider.veiculosDisponiveis())
                 .containsExactly(new PrestadorConsultaResponse.Veiculo(
                         991003L, "MUV", "Furgão Cooperativa Teste", 2025, "ENCOMENDA", 0,
-                        new java.math.BigDecimal("850.00")));
+                        new java.math.BigDecimal("850.00"), "Branco", List.of()));
     }
 
     @Test
@@ -204,7 +204,9 @@ class PrestadorConsultaIntegrationTest {
         mvc.perform(get(route + "/municipios"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.codigo == 2304400)].cidade").value("Fortaleza"))
-                .andExpect(jsonPath("$[?(@.codigo == 2304400)].estado").value("CE"));
+                .andExpect(jsonPath("$[?(@.codigo == 2304400)].estado").value("CE"))
+                .andExpect(jsonPath("$[?(@.codigo == 2304400)].latitude").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.codigo == 2304400)].longitude").isNotEmpty());
         mvc.perform(get(route).param("municipioCodigo", "2304400").param("modalidade", "PESSOA"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].cobertura.nivel").value("DIRETA"));
