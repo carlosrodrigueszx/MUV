@@ -5,7 +5,7 @@ import { LuRoute } from "react-icons/lu";
 import type { Avaliacao, Rota } from "./api";
 import { duracao } from "./duracao";
 
-export function Percurso({ dados, rota }: { dados: Avaliacao; rota: Rota | null | undefined }) {
+export function Percurso({ dados, rota }: { dados: Pick<Avaliacao, "percursoKm" | "deslocamentoMinutos">; rota: Rota | null | undefined }) {
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!container.current || !rota) return;

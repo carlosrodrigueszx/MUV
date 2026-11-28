@@ -57,7 +57,11 @@ public class PercursoService {
     }
 
     public BigDecimal distanciaKm(List<String> enderecos) {
-        return consultar(enderecos.stream().map(endereco -> localizar(endereco, null)).toList()).distanciaKm();
+        return consultarEnderecos(enderecos).distanciaKm();
+    }
+
+    public Percurso consultarEnderecos(List<String> enderecos) {
+        return consultar(enderecos.stream().map(endereco -> localizar(endereco, null)).toList());
     }
 
     private Percurso consultar(List<Ponto> pontos) {

@@ -1,3 +1,4 @@
+import { DateTimeInput } from "../../components/ui/DateTimeInput";
 import { type FormEvent, useRef, useState } from "react";
 import { focarAoMontar } from "./foco";
 import type { AcaoExecucao, Acompanhamento } from "./api";
@@ -127,8 +128,8 @@ export function FormularioExecucao({
             </>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm font-medium">Data * <input className={campo} name="data" defaultValue={rascunho?.data} type="date" required disabled={enviando} readOnly={somenteReenvio} /></label>
-            <label className="block text-sm font-medium">Horário * <input className={campo} name="horario" defaultValue={rascunho?.horario} type="time" required disabled={enviando} readOnly={somenteReenvio} /></label>
+            <label className="block text-sm font-medium">Data * <DateTimeInput className={campo} name="data" defaultValue={rascunho?.data} type="date" required disabled={enviando} readOnly={somenteReenvio} /></label>
+            <label className="block text-sm font-medium">Horário * <DateTimeInput className={campo} name="horario" defaultValue={rascunho?.horario} type="time" required disabled={enviando} readOnly={somenteReenvio} /></label>
           </div>
           <label className="block text-sm font-medium">
             {textos.texto} *

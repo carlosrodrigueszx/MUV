@@ -19,13 +19,14 @@ import Home from "../pages/Home";
 import Vehicles from "../pages/Vehicles";
 import DriverLinking from "../pages/DriverLinking";
 import FreightHistory from "../pages/FreightHistory";
-import ClientePrestadores from "../pages/ClientePrestadores";
+import ProviderSearchEntry from "../features/vehicle-search/VehicleSearch";
 import PlanejarViagem from "../pages/PlanejarViagem";
 import {
   DesignarRecursosPage,
   SubstituirRecursosPage,
 } from "../features/designacao/DesignacaoPages";
 import { AchadosPerdidosPage, RegistrarAchadoPage } from "../features/achados-perdidos/AchadosPerdidosPages";
+import NotificacoesPage from "../features/notificacoes/NotificacoesPage";
 
 function AccountRoute() {
   const { hash } = useLocation();
@@ -37,7 +38,7 @@ export const Router: React.FC = () => {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/cliente/prestadores" element={<ClientePrestadores />} />
+        <Route path="/cliente/prestadores" element={<ProviderSearchEntry />} />
         <Route path="/cliente/planejar-viagem" element={<PlanejarViagem />} />
         <Route path="/entrar" element={<LoginPage />} />
         <Route path="/cadastro" element={<RegisterPage />} />
@@ -68,6 +69,9 @@ export const Router: React.FC = () => {
         <Route path="/cliente/solicitacoes/:id/propostas" element={<CompararPropostas />} />
         <Route path="/cliente/fretes/:id" element={<FreteContratado />} />
         <Route path="/cliente/historico" element={<FreightHistory />} />
+        <Route path="/cliente/notificacoes" element={<NotificacoesPage />} />
+        <Route path="/prestador/notificacoes" element={<NotificacoesPage />} />
+        <Route path="/motorista/notificacoes" element={<NotificacoesPage />} />
       </Routes>
     </BrowserRouter>
   );

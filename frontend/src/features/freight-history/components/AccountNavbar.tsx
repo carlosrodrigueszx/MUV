@@ -1,6 +1,6 @@
 import { AccountMenu } from "../../auth/AccountMenu";
 import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import bellIcon from "../../../assets/figma/bell.svg";
 import routeIcon from "../../../assets/figma/route.svg";
 import { getSession, readRecentSession, type Session } from "../../auth/api";
@@ -9,18 +9,24 @@ export function AccountNavbar({ currentSession, fixed = true }: {
   currentSession?: Session;
   fixed?: boolean;
 }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [loadedSession, setLoadedSession] = useState<Session | null | undefined>(readRecentSession);
   const session = currentSession ?? loadedSession;
   const portalHome = session === null ? "/"
     : session?.passageiro || session === undefined ? "/cliente/planejar-viagem"
     : session.empresa ? "/prestador"
     : session.motorista || session.prestador ? "/motorista" : "/conta";
+  const notificationsPath = pathname.startsWith("/prestador/")
+    ? "/prestador/notificacoes"
+    : pathname.startsWith("/motorista/") || session?.motorista
+      ? "/motorista/notificacoes"
+      : session?.passageiro ? "/cliente/notificacoes" : "/prestador/notificacoes";
   const links = [
-    { label: "Planejar viagem", to: "/cliente/planejar-viagem" },
-    { label: "Prestadores", to: "/cliente/prestadores" },
+    { label: "Planejar frete", to: "/cliente/planejar-viagem" },
+    { label: "Propostas", to: "/cliente/historico?propostas=ativas" },
     { label: "Meus fretes", to: pathname.startsWith("/prestador/") ? "/prestador/historico" : "/cliente/historico" },
   ];
+  const propostasAtivas = pathname === "/cliente/historico" && new URLSearchParams(search).get("propostas") === "ativas";
   useEffect(() => {
     if (currentSession) return;
     const controller = new AbortController();
@@ -40,13 +46,13 @@ export function AccountNavbar({ currentSession, fixed = true }: {
           <span className="text-[25px] leading-none tracking-tight">MUV</span>
         </Link>
         <div className="col-span-2 row-start-2 flex flex-wrap items-stretch justify-center gap-x-6 text-sm font-medium text-[#5c717a] sm:gap-x-9 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:min-h-20">
-          {links.map(({ to, label }) => (
-            <NavLink key={to} to={to} end className={({ isActive }) =>
-              `inline-flex items-center border-b-2 py-3 hover:text-[#005d50] ${isActive
+          {links.map(({ to, label }) => {
+            const active = label === "Propostas" ? propostasAtivas : pathname === to && !propostasAtivas;
+            return <Link key={to} to={to} aria-current={active ? "page" : undefined}
+              className={`inline-flex items-center border-b-2 py-3 hover:text-[#005d50] ${active
                 ? "border-[#007464] font-semibold text-[#005d50]"
-                : "border-transparent"}`
-            }>{label}</NavLink>
-          ))}
+                : "border-transparent"}`}>{label}</Link>;
+          })}
         </div>
         <div className="col-start-2 row-start-1 flex items-center justify-self-end gap-3 sm:gap-5 lg:col-start-3">
           {session?.podeAtivarAutonomo && pathname !== "/conta" && (
@@ -56,13 +62,12 @@ export function AccountNavbar({ currentSession, fixed = true }: {
             </Link>
           )}
           <span className="h-6 w-px bg-[#dfe6e7]" aria-hidden="true" />
-          <button type="button" aria-label="Notificações" disabled className="grid size-5 place-items-center">
+          <Link to={notificationsPath} aria-label="Notificações" className="grid size-9 place-items-center rounded-lg hover:bg-[#f5f7f8]">
             <img src={bellIcon} alt="" width={20} height={20} />
-          </button>
+          </Link>
           <AccountMenu session={session} showProfessionalPortal />
         </div>
       </nav>
     </header>
-
   </>;
 }

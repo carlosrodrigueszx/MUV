@@ -13,6 +13,13 @@ import {
   type FreightHistoryRecord,
 } from "../features/freight-history";
 
+import { PassengerProposals } from "../features/freight-history/components/PassengerProposals";
+
+function isActiveRequest(record: FreightHistoryRecord) {
+  return record.id.startsWith("SL-") && record.status === "Proposta enviada"
+    && (record.proposals.length === 0 || record.proposals.some(proposal => proposal.status === "Enviada"));
+}
+
 function initialFilters(profile: FreightHistoryFilters["profile"], month = "2026-11"): FreightHistoryFilters {
   return {
     profile,
@@ -35,6 +42,7 @@ export default function FreightHistory({ fretesEmpresa = false }: { fretesEmpres
   return <FreightHistoryContent
     key={location.pathname + location.search}
     fretesEmpresa={fretesEmpresa}
+    propostasAtivas={routeProfile === "cliente" && query.get("propostas") === "ativas"}
     routeProfile={routeProfile}
     preferredId={freight ? `FR-${freight}` : request ? `SL-${request}` : null}
     period={period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period) ? period : undefined}
@@ -43,11 +51,13 @@ export default function FreightHistory({ fretesEmpresa = false }: { fretesEmpres
 
 function FreightHistoryContent({
   fretesEmpresa,
+  propostasAtivas,
   routeProfile,
   preferredId,
   period,
 }: {
   fretesEmpresa: boolean;
+  propostasAtivas: boolean;
   routeProfile: FreightHistoryFilters["profile"];
   preferredId: string | null;
   period?: string;
@@ -62,6 +72,7 @@ function FreightHistoryContent({
   );
   const [draftFilters, setDraftFilters] = useState<FreightHistoryFilters>(() => fretesEmpresa
     ? { ...initialFilters(routeProfile, ""), status: "Contratado" }
+    : propostasAtivas ? initialFilters(routeProfile, "")
     : initialFilters(routeProfile, period));
   const [appliedFilters, setAppliedFilters] = useState(draftFilters);
   const [records, setRecords] = useState<FreightHistoryRecord[]>([]);
@@ -108,17 +119,23 @@ function FreightHistoryContent({
 
     const controller = new AbortController();
 
-    void historyService
-      .list(appliedFilters, controller.signal)
-      .then((result) => {
-        const visible = fretesEmpresa ? result.filter((record) => record.id.startsWith("FR-")) : result;
+    let pending = false;
+    async function loadRecords(background = false) {
+      if (pending) return;
+      pending = true;
+      try {
+        const result = await historyService.list(appliedFilters, controller.signal);
+        if (controller.signal.aborted) return;
+        const visible = propostasAtivas ? result
+          : fretesEmpresa ? result.filter(record => record.id.startsWith("FR-"))
+          : routeProfile === "cliente" ? result.filter(record => !isActiveRequest(record)) : result;
         setRecords(visible);
+        setError(null);
         setSelectedId((current) =>
           visible.some((record) => record.id === current) ? current : (visible[0]?.id ?? null),
         );
-      })
-      .catch((requestError: unknown) => {
-        if (requestError instanceof DOMException && requestError.name === "AbortError") return;
+      } catch (requestError: unknown) {
+        if (controller.signal.aborted) return;
         if (requestError instanceof FreightHistoryApiError && requestError.status === 401) {
           navigate("/entrar", {
             replace: true,
@@ -126,37 +143,52 @@ function FreightHistoryContent({
           });
           return;
         }
-        setRecords([]);
-        setSelectedId(null);
-        setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Não foi possível consultar o histórico de fretes.",
-        );
-      })
-      .finally(() => {
+        if (!background) {
+          setRecords([]);
+          setSelectedId(null);
+          setError(requestError instanceof Error ? requestError.message : "Não foi possível consultar o histórico de fretes.");
+        }
+      } finally {
+        pending = false;
         if (!controller.signal.aborted) setLoading(false);
-      });
+      }
+    }
 
-    return () => controller.abort();
-  }, [allowedProfiles, appliedFilters, fretesEmpresa, historyService, navigate, requestVersion]);
+    void loadRecords();
+    if (!propostasAtivas) return () => controller.abort();
+
+    function refreshProposals() {
+      if (document.visibilityState === "visible") void loadRecords(true);
+    }
+    const interval = window.setInterval(refreshProposals, 30_000);
+    document.addEventListener("visibilitychange", refreshProposals);
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshProposals);
+    };
+  }, [allowedProfiles, appliedFilters, fretesEmpresa, historyService, navigate, propostasAtivas, requestVersion, routeProfile]);
 
   const alternateProfile = allowedProfiles && !allowedProfiles.includes(routeProfile)
     ? allowedProfiles[0] : undefined;
   const selectedRecord = records.find((record) => record.id === selectedId) ?? null;
-  const { hash } = useLocation();
+  const { hash, state } = useLocation();
+  const sentRequestId = state?.sentRequestId;
   useEffect(() => {
-    if (!loading && selectedRecord?.id === preferredId && hash === "#freight-details") {
+    if (!propostasAtivas && !loading && selectedRecord?.id === preferredId && hash === "#freight-details") {
       document.getElementById("freight-details")?.scrollIntoView();
     }
-  }, [hash, loading, preferredId, selectedRecord]);
+  }, [hash, loading, preferredId, propostasAtivas, selectedRecord]);
 
-  const content = <>
-    {!fretesEmpresa && <p className="text-[11px] font-bold tracking-wide text-[#176A5B]">RF014 / MUV</p>}
+  const content = propostasAtivas && !alternateProfile ? (
+    <PassengerProposals records={records} loading={loading} error={error} preferredId={preferredId}
+      sentRequestId={sentRequestId === preferredId ? sentRequestId : null} />
+  ) : <>
+    {!fretesEmpresa && !propostasAtivas && <p className="text-[11px] font-bold tracking-wide text-[#176A5B]">RF014 / MUV</p>}
     <h1 className="mt-7 text-3xl font-extrabold tracking-tight text-[#203139] sm:text-[34px]">
-      {fretesEmpresa ? "Fretes da empresa" : "Seu histórico de fretes"}
+      {fretesEmpresa ? "Fretes da empresa" : propostasAtivas ? "Propostas" : "Seu histórico de fretes"}
     </h1>
-    {!fretesEmpresa && <p className="mt-5 text-sm text-slate-500">
+    {!fretesEmpresa && !propostasAtivas && <p className="mt-5 text-sm text-slate-500">
       Consulte solicitações, propostas e serviços da sua conta — como cliente ou prestador.
     </p>}
 
@@ -212,9 +244,9 @@ function FreightHistoryContent({
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F7F8] text-slate-900 antialiased">
-      <AccountNavbar />
-      <main className="mx-auto max-w-[1440px] px-5 pb-10 pt-28 sm:px-8 lg:px-12">
+    <div className={`min-h-screen text-slate-900 antialiased ${propostasAtivas ? "bg-[#f3f6f7]" : "bg-[#F4F7F8]"}`}>
+      <AccountNavbar fixed={!propostasAtivas} />
+      <main className={`mx-auto max-w-[1440px] px-5 pb-10 sm:px-8 lg:px-12 ${propostasAtivas ? "pt-8" : "pt-28"}`}>
         {content}
       </main>
     </div>

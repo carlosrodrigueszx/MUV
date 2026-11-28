@@ -1,0 +1,127 @@
+import type { Municipality, ProviderSearchResult } from "../provider-search/api";
+import type { TripCriteria } from "../trip-planning/criteria";
+
+type Place = { cidade: string; estado: string };
+type Coordinates = { latitude: number; longitude: number };
+type Vehicle = ProviderSearchResult["veiculosDisponiveis"][number];
+
+export type Feature = NonNullable<Vehicle["comodidades"]>[number];
+export type Sort = "recommended" | "distance" | "price" | "rating";
+export type Filters = {
+  maxDistance?: number;
+  minPrice?: number;
+  maxPrice?: number;
+  features: Feature[];
+  minRating?: number;
+};
+
+export const features: Record<Feature, string> = {
+  ar: "Ar-condicionado",
+  verificado: "Motorista verificado",
+  pets: "Aceita pets",
+  cadeirinha: "Cadeirinha infantil",
+};
+
+export const normalize = (value: string) =>
+  value.normalize("NFD").replace(/\p{M}/gu, "").trim().replace(/\s+/g, " ").toLowerCase();
+
+export const placeKey = ({ cidade, estado }: Place) => normalize(cidade) + "/" + normalize(estado);
+
+export function tripPlace(point: TripCriteria["origin"]): Place | undefined {
+  if (typeof point !== "string") return { cidade: point.cidade, estado: point.uf };
+  const match = /^([^,]+?)\s*[-/]\s*([a-z]{2})$/i.exec(point.trim());
+  return match ? { cidade: match[1], estado: match[2] } : undefined;
+}
+
+export function distanceKm(a: Coordinates, b: Coordinates) {
+  const radians = (degrees: number) => degrees * Math.PI / 180;
+  const lat = radians(b.latitude - a.latitude);
+  const lon = radians(b.longitude - a.longitude);
+  const h = Math.sin(lat / 2) ** 2 + Math.cos(radians(a.latitude)) *
+    Math.cos(radians(b.latitude)) * Math.sin(lon / 2) ** 2;
+  return 6371.0088 * 2 * Math.asin(Math.sqrt(Math.min(h, 1)));
+}
+
+function knownDistance(a: Place | undefined, b: Place, catalog: Map<string, Municipality>) {
+  if (!a) return undefined;
+  if (placeKey(a) === placeKey(b)) return 0;
+  const start = catalog.get(placeKey(a));
+  const end = catalog.get(placeKey(b));
+  if (start?.latitude == null || start.longitude == null || end?.latitude == null || end.longitude == null) {
+    return undefined;
+  }
+  return distanceKm({ latitude: start.latitude, longitude: start.longitude },
+    { latitude: end.latitude, longitude: end.longitude });
+}
+
+const ascending = (a?: number, b?: number) =>
+  a === b ? 0 : a == null ? 1 : b == null ? -1 : a - b;
+
+const ratingOrder = (a?: number, b?: number) =>
+  a == null || b == null ? ascending(a, b) : b - a;
+
+export function proximity(regions: Place[], trip: TripCriteria, catalog: Map<string, Municipality>) {
+  const origin = tripPlace(trip.origin);
+  const points = [...trip.stops, trip.destination].map(tripPlace);
+  const matches = regions.map(region => {
+    const distance = knownDistance(origin, region, catalog);
+    const routeDistances = points.map(point => knownDistance(point, region, catalog))
+      .filter((value): value is number => value != null);
+    const sameCity = origin && placeKey(origin) === placeKey(region);
+    const sameState = origin && normalize(origin.estado) === normalize(region.estado);
+    return {
+      region, distance,
+      tier: sameCity ? 0 : distance != null ? (distance <= 50 ? 1 : 2) : sameState ? 3 : 4,
+      routeDistance: routeDistances.length ? Math.min(...routeDistances) : undefined,
+    };
+  });
+  return matches.sort((a, b) => a.tier - b.tier || ascending(a.distance, b.distance)
+    || ascending(a.routeDistance, b.routeDistance))[0];
+}
+
+export function vehicleResults(providers: ProviderSearchResult[], municipalities: Municipality[],
+  trip: TripCriteria, routeEstimate: number | null | undefined) {
+  const catalog = new Map(municipalities.map(place => [placeKey(place), place]));
+  return providers.flatMap(provider => {
+    const location = proximity(provider.regioesAtendidas, trip, catalog);
+    return provider.veiculosDisponiveis.filter(vehicle =>
+      vehicle.modalidade !== "ENCOMENDA" && vehicle.capacidadePassageiros >= trip.passengers).map(vehicle => ({
+      id: `${provider.id}-${vehicle.id}`, provider, vehicle, location,
+      price: vehicle.valorEstimado ?? routeEstimate ?? undefined,
+      rating: vehicle.motorista?.nota ?? (provider.totalAvaliacoes ? provider.avaliacaoMedia : undefined),
+    }));
+  });
+}
+
+export type VehicleResult = ReturnType<typeof vehicleResults>[number];
+
+function recommended(a: VehicleResult, b: VehicleResult) {
+  return (a.location?.tier ?? 5) - (b.location?.tier ?? 5)
+    || ascending(a.location?.distance, b.location?.distance)
+    || ascending(a.location?.routeDistance, b.location?.routeDistance)
+    || ratingOrder(a.rating, b.rating)
+    || ascending(a.price, b.price)
+    || a.provider.id - b.provider.id || a.vehicle.id - b.vehicle.id;
+}
+
+export function filterResults(results: VehicleResult[], filters: Filters) {
+  return results.filter(({ vehicle, location, price, rating }) =>
+    (filters.maxDistance == null || (location?.distance != null && location.distance <= filters.maxDistance))
+    && (filters.minPrice == null || (price != null && price >= filters.minPrice))
+    && (filters.maxPrice == null || (price != null && price <= filters.maxPrice))
+    && (filters.minRating == null || (rating != null && rating >= filters.minRating))
+    && filters.features.every(feature => vehicle.comodidades?.includes(feature)));
+}
+
+export function sortResults(results: VehicleResult[], sort: Sort) {
+  return [...results].sort((a, b) => {
+    const order = sort === "distance" ? ascending(a.location?.distance, b.location?.distance)
+      : sort === "price" ? ascending(a.price, b.price)
+      : sort === "rating" ? ratingOrder(a.rating, b.rating) : 0;
+    return order || recommended(a, b);
+  });
+}
+
+export function bestForGroup(results: VehicleResult[]) {
+  return sortResults(results.filter(result => result.price != null), "price")[0]?.id;
+}

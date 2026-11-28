@@ -20,18 +20,28 @@ public class ExecucaoFreteRepository {
     }
 
     record Frete(
-            long id, String estado, long revisaoDesignacao, long prestadorId, Long contaMotorista,
+            long id, String estado, long revisaoDesignacao, long prestadorId, long solicitacaoId, long clienteId,
+            Long contaMotorista,
             Long motoristaId, String motorista, Long veiculoId, String veiculo, String placa,
-            String modalidade, Integer quantidadePessoas, BigDecimal pesoEstimadoKg) {}
+            String modalidade, Integer quantidadePessoas, BigDecimal pesoEstimadoKg,
+            ExecucaoFreteService.Resumo resumo) {}
 
     Optional<Frete> consultarFrete(long id) {
         return db.sql("""
                 SELECT f.id, f.status, f.revisao_designacao, f.prestador_responsavel_id,
+                       f.solicitacao_id, s.id_passageiro,
                        m.usuario_id, m.id AS motorista_id, m.nome AS motorista, v.id AS veiculo_id,
                        concat_ws(' ', v.marca, v.modelo) AS veiculo, v.placa,
-                       s.modalidade, p.quantidade_pessoas, e.peso_estimado_kg
+                       s.modalidade, p.quantidade_pessoas, e.peso_estimado_kg, cliente.nome AS cliente, prestador.nome AS prestador,
+                       concat_ws(' - ', o.cidade, o.estado) AS origem,
+                       concat_ws(' - ', d.cidade, d.estado) AS destino,
+                       f.valor_atual, s.data_hora_pretendida, s.retorno_previsto
                 FROM frete f
                 JOIN solicitacao_frete s ON s.id = f.solicitacao_id
+                JOIN usuario cliente ON cliente.id = s.id_passageiro
+                JOIN usuario prestador ON prestador.id = f.prestador_responsavel_id
+                JOIN endereco o ON o.id = s.endereco_origem_id
+                JOIN endereco d ON d.id = s.endereco_destino_id
                 LEFT JOIN motorista m ON m.id = f.motorista_atual_id
                 LEFT JOIN veiculo v ON v.id = f.veiculo_atual_id
                 LEFT JOIN solicitacao_pessoa p ON p.id = s.id
@@ -41,11 +51,17 @@ public class ExecucaoFreteRepository {
                 .param("id", id)
                 .query((rs, row) -> new Frete(
                         rs.getLong("id"), rs.getString("status"), rs.getLong("revisao_designacao"),
-                        rs.getLong("prestador_responsavel_id"), rs.getObject("usuario_id", Long.class),
+                        rs.getLong("prestador_responsavel_id"), rs.getLong("solicitacao_id"),
+                        rs.getLong("id_passageiro"), rs.getObject("usuario_id", Long.class),
                         rs.getObject("motorista_id", Long.class), rs.getString("motorista"),
                         rs.getObject("veiculo_id", Long.class), rs.getString("veiculo"), rs.getString("placa"),
                         rs.getString("modalidade"), rs.getObject("quantidade_pessoas", Integer.class),
-                        rs.getBigDecimal("peso_estimado_kg")))
+                        rs.getBigDecimal("peso_estimado_kg"), new ExecucaoFreteService.Resumo(
+                                rs.getString("origem"), rs.getString("destino"), rs.getString("cliente"),
+                                rs.getString("prestador"), rs.getBigDecimal("valor_atual"),
+                                rs.getObject("quantidade_pessoas", Integer.class),
+                                rs.getObject("data_hora_pretendida", LocalDateTime.class),
+                                rs.getObject("retorno_previsto", LocalDateTime.class))))
                 .optional();
     }
 
@@ -59,11 +75,12 @@ public class ExecucaoFreteRepository {
         return db.sql("""
                 SELECT h.id, h.tipo_evento, autor.nome AS autor, h.descricao, h.justificativa,
                        COALESCE(ro.data_hora_informada, ri.data_hora_informada, rr.data_hora_informada,
-                                re.data_hora_informada) AS horario_informado,
+                                re.data_hora_informada, CASE WHEN h.tipo_evento = 'CONCLUSAO' THEN f.data_hora_conclusao END) AS horario_informado,
                        COALESCE(ro.local_ocorrencia, ri.local_ocorrencia) AS local_ocorrencia, re.situacao_encomenda,
                        CASE WHEN ini.evento_id IS NOT NULL OR ro.evento_id IS NOT NULL OR ri.evento_id IS NOT NULL OR rr.evento_id IS NOT NULL
-                              OR re.evento_id IS NOT NULL THEN h.data_hora END AS registro_utc
+                              OR re.evento_id IS NOT NULL OR h.tipo_evento = 'CONCLUSAO' THEN h.data_hora END AS registro_utc
                 FROM historico_execucao_frete h
+                JOIN frete f ON f.id = h.frete_id
                 JOIN usuario autor ON autor.id = h.usuario_autor_id
                 LEFT JOIN rf010_recibo_inicio ini ON ini.evento_id = h.id AND ini.frete_id = h.frete_id
                 LEFT JOIN rf010_recibo_ocorrencia ro ON ro.evento_id = h.id AND ro.frete_id = h.frete_id
@@ -72,7 +89,7 @@ public class ExecucaoFreteRepository {
                 LEFT JOIN rf010_recibo_encerramento re ON re.evento_id = h.id AND re.frete_id = h.frete_id
                 WHERE h.frete_id = :id
                   AND h.tipo_evento IN ('INICIO', 'OCORRENCIA', 'INTERRUPCAO', 'RETOMADA',
-                                        'ENCERRAMENTO_SEM_CONCLUSAO')
+                                        'CONCLUSAO', 'ENCERRAMENTO_SEM_CONCLUSAO')
                 ORDER BY h.id DESC
                 """)
                 .param("id", freteId)
@@ -143,6 +160,38 @@ public class ExecucaoFreteRepository {
                 .optional();
     }
 
+    boolean mesmaConclusao(long id, long autor, LocalDateTime entrega, String nome, String cpf,
+                          String identificacao, String observacoes) {
+        return db.sql("""
+                SELECT EXISTS (
+                    SELECT 1 FROM frete WHERE id = :id AND responsavel_registro_conclusao_id = :autor
+                      AND (CAST(:entrega AS timestamp) IS NULL OR data_hora_conclusao = :entrega)
+                      AND nome_destinatario IS NOT DISTINCT FROM :nome
+                      AND cpf_destinatario IS NOT DISTINCT FROM :cpf
+                      AND identificacao_recebedor IS NOT DISTINCT FROM :identificacao
+                      AND (SELECT descricao FROM historico_execucao_frete
+                           WHERE frete_id = :id AND tipo_evento = 'CONCLUSAO'
+                           ORDER BY id DESC LIMIT 1) IS NOT DISTINCT FROM :observacoes
+                )
+                """).param("id", id).param("autor", autor)
+                .param("entrega", entrega, java.sql.Types.TIMESTAMP)
+                .param("nome", nome, java.sql.Types.VARCHAR).param("cpf", cpf, java.sql.Types.VARCHAR)
+                .param("identificacao", identificacao, java.sql.Types.VARCHAR)
+                .param("observacoes", observacoes, java.sql.Types.VARCHAR)
+                .query(Boolean.class).single();
+    }
+
+    void concluir(long id, long autor, LocalDateTime realizadaEm, String nome, String cpf, String identificacao) {
+        db.sql("""
+                UPDATE frete SET status = 'CONCLUIDO', data_hora_conclusao = :realizadaEm,
+                    responsavel_registro_conclusao_id = :autor, nome_destinatario = :nome, cpf_destinatario = :cpf,
+                    identificacao_recebedor = :identificacao
+                WHERE id = :id
+                """).param("id", id).param("autor", autor).param("realizadaEm", realizadaEm)
+                .param("nome", nome, java.sql.Types.VARCHAR).param("cpf", cpf, java.sql.Types.VARCHAR)
+                .param("identificacao", identificacao, java.sql.Types.VARCHAR).update();
+    }
+
     boolean atualizarEstado(Frete frete, String estadoResultante) {
         return db.sql("""
                 UPDATE frete SET status = :resultante
@@ -160,8 +209,8 @@ public class ExecucaoFreteRepository {
                 RETURNING id
                 """)
                 .param("freteId", frete.id()).param("autorId", autorId).param("tipo", acao.name())
-                .param("descricao", acao == Acao.OCORRENCIA ? texto : null, java.sql.Types.VARCHAR)
-                .param("justificativa", acao == Acao.OCORRENCIA ? null : texto, java.sql.Types.VARCHAR)
+                .param("descricao", (acao == Acao.OCORRENCIA || acao == Acao.CONCLUSAO) ? texto : null, java.sql.Types.VARCHAR)
+                .param("justificativa", (acao == Acao.OCORRENCIA || acao == Acao.CONCLUSAO) ? null : texto, java.sql.Types.VARCHAR)
                 .param("motoristaId", frete.motoristaId()).param("veiculoId", frete.veiculoId())
                 .query(Long.class).single();
     }

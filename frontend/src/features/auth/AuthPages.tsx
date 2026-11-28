@@ -1,3 +1,5 @@
+import { DateTimeInput } from "../../components/ui/DateTimeInput";
+import { aplicarFormato, formatarCnpj, formatarCpf, formatarDigitos, formatarTelefone } from "../../components/ui/formInputFormat";
 import { useEffect, useId, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { AccountNavbar } from "../freight-history/components/AccountNavbar";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -10,10 +12,11 @@ const secondaryButtonStyle = "rounded-lg border border-slate-200 px-3 py-2 text-
 const successStyle = "rounded-lg bg-[#e5f2ed] p-3 text-sm text-[#1A5344]";
 const linkStyle = "font-semibold text-[#1A5344] underline underline-offset-2";
 
-function Field({ label, secret, icon, ...props }: ComponentProps<"input"> & {
+function Field({ label, secret, icon, formato, onChange, ...props }: ComponentProps<"input"> & {
   label: string;
   secret?: boolean;
   icon?: ReactNode;
+  formato?: (valor: string) => string;
 }) {
   const [visible, setVisible] = useState(false);
   const fieldId = useId();
@@ -22,8 +25,13 @@ function Field({ label, secret, icon, ...props }: ComponentProps<"input"> & {
     <label htmlFor={id}>{label}</label>
     <span className="relative block">
       {icon && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500">{icon}</span>}
-      <input {...props} id={id} type={secret ? visible ? "text" : "password" : props.type}
-        className={`${inputStyle} ${secret ? "pr-11" : ""} ${icon ? "pl-9" : ""}`} required />
+      {props.type === "date" ? <DateTimeInput {...props} id={id} type="date" className={inputStyle} required onChange={onChange} />
+      : <input {...props} id={id} type={secret ? visible ? "text" : "password" : props.type}
+        className={`${inputStyle} ${secret ? "pr-11" : ""} ${icon ? "pl-9" : ""}`} required
+        onChange={formato ? event => {
+          aplicarFormato(event, formato);
+          onChange?.(event);
+        } : onChange} />}
       {secret && <button type="button" aria-label={visible ? "Ocultar senha" : "Mostrar senha"}
         className="absolute inset-y-0 right-0 px-3 text-slate-600" onClick={() => setVisible(!visible)}>
         {visible ? <LuEyeOff /> : <LuEye />}
@@ -67,7 +75,9 @@ function useSubmit(submit: (data: Record<string, string>) => Promise<void>) {
     try {
       await submit(values);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Não foi possível concluir.");
+      setError(failure instanceof TypeError || (failure instanceof DOMException && failure.name === "TimeoutError")
+        ? "A conexão com o servidor falhou. Verifique a conexão e tente novamente."
+        : failure instanceof Error ? failure.message : "Não foi possível concluir.");
     } finally {
       setBusy(false);
     }
@@ -140,19 +150,19 @@ export function LoginPage() {
       <Field name="senha" label="Senha de acesso" placeholder="Digite sua senha cadastrada" secret icon={<LuLockKeyhole size={16} />} autoComplete="current-password" maxLength={72} />
       <Link to="/recuperar-senha" className={`block text-right text-sm ${linkStyle}`}>Esqueceu a senha?</Link>
       <Feedback error={error} />
-      <button className={`flex w-full items-center justify-center gap-2 ${buttonStyle}`} disabled={busy}>
+      <button className={`flex w-full items-center justify-center gap-2 enabled:cursor-pointer disabled:cursor-wait ${buttonStyle}`} disabled={busy}>
         {busy ? "Entrando…" : "Entrar"} <LuArrowRight aria-hidden="true" size={16} />
       </button>
     </form>
-    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-100 p-3 text-sm">
+    <div className="mt-5 flex flex-col items-center gap-3 rounded-lg bg-slate-100 p-3 text-center text-sm">
       <p className="font-medium">Ainda não tem cadastro no MUV?</p>
-      <Link to="/cadastro" className={buttonStyle}>Criar nova conta</Link>
+      <Link to="/cadastro" className={`cursor-pointer ${buttonStyle}`}>Criar nova conta</Link>
     </div>
   </AuthCard>;
 }
 
 function CpfField() {
-  return <Field name="cpf" label="CPF do titular" inputMode="numeric" placeholder="000.000.000-00" pattern={String.raw`[0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}`} title="Informe 11 dígitos, com ou sem pontuação." maxLength={14} />;
+  return <Field name="cpf" formato={formatarCpf} label="CPF do titular" inputMode="numeric" placeholder="000.000.000-00" pattern={String.raw`[0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}`} title="Informe 11 dígitos, com ou sem pontuação." maxLength={14} />;
 }
 
 function GenderField() {
@@ -175,7 +185,7 @@ function TermsCheckbox() {
 
 function LicenseFields() {
   return <>
-    <Field name="cnh" label="CNH" inputMode="numeric" pattern="[0-9]{11}" maxLength={11} />
+    <Field name="cnh" formato={formatarDigitos} label="CNH" inputMode="numeric" pattern="[0-9]{11}" maxLength={11} />
     <label className="block space-y-1 text-sm font-medium text-slate-700">
       <span>Categoria da CNH</span>
       <select name="categoriaCnh" className={inputStyle} defaultValue="" required>
@@ -201,8 +211,8 @@ function ProviderRegistrationFields({ company, active }: { company: boolean; act
           <Field name="razaoSocial" label="Razão social" autoComplete="organization" maxLength={255} />
           <Field name="nomeFantasia" label="Nome fantasia" maxLength={255} />
           <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
-            <Field name="cnpj" label="CNPJ" inputMode="numeric" placeholder="00.000.000/0000-00" pattern={String.raw`[0-9]{14}|[0-9]{2}\.[0-9]{3}\.[0-9]{3}\/[0-9]{4}-[0-9]{2}`} title="Informe 14 dígitos, com ou sem pontuação." maxLength={18} />
-            <Field name="telefone" label="Telefone / WhatsApp" type="tel" autoComplete="tel" maxLength={20} />
+            <Field name="cnpj" formato={formatarCnpj} label="CNPJ" inputMode="numeric" placeholder="00.000.000/0000-00" pattern={String.raw`[0-9]{14}|[0-9]{2}\.[0-9]{3}\.[0-9]{3}\/[0-9]{4}-[0-9]{2}`} title="Informe 14 dígitos, com ou sem pontuação." maxLength={18} />
+            <Field name="telefone" formato={formatarTelefone} label="Telefone / WhatsApp" type="tel" autoComplete="tel" maxLength={20} />
             <Field name="email" label="E-mail profissional" type="email" autoComplete="email" maxLength={255} />
           </div>
         </> : <>
@@ -213,7 +223,7 @@ function ProviderRegistrationFields({ company, active }: { company: boolean; act
             <GenderField />
             <LicenseFields />
           </div>
-          <Field name="telefone" label="Celular / WhatsApp" type="tel" autoComplete="tel" maxLength={20} />
+          <Field name="telefone" formato={formatarTelefone} label="Celular / WhatsApp" type="tel" autoComplete="tel" maxLength={20} />
           <Field name="email" label="E-mail" type="email" autoComplete="email" maxLength={255} />
         </>}
         <PasswordPair provider />
@@ -281,7 +291,7 @@ export function RegisterPage() {
             <CpfField />
             <GenderField />
             <Field name="email" label="E-mail principal" type="email" autoComplete="email" maxLength={255} />
-            <Field name="telefone" label="Celular / WhatsApp" type="tel" autoComplete="tel" maxLength={20} />
+            <Field name="telefone" formato={formatarTelefone} label="Celular / WhatsApp" type="tel" autoComplete="tel" maxLength={20} />
             <PasswordPair />
           </div>
           <div className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700"><TermsCheckbox /></div>

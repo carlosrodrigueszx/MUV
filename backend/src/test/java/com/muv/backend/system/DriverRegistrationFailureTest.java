@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Dimension;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.Select;
@@ -25,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         initializers = ConfigDataApplicationContextInitializer.class)
 @ActiveProfiles("test")
 public class DriverRegistrationFailureTest {
-    private static final String OPERATION_FAILED = "Não foi possível concluir a operação.";
+    private static final String OPERATION_FAILED = "Entre na sua conta de gestor para continuar.";
 
     @Autowired
     private ObjectProvider<WebDriver> drivers;
@@ -60,7 +61,11 @@ public class DriverRegistrationFailureTest {
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='dialog']")));
 
         fill("name", "Motorista de Teste RF003");
-        fill("birth", "01/01/2000");
+        ((JavascriptExecutor) driver).executeScript("""
+                const campo = arguments[0];
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(campo, '2000-01-01');
+                campo.dispatchEvent(new Event('input', {bubbles: true}));
+                """, driver.findElement(field("birth")));
         new Select(driver.findElement(field("gender"))).selectByValue("masculino");
         fill("cpf", "12345678909");
         fill("cnh", "12345678901");
