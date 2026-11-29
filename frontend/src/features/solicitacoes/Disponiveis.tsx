@@ -127,7 +127,7 @@ export default function Disponiveis() {
           <label className="min-w-0 text-xs font-semibold text-[#637479]">Data do serviço
             <DateTimeInput className={campo} type="date" value={data} onChange={e => setData(e.target.value)} />
           </label>
-          <button className={botao + " h-[46px] self-end"}>Aplicar filtros</button>
+          <button className={botao + " h-[46px] self-start sm:mt-6"}>Aplicar filtros</button>
         </div>
       </form>
       {erro && <p role="alert" className="text-red-700">{erro}</p>}

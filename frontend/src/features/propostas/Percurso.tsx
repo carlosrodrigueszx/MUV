@@ -32,7 +32,7 @@ export function Percurso({ dados, rota }: { dados: Pick<Avaliacao, "percursoKm" 
       const rotulo = i === 0 ? "A" : i === rota.pontos.length - 1 ? "B" : String(i);
       L.marker(pos, {
         title: ponto.endereco,
-        icon: L.divIcon({ className: "rf-pin", html: rotulo, iconSize: [24, 24], iconAnchor: [12, 12] }),
+        icon: L.divIcon({ className: "rf-pin rounded-full border-[3px] border-white bg-[#17695b] text-center leading-[18px] font-bold text-white", html: rotulo, iconSize: [24, 24], iconAnchor: [12, 12] }),
       }).addTo(mapa);
       limites.extend(pos);
     });
@@ -43,13 +43,13 @@ export function Percurso({ dados, rota }: { dados: Pick<Avaliacao, "percursoKm" 
     return () => { resize.disconnect(); mapa.remove(); };
   }, [rota]);
   return (
-    <section className="rf-mapa" aria-label="Percurso da solicitação">
-      <div ref={container} className="rf-cartografia" />
-      {!rota?.geometria.length && <div className="rf-mapa-aviso">
+    <section className="rf-mapa relative mb-5 flex aspect-[557/367] min-h-[300px] w-full min-w-0 items-center overflow-hidden rounded-2xl border border-[#dfe6e7] bg-[#e6eee9] p-[1.45rem] text-[#165648] shadow-[0_4px_12px_#1d2d320d]" aria-label="Percurso da solicitação">
+      <div ref={container} className="rf-cartografia absolute inset-0 z-0" />
+      {!rota?.geometria.length && <div className="rf-mapa-aviso pointer-events-none relative m-auto rounded-lg bg-white px-3 py-2">
         {rota === undefined ? "Carregando percurso…" : "Traçado viário indisponível."}
       </div>}
       {(dados.percursoKm != null || dados.deslocamentoMinutos != null) && (
-        <div className="rf-legenda">
+        <div className="rf-legenda absolute bottom-4 left-4 flex items-center gap-2 rounded-lg bg-white px-[0.8rem] py-2">
           <LuRoute />
           {[
             dados.percursoKm != null &&

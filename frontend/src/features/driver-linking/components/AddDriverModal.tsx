@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { LuUpload } from "react-icons/lu";
+import { LuEye, LuEyeOff, LuUpload } from "react-icons/lu";
 import type { NewDriverPayload, SelectOption } from "../types";
 
 /** Opções padrão dos selects; podem ser substituídas por dados da API via props. */
@@ -20,9 +20,12 @@ const defaultGenderOptions: SelectOption[] = [
   { value: "outro", label: "Outro" },
 ];
 
-const defaultCnhCategoryOptions: SelectOption[] = ["A", "B", "AB", "C", "AC", "D", "AD", "E", "AE"].map(
+const defaultCnhCategoryOptions: SelectOption[] = ["B", "AB", "D", "AD"].map(
   (value) => ({ value, label: value }),
 );
+
+const ddd = "(?:1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])";
+const phonePattern = String.raw`(?:\(${ddd}\) ?|${ddd} ?)(?:[2-5][0-9]{3}-?[0-9]{4}|9[0-9]{4}-?[0-9]{4})`;
 
 interface AddDriverModalProps {
   open: boolean;
@@ -137,6 +140,8 @@ function AddDriverModalContent({
   cnhCategoryOptions = defaultCnhCategoryOptions,
 }: AddDriverModalProps) {
   const [form, setForm] = useState(() => buildInitialForm(genderOptions, cnhCategoryOptions));
+  const [showPassword, setShowPassword] = useState(false);
+  const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -193,7 +198,7 @@ function AddDriverModalContent({
     setIsSubmitting(true);
     setError(null);
     try {
-      await onSubmit(form);
+      await onSubmit({ ...form, phone: `+55${form.phone.replace(/\D/g, "")}` });
       onClose();
     } catch (error) {
       setError(error instanceof Error ? error.message : "Não foi possível adicionar o motorista.");
@@ -313,15 +318,27 @@ function AddDriverModalContent({
           </Field>
 
           <Field label="Telefone" htmlFor={id("phone")}>
-            <input
-              id={id("phone")}
-              type="tel"
-              required
-              value={form.phone}
-              onChange={setField("phone", formatarTelefone)}
-              placeholder="Telefone do Motorista"
-              className={inputBox}
-            />
+            <div className="relative">
+              <span id={id("phone-country")} aria-label="Código do país: Brasil"
+                className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[14px] text-[#637479]">
+                +55
+              </span>
+              <input
+                id={id("phone")}
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                maxLength={15}
+                pattern={phonePattern}
+                title="Digite o DDD e o número: (85) 99999-0000 ou (85) 3456-7890."
+                aria-describedby={id("phone-country")}
+                required
+                value={form.phone}
+                onChange={setField("phone", value => formatarTelefone(value.replace(/\D/g, "").slice(0, 11)))}
+                placeholder="(85) 99999-0000"
+                className={`${inputBox} pl-12`}
+              />
+            </div>
           </Field>
 
           <Field label="E-mail" htmlFor={id("email")} full>
@@ -337,33 +354,57 @@ function AddDriverModalContent({
           </Field>
 
           <Field label="Senha" htmlFor={id("password")}>
-            <input
-              id={id("password")}
-              type="password"
-              required
-              minLength={8}
-              maxLength={72}
-              autoComplete="new-password"
-              value={form.password}
-              onChange={setField("password")}
-              placeholder="Senha do Motorista"
-              className={inputBox}
-            />
+            <div className="relative">
+              <input
+                id={id("password")}
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={8}
+                maxLength={72}
+                autoComplete="new-password"
+                value={form.password}
+                onChange={setField("password")}
+                placeholder="Senha do Motorista"
+                className={`${inputBox} pr-12 [&::-ms-reveal]:hidden [&::-ms-clear]:hidden`}
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                aria-controls={id("password")}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword(current => !current)}
+                className="absolute inset-y-0 right-0 flex items-center rounded-r-xl px-3 text-[#637479] focus-visible:outline-2 focus-visible:outline-[#17695b]"
+              >
+                {showPassword ? <LuEyeOff aria-hidden="true" size={20} /> : <LuEye aria-hidden="true" size={20} />}
+              </button>
+            </div>
           </Field>
 
           <Field label="Confirmar Senha" htmlFor={id("password-confirmation")}>
-            <input
-              id={id("password-confirmation")}
-              type="password"
-              required
-              minLength={8}
-              maxLength={72}
-              autoComplete="new-password"
-              value={form.passwordConfirmation}
-              onChange={setField("passwordConfirmation")}
-              placeholder="Confirmar Senha do Motorista"
-              className={inputBox}
-            />
+            <div className="relative">
+              <input
+                id={id("password-confirmation")}
+                type={showPasswordConfirmation ? "text" : "password"}
+                required
+                minLength={8}
+                maxLength={72}
+                autoComplete="new-password"
+                value={form.passwordConfirmation}
+                onChange={setField("passwordConfirmation")}
+                placeholder="Confirmar Senha do Motorista"
+                className={`${inputBox} pr-12 [&::-ms-reveal]:hidden [&::-ms-clear]:hidden`}
+              />
+              <button
+                type="button"
+                aria-label={showPasswordConfirmation ? "Ocultar confirmação de senha" : "Mostrar confirmação de senha"}
+                aria-controls={id("password-confirmation")}
+                aria-pressed={showPasswordConfirmation}
+                onClick={() => setShowPasswordConfirmation(current => !current)}
+                className="absolute inset-y-0 right-0 flex items-center rounded-r-xl px-3 text-[#637479] focus-visible:outline-2 focus-visible:outline-[#17695b]"
+              >
+                {showPasswordConfirmation ? <LuEyeOff aria-hidden="true" size={20} /> : <LuEye aria-hidden="true" size={20} />}
+              </button>
+            </div>
           </Field>
         </div>
 
