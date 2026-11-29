@@ -15,6 +15,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/prestadores")
 public class DriverLinkingController {
+    private static final Logger log = LoggerFactory.getLogger(DriverLinkingController.class);
 
     @Autowired
     private DriverLinkingService driverLinkingService;
@@ -124,18 +128,65 @@ public class DriverLinkingController {
 
     @ExceptionHandler(ResponseStatusException.class)
     public ProblemDetail rejeitado(ResponseStatusException error) {
-        return ProblemDetail.forStatusAndDetail(error.getStatusCode(), error.getReason());
+        String detail = error.getReason();
+        if (error.getStatusCode().is5xxServerError()) {
+            log.error("Falha ao processar operacao de motoristas", error);
+            detail = "Não foi possível concluir a operação agora. Tente novamente em instantes.";
+        }
+        return ProblemDetail.forStatusAndDetail(error.getStatusCode(), detail);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ProblemDetail invalido() {
+    public ProblemDetail invalido(MethodArgumentNotValidException error) {
+        String detail = error.getBindingResult().getFieldErrors().stream()
+                .map(field -> orientacaoCampo(field.getField()))
+                .distinct().sorted().collect(java.util.stream.Collectors.joining(" "));
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
-                "Confira os dados do motorista.");
+                detail.isBlank() ? "Revise os campos preenchidos e tente novamente." : detail);
+    }
+
+    private static String orientacaoCampo(String field) {
+        return switch (field) {
+            case "nome" -> "Informe o nome completo, com até 255 caracteres.";
+            case "telefone" -> "Informe um telefone brasileiro válido, incluindo o DDD.";
+            case "cnh" -> "Informe uma CNH com 11 dígitos.";
+            case "categoriaCnh" -> "Selecione a categoria de CNH B, AB, D ou AD.";
+            case "cpf" -> "Informe um CPF com 11 dígitos.";
+            case "nascimento" -> "Informe uma data de nascimento válida e anterior a hoje.";
+            case "genero" -> "Selecione uma opção de gênero.";
+            case "email" -> "Informe um e-mail válido, com até 255 caracteres.";
+            case "senha" -> "Informe uma senha com 8 a 72 caracteres.";
+            case "confirmarSenha" -> "Confirme a senha usando até 72 caracteres.";
+            case "foto" -> "Selecione uma foto PNG, JPEG ou GIF de até 1 MB.";
+            case "statusVerificacao" -> "Selecione uma situação de verificação válida.";
+            default -> "Revise os campos preenchidos e tente novamente.";
+        };
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ProblemDetail formatoInvalido() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                "Confira a data de nascimento e o formato dos campos preenchidos, e tente novamente.");
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ProblemDetail falhaInesperada(Exception error) {
+        log.error("Falha inesperada ao processar operacao de motoristas", error);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
+                "Não foi possível concluir a operação agora. Tente novamente em instantes. Se o problema continuar, procure o suporte.");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ProblemDetail conflito() {
+    public ProblemDetail conflito(DataIntegrityViolationException error) {
+        boolean duplicate = false;
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState())) {
+                duplicate = true;
+                break;
+            }
+        }
+        if (!duplicate) return falhaInesperada(error);
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-                "E-mail, CPF, CNH ou vínculo já cadastrado.");
+                "Já existe um cadastro com o e-mail, CPF ou CNH informado, ou o motorista já está vinculado. Confira os dados ou utilize Buscar motorista para localizar o cadastro existente.");
     }
 }

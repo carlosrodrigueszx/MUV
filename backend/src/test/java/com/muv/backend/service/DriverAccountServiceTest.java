@@ -51,8 +51,11 @@ class DriverAccountServiceTest {
     @Test void rejeitaEmailExistenteSemTrocarSenhaDaConta() {
         when(privacy.cpfIndex("12345678909")).thenReturn("index");
         when(accounts.findAccount("motorista@example.test")).thenReturn(Optional.of(new AuthRepository.Account(1, "Existente", "motorista@example.test", "hash")));
-        assertEquals(409, assertThrows(ResponseStatusException.class,
-                () -> service.cadastrar(valid("SenhaTeste!123", "12345678909", null))).getStatusCode().value());
+        var error = assertThrows(ResponseStatusException.class,
+                () -> service.cadastrar(valid("SenhaTeste!123", "12345678909", null)));
+        assertEquals(409, error.getStatusCode().value());
+        assertTrue(error.getReason().contains("e-mail informado"));
+        assertTrue(error.getReason().contains("Buscar motorista"));
         verify(accounts, never()).insertAccount(any(), any(), any(), any());
         verifyNoInteractions(passwords);
     }
@@ -114,6 +117,30 @@ class DriverAccountServiceTest {
             assertEquals(400, assertThrows(ResponseStatusException.class,
                     () -> service.cadastrar(invalid)).getStatusCode().value());
         }
+        verifyNoInteractions(accounts, drivers, passwords);
+    }
+
+    @Test void identificaCpfJaCadastradoSemCriarOutraConta() {
+        when(privacy.cpfIndex("12345678909")).thenReturn("index");
+        when(drivers.existsByCpfIndice("index")).thenReturn(true);
+        var error = assertThrows(ResponseStatusException.class,
+                () -> service.cadastrar(valid("SenhaTeste!123", "12345678909", null)));
+        assertEquals(409, error.getStatusCode().value());
+        assertTrue(error.getReason().contains("CPF informado"));
+        assertTrue(error.getReason().contains("Buscar motorista"));
+        verify(accounts, never()).insertAccount(any(), any(), any(), any());
+        verifyNoInteractions(passwords);
+    }
+
+    @Test void senhaLongaOrientaReduzirSemExporDetalheDoAlgoritmo() {
+        var data = valid("SenhaTeste!123", "12345678909", null);
+        String password = "\u00e9".repeat(37);
+        var request = new MotoristaCadastroRequest(data.nome(), data.telefone(), data.cnh(), data.categoriaCnh(),
+                data.cpf(), data.nascimento(), data.genero(), data.email(), password, password, null);
+        var error = assertThrows(ResponseStatusException.class, () -> service.cadastrar(request));
+        assertEquals(400, error.getStatusCode().value());
+        assertTrue(error.getReason().contains("Utilize uma senha menor"));
+        assertFalse(error.getReason().contains("bytes"));
         verifyNoInteractions(accounts, drivers, passwords);
     }
 }

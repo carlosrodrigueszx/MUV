@@ -37,7 +37,7 @@ public class DriverAccountService {
     @Transactional
     public Motorista cadastrar(MotoristaCadastroRequest data) {
         if (!data.senha().equals(data.confirmarSenha())) throw invalid("As senhas não coincidem.");
-        if (data.senha().getBytes(StandardCharsets.UTF_8).length > 72) throw invalid("A senha excede o limite de 72 bytes.");
+        if (data.senha().getBytes(StandardCharsets.UTF_8).length > 72) throw invalid("A senha é muito longa. Utilize uma senha menor.");
         String cpf = data.cpf().replaceAll("[^0-9]", "");
         if (!AuthService.isValidCpf(cpf)) throw invalid("Informe um CPF válido.");
         if (!data.telefone().matches(MotoristaCadastroRequest.TELEFONE_BRASILEIRO))
@@ -45,8 +45,12 @@ public class DriverAccountService {
         String phone = data.telefone().replaceAll("[^0-9]", "");
         String email = AuthService.normalizeEmail(data.email());
         String index = privacy.cpfIndex(cpf);
-        if (accounts.findAccount(email).isPresent() || drivers.existsByCpfIndice(index))
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma conta com esse e-mail ou CPF.");
+        if (accounts.findAccount(email).isPresent())
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "O e-mail informado já está cadastrado. Confira o endereço ou utilize Buscar motorista para localizar o cadastro existente.");
+        if (drivers.existsByCpfIndice(index))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "O CPF informado já está cadastrado. Confira o documento ou utilize Buscar motorista para localizar o cadastro existente.");
         Motorista driver = new Motorista();
         setPhoto(driver, data.foto());
         long accountId = accounts.insertAccount(data.nome().trim(), phone, email, passwords.encode(data.senha()));
