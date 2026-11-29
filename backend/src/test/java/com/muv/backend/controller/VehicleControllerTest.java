@@ -45,7 +45,19 @@ class VehicleControllerTest {
                         .contentType("application/json")
                         .content("""
                                 {"brand":"","model":"","year":1800,"plate":"??","color":"",
-                                 "type":"invalido","capacity":0,"description":""}
+                                 "type":"invalido","capacity":0,"averageConsumptionKmPerLiter":0,"description":""}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsVehicleWithoutPositiveAverageConsumption() throws Exception {
+        mvc.perform(post("/api/veiculos").principal(() -> "provider@example.test")
+                        .contentType("application/json")
+                        .content("""
+                                {"brand":"Marca","model":"Modelo","year":2024,"plate":"ABC1D23",
+                                 "color":"Branco","type":"passageiros","capacity":16,
+                                 "averageConsumptionKmPerLiter":0,"description":"Van"}
                                 """))
                 .andExpect(status().isBadRequest());
     }
@@ -59,10 +71,12 @@ class VehicleControllerTest {
                         .contentType("application/json")
                         .content("""
                                 {"brand":"Marca","model":"Modelo","year":2024,"plate":"ABC1D23",
-                                 "color":"Branco","type":"passageiros","capacity":16,"description":"Van"}
+                                 "color":"Branco","type":"passageiros","capacity":16,
+                                 "averageConsumptionKmPerLiter":8.5,"description":"Van"}
                                 """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.type").value("passageiros"));
+                .andExpect(jsonPath("$.type").value("passageiros"))
+                .andExpect(jsonPath("$.averageConsumptionKmPerLiter").value(8.5));
     }
 
     @Test
@@ -74,7 +88,8 @@ class VehicleControllerTest {
                         .contentType("application/json")
                         .content("""
                                 {"brand":"Marca","model":"Modelo","year":2024,"plate":"ABC1D23",
-                                 "color":"Branco","type":"passageiros","capacity":16,"description":"Van"}
+                                 "color":"Branco","type":"passageiros","capacity":16,
+                                 "averageConsumptionKmPerLiter":8.5,"description":"Van"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(42));
@@ -82,6 +97,6 @@ class VehicleControllerTest {
 
     private static VehicleResponse vehicle() {
         return new VehicleResponse(42L, "passageiros", "Marca", "Modelo", 2024,
-                "ABC1D23", "Branco", BigDecimal.valueOf(16), "Van", "ativo");
+                "ABC1D23", "Branco", BigDecimal.valueOf(16), new BigDecimal("8.5"), null, "Van", "ativo");
     }
 }

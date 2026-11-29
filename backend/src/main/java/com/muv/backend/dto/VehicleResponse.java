@@ -11,6 +11,8 @@ public record VehicleResponse(
         String plate,
         String color,
         BigDecimal capacity,
+        BigDecimal averageConsumptionKmPerLiter,
+        String photo,
         String description,
         String status) {
 }

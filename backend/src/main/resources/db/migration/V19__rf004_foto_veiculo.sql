@@ -1,0 +1,2 @@
+ALTER TABLE veiculo ADD COLUMN foto BYTEA;
+ALTER TABLE veiculo ADD COLUMN foto_tipo VARCHAR(32);

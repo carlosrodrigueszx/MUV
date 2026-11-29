@@ -31,8 +31,14 @@ export function VehicleList({ vehicles, onEdit }: VehicleListProps) {
         >
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#e5f2ee] text-[#17695b]">
-                {vehicle.type === "passageiros" ? (
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#e5f2ee] text-[#17695b]">
+                {vehicle.photo ? (
+                  <img
+                    src={vehicle.photo}
+                    alt={`Foto do veículo ${vehicle.brand} ${vehicle.model}`}
+                    className="h-full w-full object-cover"
+                  />
+                ) : vehicle.type === "passageiros" ? (
                   <LuCarFront size={23} />
                 ) : (
                   <LuPackage size={23} />
@@ -69,6 +75,12 @@ export function VehicleList({ vehicles, onEdit }: VehicleListProps) {
             <p>
               <strong className="text-[#1d2d32]">Capacidade:</strong>{" "}
               {vehicle.capacity} {vehicle.type === "passageiros" ? "pessoas" : "kg"}
+            </p>
+            <p>
+              <strong className="text-[#1d2d32]">Consumo médio:</strong>{" "}
+              {vehicle.averageConsumptionKmPerLiter == null
+                ? "Não informado"
+                : `${vehicle.averageConsumptionKmPerLiter} km/L`}
             </p>
           </div>
 
