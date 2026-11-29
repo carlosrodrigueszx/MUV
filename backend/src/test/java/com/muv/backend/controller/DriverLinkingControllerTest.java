@@ -91,4 +91,56 @@ class DriverLinkingControllerTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.statusVerificacao").value("VERIFICADO"));
         verify(service).atualizarVerificacao(1L, 10L, "VERIFICADO", 1L);
     }
+
+    @Test
+    void buscaRetornaContaDoMotoristaEExigeGestorDaOrganizacao() throws Exception {
+        Motorista m = vinculo.getMotorista();
+        when(accounts.buscar("123.456.789-09")).thenReturn(m);
+        when(accounts.resposta(m)).thenReturn(com.muv.backend.dto.MotoristaConsultaResponse.from(m));
+        mvc.perform(get("/api/prestadores/1/motoristas/busca").param("identifier", "123.456.789-09")
+                .principal(() -> "gestor@example.test"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(10))
+                .andExpect(jsonPath("$.nome").value("Motorista Teste"))
+                .andExpect(jsonPath("$.senha").doesNotExist());
+        verify(service).autorizar(1L, "gestor@example.test");
+        mvc.perform(get("/api/prestadores/1/motoristas/busca").param("identifier", "123.456.789-09"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void buscaNaoEncontradaRetorna404ESemAcessoRetorna403() throws Exception {
+        when(accounts.buscar("ausente@example.test")).thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+        mvc.perform(get("/api/prestadores/1/motoristas/busca").param("identifier", "ausente@example.test")
+                .principal(() -> "gestor@example.test")).andExpect(status().isNotFound());
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN)).when(service).autorizar(2L, "gestor@example.test");
+        mvc.perform(get("/api/prestadores/2/motoristas/busca").param("identifier", "outro@example.test")
+                .principal(() -> "gestor@example.test")).andExpect(status().isForbidden());
+        verify(accounts, never()).buscar("outro@example.test");
+    }
+
+    @Test
+    void validaTelefonesBrasileirosECategoriasPermitidas() throws Exception {
+        when(service.cadastrarEVincularMotorista(eq(1L), any())).thenReturn(vinculo);
+        for (String phone : List.of("85900000000", "(85) 99999-0000", "8534567890", "(11) 3456-7890", "+5585999990000", "5585999990000")) {
+            cadastrar(phone, "D").andExpect(status().isCreated());
+        }
+        for (String category : List.of("B", "AB", "D", "AD")) {
+            cadastrar("85900000000", category).andExpect(status().isCreated());
+        }
+        clearInvocations(service);
+        for (String phone : List.of("123", "00999999999", "(85) 89999-0000", "+185999990000", "8599999999", "(85 99999-0000")) {
+            cadastrar(phone, "D").andExpect(status().isBadRequest());
+        }
+        for (String category : List.of("A", "C", "AC", "E", "AE")) {
+            cadastrar("85900000000", category).andExpect(status().isBadRequest());
+        }
+        verify(service, never()).cadastrarEVincularMotorista(any(), any());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions cadastrar(String phone, String category) throws Exception {
+        return mvc.perform(post("/api/prestadores/1/motoristas").principal(() -> "gestor@example.test")
+                .contentType("application/json").content("""
+                {"nome":"Motorista Teste","telefone":"%s","cnh":"12345678900","categoriaCnh":"%s","cpf":"12345678909","nascimento":"1990-01-01","genero":"masculino","email":"motorista@example.test","senha":"SenhaTeste!123","confirmarSenha":"SenhaTeste!123"}
+                """.formatted(phone, category)));
+    }
 }

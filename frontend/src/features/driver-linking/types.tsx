@@ -33,5 +33,5 @@ export interface NewDriverPayload {
   cnhCategory: string;
   phone: string;
 }
-export type AccountSearchStatus = "idle" | "loading" | "found" | "notFound" | "error";
+export type AccountSearchStatus = "idle" | "loading" | "found" | "notFound" | "invalidIdentifier" | "error";
 export type RequestStatus = "idle" | "loading" | "ready" | "error";

@@ -85,6 +85,51 @@ public class DriverRegistrationFailureTest {
                 "O formulário deve permanecer aberto quando a operação de cadastro falha.");
     }
 
+    @Test
+    void validatesPhoneCategoriesAndIndependentPasswordVisibility() throws java.io.IOException {
+        driver.get(baseUrl.replaceAll("/+$", "") + "/prestador/motoristas");
+        wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[normalize-space()='Novo motorista']"))).click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(field("phone")));
+        assertEquals(java.util.List.of("B", "AB", "D", "AD"),
+                new Select(driver.findElement(field("category"))).getOptions().stream()
+                        .map(option -> option.getAttribute("value")).toList());
+        for (String phone : java.util.List.of("123", "00999999999", "85899999999")) {
+            fill("phone", phone);
+            assertEquals(false, ((JavascriptExecutor) driver).executeScript(
+                    "return arguments[0].checkValidity()", driver.findElement(field("phone"))));
+        }
+        for (String phone : java.util.List.of("85999990000", "8534567890")) {
+            fill("phone", phone);
+            assertEquals(phone.length() == 11 ? "(85) 99999-0000" : "(85) 3456-7890",
+                    driver.findElement(field("phone")).getAttribute("value"));
+            assertEquals(true, ((JavascriptExecutor) driver).executeScript(
+                    "return arguments[0].checkValidity()", driver.findElement(field("phone"))));
+        }
+        var country = driver.findElement(field("phone-country"));
+        assertEquals("+55", country.getText());
+        assertEquals("span", country.getTagName());
+        fill("password", "SenhaTeste!123");
+        fill("password-confirmation", "SenhaTeste!123");
+        var evidence = java.nio.file.Path.of("target", "rf003-evidencias", "novo-motorista.png");
+        java.nio.file.Files.createDirectories(evidence.getParent());
+        java.nio.file.Files.write(evidence, ((org.openqa.selenium.TakesScreenshot) driver)
+                .getScreenshotAs(org.openqa.selenium.OutputType.BYTES));
+        for (String name : java.util.List.of("password", "password-confirmation")) {
+            var input = driver.findElement(field(name));
+            var toggle = driver.findElement(By.cssSelector("[role='dialog'] button[aria-controls='" + input.getAttribute("id") + "']"));
+            assertEquals("password", input.getAttribute("type"));
+            toggle.click();
+            assertEquals("text", input.getAttribute("type"));
+            assertEquals("true", toggle.getAttribute("aria-pressed"));
+            assertEquals("SenhaTeste!123", input.getAttribute("value"));
+            String other = name.equals("password") ? "password-confirmation" : "password";
+            assertEquals("password", driver.findElement(field(other)).getAttribute("type"));
+            toggle.click();
+            assertEquals("password", input.getAttribute("type"));
+        }
+    }
+
     private By field(String name) {
         // useId() altera o prefixo entre renderizações; o sufixo identifica o campo.
         return By.cssSelector("[role='dialog'] [id$='-" + name + "']");

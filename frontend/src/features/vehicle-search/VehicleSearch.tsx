@@ -5,7 +5,6 @@ import { useDismissDetails } from "../../components/ui/useDismissDetails";
 import { getSession, type Session } from "../auth/api";
 import { AccountNavbar } from "../freight-history/components/AccountNavbar";
 import { EstimativaFrete } from "../freight-estimate/EstimativaFrete";
-import "../propostas/propostas.css";
 import { loadMunicipalities, searchProviders, type Municipality, type ProviderSearchResult } from "../provider-search/api";
 import { DirectedRequestForm } from "../trip-planning/DirectedRequestForm";
 import { ReviewItinerary } from "../trip-planning/ReviewItinerary";
@@ -318,7 +317,7 @@ function RouteSummary({ trip, itinerary, loading }: { trip: TripCriteria; itiner
     ? Math.round(segments.reduce((sum, value) => sum + value, 0) / 60) : null;
   const hasMap = route?.geometria.length || route?.pontos.some(point => point.coordenada);
   return <aside className="grid gap-3" aria-label="Resumo do trajeto">
-    {route && hasMap ? <div className="rf007 isolate overflow-hidden rounded-[14px]">
+    {route && hasMap ? <div className="isolate overflow-hidden rounded-[14px]">
       <Suspense fallback={<p role="status" className="p-4">Carregando mapa…</p>}>
         <Percurso dados={{ percursoKm: route.distanciaKm, deslocamentoMinutos: minutes }} rota={route} />
       </Suspense>
