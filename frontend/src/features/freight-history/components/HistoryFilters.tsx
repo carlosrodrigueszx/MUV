@@ -9,7 +9,7 @@ interface HistoryFiltersProps {
 }
 
 const fieldClassName =
-  "h-12 w-full rounded-lg border border-slate-200 bg-[#F4F6F7] px-3 text-sm text-slate-700 outline-none transition focus:border-[#176A5B] focus:ring-2 focus:ring-[#176A5B]/10";
+  "h-12 w-full cursor-pointer rounded-lg border border-slate-200 bg-[#F4F6F7] px-3 text-sm text-slate-700 outline-none transition focus:border-[#176A5B] focus:ring-2 focus:ring-[#176A5B]/10";
 
 const profileLabels: Record<AccountProfile, string> = {
   cliente: "Cliente",
@@ -19,15 +19,17 @@ const profileLabels: Record<AccountProfile, string> = {
 export function HistoryFilters({ filters, fretesEmpresa, allowedProfiles, onChange, onSubmit }: HistoryFiltersProps) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-      <h2 className="mb-5 text-lg font-bold text-slate-800">Encontre um registro</h2>
+      <h2 className="mb-5 text-lg font-bold text-slate-800">{fretesEmpresa ? "Filtre os fretes ativos" : "Encontre um registro"}</h2>
       <form
-        className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]"
+        className={`grid grid-cols-1 items-end gap-4 sm:grid-cols-2 ${fretesEmpresa
+          ? "lg:grid-cols-[1fr_1fr_auto]"
+          : "lg:grid-cols-[1fr_1fr_1fr_1fr_auto]"}`}
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();
         }}
       >
-        <label className="space-y-2 text-xs font-semibold text-slate-500">
+        {!fretesEmpresa && <label className="space-y-2 text-xs font-semibold text-slate-500">
           <span>Perfil</span>
           <select
             className={fieldClassName}
@@ -38,7 +40,7 @@ export function HistoryFilters({ filters, fretesEmpresa, allowedProfiles, onChan
               <option key={profile} value={profile}>{profileLabels[profile]}</option>
             ))}
           </select>
-        </label>
+        </label>}
 
         <label className="space-y-2 text-xs font-semibold text-slate-500">
           <span>Modalidade</span>
@@ -53,7 +55,7 @@ export function HistoryFilters({ filters, fretesEmpresa, allowedProfiles, onChan
           </select>
         </label>
 
-        <label className="space-y-2 text-xs font-semibold text-slate-500">
+        {!fretesEmpresa && <label className="space-y-2 text-xs font-semibold text-slate-500">
           <span>Situação</span>
           <select
             className={fieldClassName}
@@ -65,9 +67,9 @@ export function HistoryFilters({ filters, fretesEmpresa, allowedProfiles, onChan
             <option value="Concluído">Concluído</option>
             <option value="Cancelado">Cancelado</option>
             <option value="Encerrado sem conclusão">Encerrado sem conclusão</option>
-            {!fretesEmpresa && <option value="Proposta enviada">Proposta enviada</option>}
+            <option value="Proposta enviada">Proposta enviada</option>
           </select>
-        </label>
+        </label>}
 
         <label className="space-y-2 text-xs font-semibold text-slate-500">
           <span>Período</span>
@@ -84,7 +86,7 @@ export function HistoryFilters({ filters, fretesEmpresa, allowedProfiles, onChan
 
         <button
           type="submit"
-          className="h-11 rounded-lg bg-[#176A5B] px-5 text-sm font-bold text-white transition hover:bg-[#115448] sm:col-span-2 lg:col-span-1"
+          className="h-11 cursor-pointer rounded-lg bg-[#176A5B] px-5 text-sm font-bold text-white transition hover:bg-[#115448] sm:col-span-2 lg:col-span-1"
         >
           Filtrar
         </button>

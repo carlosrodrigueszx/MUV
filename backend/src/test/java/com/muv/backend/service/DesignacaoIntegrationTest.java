@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.muv.backend.dto.DesignacaoFrete.ComandoDesignacao;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
@@ -12,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.web.server.ResponseStatusException;
+import com.muv.backend.security.PassengerPrivacy;
 
 @SpringBootTest(properties = "selenium.browser=chrome")
 @ActiveProfiles("rf001-local")
@@ -24,6 +26,15 @@ class DesignacaoIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private PassengerPrivacy privacy;
+
+    @BeforeEach
+    void prepararHabilitacaoDoAutonomo() {
+        jdbc.update("UPDATE prestador_autonomo SET habilitacao_cifrada=? WHERE id=909008",
+                privacy.encrypt("90900000808\nD", 909008L));
+    }
 
     @Test
     void persisteParCompletoEstadoRevisaoEHistorico() {
@@ -108,5 +119,21 @@ class DesignacaoIntegrationTest {
                 .containsEntry("motorista_atual_id", null)
                 .containsEntry("veiculo_atual_id", null)
                 .containsEntry("revisao_designacao", 0L);
+    }
+
+    @Test
+    void autonomoLegadoDesignaVeiculoComMotoristaProprio() {
+        var resultado = service.designar(
+                909066L, 909008L, new ComandoDesignacao(null, 909026L, 0L));
+
+        long motoristaId = jdbc.queryForObject(
+                "SELECT id FROM motorista WHERE usuario_id=909008", Long.class);
+        assertThat(resultado.designacaoAtual().motoristaId()).isEqualTo(motoristaId);
+        assertThat(jdbc.queryForMap("""
+                SELECT status, motorista_atual_id, veiculo_atual_id
+                FROM frete WHERE id=909066
+                """)).containsEntry("status", "PRONTO_INICIO")
+                .containsEntry("motorista_atual_id", motoristaId)
+                .containsEntry("veiculo_atual_id", 909026L);
     }
 }

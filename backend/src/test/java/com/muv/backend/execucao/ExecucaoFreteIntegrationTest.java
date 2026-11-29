@@ -1,12 +1,17 @@
 package com.muv.backend.execucao;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.util.List;
 import java.util.UUID;
+import com.muv.backend.dto.DesignacaoFrete.ComandoSubstituicao;
+import com.muv.backend.security.PassengerPrivacy;
+import com.muv.backend.service.DesignacaoService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -41,6 +46,15 @@ class ExecucaoFreteIntegrationTest {
     @Autowired JdbcClient db;
     @Autowired PasswordEncoder passwords;
     @Autowired ObjectMapper json;
+    @Autowired PassengerPrivacy privacy;
+    @Autowired DesignacaoService designacao;
+
+    @BeforeEach
+    void prepararHabilitacaoDoAutonomo() {
+        db.sql("UPDATE prestador_autonomo SET habilitacao_cifrada=:habilitacao WHERE id=910007")
+                .param("habilitacao", privacy.encrypt("91000000007\nD", 910007L))
+                .update();
+    }
 
     private String execucao(long frete) {
         return "/api/fretes/" + frete + "/execucao";
@@ -130,23 +144,81 @@ class ExecucaoFreteIntegrationTest {
     }
 
     @Test
-    void designacaoDoAutonomoAindaBloqueiaOFluxoAntesDoInicio() throws Exception {
+    void autonomoSemRecursosNaoIniciaEDepoisDaDesignacaoPodeIniciar() throws Exception {
         var sessao = login("autonomo");
         var csrf = mvc.perform(get("/api/auth/csrf").session(sessao)).andExpect(status().isOk()).andReturn();
         var token = json.readTree(csrf.getResponse().getContentAsString());
+
+        mvc.perform(post(execucao(910064) + "/inicio").session(sessao)
+                        .header(token.get("headerName").asString(), token.get("token").asString())
+                        .contentType("application/json")
+                        .content("""
+                                {"chaveOperacao":"00000000-0000-0000-0000-000000910064",
+                                 "estadoEsperado":"AGUARDANDO_DESIGNACAO","revisaoDesignacao":0}
+                                """))
+                .andExpect(status().isForbidden());
+        assertThat(db.sql("SELECT status FROM frete WHERE id=910064")
+                .query(String.class).single()).isEqualTo("AGUARDANDO_DESIGNACAO");
+
         mvc.perform(post("/api/prestador/fretes/910064/designacao").session(sessao)
                         .header(token.get("headerName").asString(), token.get("token").asString())
                         .contentType("application/json")
                         .content("""
-                                {"motoristaId":910011,"veiculoId":910021,"revisao":0}
+                                {"veiculoId":910023,"revisao":0}
                                 """))
-                .andExpect(status().is(422))
-                .andExpect(result -> assertThat(result.getResponse().getErrorMessage())
-                        .contains("A identidade de motorista do autônomo ainda não está associada"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PRONTO_INICIO"));
+
+        mvc.perform(post(execucao(910064) + "/inicio").session(sessao)
+                        .header(token.get("headerName").asString(), token.get("token").asString())
+                        .contentType("application/json")
+                        .content("""
+                                {"chaveOperacao":"00000000-0000-0000-0000-000000910065",
+                                 "estadoEsperado":"PRONTO_INICIO","revisaoDesignacao":1}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estadoResultante").value("EM_EXECUCAO"));
+
         mvc.perform(get(execucao(910064)).session(sessao))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.estado").value("AGUARDANDO_DESIGNACAO"))
-                .andExpect(jsonPath("$.acoesElegiveis").isEmpty());
+                .andExpect(jsonPath("$.estado").value("EM_EXECUCAO"))
+                .andExpect(jsonPath("$.recursos.placa").value("RF1A023"));
+    }
+
+    @Test
+    void exigeInterrupcaoAntesDeSubstituirDuranteExecucao() throws Exception {
+        assertThatThrownBy(() -> designacao.substituir(910063L, 910002L,
+                new ComandoSubstituicao(910012L, 910022L,
+                        "Troca preventiva", 1L, null, null)))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("não permite substituição");
+
+        var sessao = login("empresa");
+        var csrf = mvc.perform(get("/api/auth/csrf").session(sessao)).andExpect(status().isOk()).andReturn();
+        var token = json.readTree(csrf.getResponse().getContentAsString());
+        mvc.perform(post(execucao(910063) + "/interrupcoes").session(sessao)
+                        .header(token.get("headerName").asString(), token.get("token").asString())
+                        .contentType("application/json")
+                        .content("""
+                                {"chaveOperacao":"00000000-0000-0000-0000-000000910066",
+                                 "estadoEsperado":"EM_EXECUCAO","revisaoDesignacao":1,
+                                 "cicloExecucaoId":910073,"justificativa":"Troca preventiva",
+                                 "data":"2026-11-23","horario":"08:20"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estadoResultante").value("INTERROMPIDO"));
+
+        var resultado = designacao.substituir(910063L, 910002L,
+                new ComandoSubstituicao(910012L, 910022L,
+                        "Troca preventiva", 1L, null, null));
+
+        assertThat(resultado.status()).isEqualTo("INTERROMPIDO");
+        assertThat(resultado.revisao()).isEqualTo(2L);
+        assertThat(db.sql("""
+                SELECT status='INTERROMPIDO' AND motorista_atual_id=910012
+                       AND veiculo_atual_id=910022 AND revisao_designacao=2
+                FROM frete WHERE id=910063
+                """).query(Boolean.class).single()).isTrue();
     }
 
     private MockHttpSession login(String conta) throws Exception {

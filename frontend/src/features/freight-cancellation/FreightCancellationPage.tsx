@@ -81,7 +81,6 @@ function CancellationForm({ id }: { id: string }) {
   return <>
     <FreightCancellationHeader containerClass={container} historyRoute={back} name={sessionExpired ? undefined : data?.autorNome} />
     <main className={`${container} pb-9 pt-8 lg:pt-[74px]`}>
-      <p className="text-[11px] font-bold leading-4 text-[#17695b]">RF011 / MUV</p>
       <h1 className="mt-4 text-[26px] font-bold leading-tight tracking-tight lg:mt-6 lg:text-3xl lg:leading-10">{freight?.status === "CANCELADO" ? "Frete cancelado" : "Precisa cancelar este frete?"}</h1>
       {loading && <p role="status" className="mt-6">Carregando frete…</p>}
       {error && <div role="alert" className="mt-6 rounded-xl bg-red-50 p-4 text-red-800">{error} {sessionExpired && <Link to="/entrar" className="underline">Entrar</Link>}</div>}

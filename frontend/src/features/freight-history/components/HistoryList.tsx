@@ -1,24 +1,31 @@
 import { LuArrowRight } from "react-icons/lu";
+import { Link } from "react-router-dom";
 import type { FreightHistoryRecord } from "../types";
 
 interface HistoryListProps {
   records: FreightHistoryRecord[];
   selectedId: string | null;
   onSelect: (record: FreightHistoryRecord) => void;
+  onOpenDetails: () => void;
+  cliente?: boolean;
+  motorista?: boolean;
+  operacional?: boolean;
 }
 
-export function HistoryList({ records, selectedId, onSelect }: HistoryListProps) {
+export function HistoryList({ records, selectedId, onSelect, onOpenDetails, cliente, motorista, operacional }: HistoryListProps) {
   const selectedRecord = records.find((record) => record.id === selectedId);
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
       <h2 className="mb-5 text-lg font-bold text-slate-800">
-        {records.length} {records.length === 1 ? "registro encontrado" : "registros encontrados"}
+        {operacional
+          ? `${records.length} ${records.length === 1 ? "frete ativo" : "fretes ativos"}`
+          : `${records.length} ${records.length === 1 ? "registro encontrado" : "registros encontrados"}`}
       </h2>
 
       {records.length === 0 ? (
         <div className="rounded-xl bg-slate-50 px-5 py-10 text-center text-sm text-slate-500">
-          Nenhum frete foi encontrado com os filtros selecionados.
+          {operacional ? "Nenhum frete ativo foi encontrado com os filtros selecionados." : "Nenhum frete foi encontrado com os filtros selecionados."}
         </div>
       ) : (
         <>
@@ -37,9 +44,9 @@ export function HistoryList({ records, selectedId, onSelect }: HistoryListProps)
                 type="button"
                 aria-pressed={selectedId === record.id}
                 onClick={() => onSelect(record)}
-                className={`grid w-full cursor-pointer grid-cols-1 gap-2 rounded-xl border px-3 py-3 text-left text-sm transition md:grid-cols-5 md:items-center md:gap-4 md:border-transparent ${
+                className={`grid w-full cursor-pointer grid-cols-1 gap-2 rounded-xl border px-3 py-3 text-left text-sm transition md:grid-cols-5 md:items-center md:gap-4 ${
                   selectedId === record.id
-                    ? "border-[#176A5B]/30 bg-[#EDF5F3]"
+                    ? "border-[#176A5B]/50 bg-[#DCEDE8] shadow-[inset_4px_0_0_#176A5B]"
                     : "border-transparent bg-[#F4F6F7] hover:bg-slate-100"
                 }`}
               >
@@ -55,13 +62,33 @@ export function HistoryList({ records, selectedId, onSelect }: HistoryListProps)
           </div>
 
           {selectedRecord && (
-            <button
-              type="button"
-              onClick={() => document.getElementById("freight-details")?.scrollIntoView({ behavior: "smooth" })}
-              className="mt-4 cursor-pointer rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-bold text-[#176A5B] transition hover:bg-slate-50"
-            >
-              Ver detalhes de {selectedRecord.id}
-            </button>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={onOpenDetails}
+                className="min-h-11 cursor-pointer rounded-lg border border-slate-200 px-4 py-2.5 text-xs font-bold text-[#176A5B] transition hover:bg-slate-50"
+              >
+                Ver detalhes de {selectedRecord.id}
+              </button>
+              {!cliente && selectedRecord.id.startsWith("FR-") && selectedRecord.podeDesignar && (
+                <Link className="inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-[#176A5B] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#10584d]"
+                  to={`/${motorista ? "motorista" : "prestador"}/fretes/${selectedRecord.id.slice(3)}/designacao`}>
+                  {motorista ? "Designar veículo" : "Designar motorista e veículo"}
+                </Link>
+              )}
+              {!cliente && selectedRecord.id.startsWith("FR-") && !selectedRecord.podeDesignar && selectedRecord.status === "Contratado" && (
+                <Link className="inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-[#176A5B] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#10584d]"
+                  to={`/${motorista ? "motorista" : "prestador"}/fretes/${selectedRecord.id.slice(3)}/substituicao`}>
+                  {motorista ? "Substituir veículo" : "Substituir motorista ou veículo"}
+                </Link>
+              )}
+              {!cliente && !motorista && selectedRecord.id.startsWith("FR-") && selectedRecord.podeAcompanharExecucao && (
+                <Link className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-[#176A5B] px-4 py-2.5 text-xs font-bold text-[#176A5B] transition hover:bg-[#E5F2EE]"
+                  to={`/prestador/fretes/${selectedRecord.id.slice(3)}/execucao`}>
+                  Acompanhar execução
+                </Link>
+              )}
+            </div>
           )}
         </>
       )}

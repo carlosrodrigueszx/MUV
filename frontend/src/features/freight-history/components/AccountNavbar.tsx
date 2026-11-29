@@ -41,7 +41,7 @@ export function AccountNavbar({ currentSession, fixed = true }: {
   return <>
     <header className={`border-b border-slate-200 bg-white ${fixed ? "fixed inset-x-0 top-0 z-50" : "relative z-20"}`}>
       <nav aria-label="Menu principal" className="mx-auto grid max-w-[1440px] grid-cols-[1fr_auto] items-center gap-x-4 px-4 sm:px-8 lg:min-h-20 lg:grid-cols-[1fr_auto_1fr] lg:px-12">
-        <Link to={portalHome} aria-label="Início do MUV" className="flex w-fit items-center gap-2.5 py-4 font-bold text-[#005447]">
+        <Link to={portalHome} aria-label="Início do MUV" className="flex w-fit cursor-pointer items-center gap-2.5 py-4 font-bold text-[#005447]">
           <span className="grid size-8 place-items-center rounded-[10px] bg-[#007464]"><img src={routeIcon} alt="" width={20} height={20} /></span>
           <span className="text-[25px] leading-none tracking-tight">MUV</span>
         </Link>
@@ -49,7 +49,7 @@ export function AccountNavbar({ currentSession, fixed = true }: {
           {links.map(({ to, label }) => {
             const active = label === "Propostas" ? propostasAtivas : pathname === to && !propostasAtivas;
             return <Link key={to} to={to} aria-current={active ? "page" : undefined}
-              className={`inline-flex items-center border-b-2 py-3 hover:text-[#005d50] ${active
+              className={`inline-flex cursor-pointer items-center border-b-2 py-3 hover:text-[#005d50] ${active
                 ? "border-[#007464] font-semibold text-[#005d50]"
                 : "border-transparent"}`}>{label}</Link>;
           })}
@@ -57,12 +57,12 @@ export function AccountNavbar({ currentSession, fixed = true }: {
         <div className="col-start-2 row-start-1 flex items-center justify-self-end gap-3 sm:gap-5 lg:col-start-3">
           {session?.podeAtivarAutonomo && pathname !== "/conta" && (
             <Link to="/conta#seja-motorista"
-              className="whitespace-nowrap text-xs font-medium text-[#5c717a] hover:text-[#005d50]">
+              className="cursor-pointer whitespace-nowrap text-xs font-medium text-[#5c717a] hover:text-[#005d50]">
               Seja motorista
             </Link>
           )}
           <span className="h-6 w-px bg-[#dfe6e7]" aria-hidden="true" />
-          <Link to={notificationsPath} aria-label="Notificações" className="grid size-9 place-items-center rounded-lg hover:bg-[#f5f7f8]">
+          <Link to={notificationsPath} aria-label="Notificações" className="grid size-9 cursor-pointer place-items-center rounded-lg hover:bg-[#f5f7f8]">
             <img src={bellIcon} alt="" width={20} height={20} />
           </Link>
           <AccountMenu session={session} showProfessionalPortal />

@@ -39,6 +39,9 @@ class JdbcFreightHistoryQueryRepositoryTest {
                 .extracting(FreightHistoryQueryRepository.HistoryRow::solicitationId)
                 .containsExactly(914101L);
         assertThat(result.getFirst().requestSummary()).isEqualTo("12 caixas de teste");
+        assertThat(result.getFirst().originAddress()).contains("São Paulo - SP");
+        assertThat(result.getFirst().destinationAddress()).contains("Santos - SP");
+        assertThat(result.getFirst().plannedDeparture()).isNotNull();
 
         assertThat(repository.findHistory(
                 914001L,

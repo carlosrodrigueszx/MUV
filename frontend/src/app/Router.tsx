@@ -1,6 +1,7 @@
 import React from "react";
 import PortalOverview from "../pages/PortalOverview";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import DriverAgendaPage from "../pages/DriverAgendaPage";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import {
   AccountPage,
   LoginPage,
@@ -8,6 +9,8 @@ import {
   RegisterPage,
   ResetPage,
 } from "../features/auth/AuthPages";
+import { AccountProfilesPage } from "../features/provider-authorization/AccountProfilesPage";
+import { AdminProviderAuthorizationPage } from "../features/provider-authorization/AdminProviderAuthorizationPage";
 import AcompanhamentoExecucaoPage from "../features/execucao/AcompanhamentoExecucaoPage";
 import FreightCancellationPage from "../features/freight-cancellation/FreightCancellationPage";
 import PaginaAvaliacao from "../features/propostas/Avaliacao";
@@ -26,6 +29,11 @@ import {
 import { AchadosPerdidosPage, RegistrarAchadoPage } from "../features/achados-perdidos/AchadosPerdidosPages";
 import NotificacoesPage from "../features/notificacoes/NotificacoesPage";
 
+function AccountRoute() {
+  const { hash } = useLocation();
+  return hash === "#seja-motorista" ? <AccountPage /> : <AccountProfilesPage />;
+}
+
 export const Router: React.FC = () => {
   return (
     <BrowserRouter>
@@ -39,12 +47,19 @@ export const Router: React.FC = () => {
         <Route path="/redefinir-senha" element={<ResetPage />} />
         <Route path="/fretes/:freteId/execucao" element={<AcompanhamentoExecucaoPage />} />
         <Route path="/fretes/:freteId/cancelar" element={<FreightCancellationPage />} />
-        <Route path="/conta" element={<AccountPage />} />
+        <Route path="/conta" element={<AccountRoute />} />
+        <Route path="/conta/acessos" element={<AccountPage />} />
+        <Route path="/admin/prestadores" element={<AdminProviderAuthorizationPage />} />
         <Route path="/prestador/solicitacoes/:id/avaliacao" element={<PaginaAvaliacao />} />
         <Route path="/prestador" element={<PortalOverview />} />
         <Route path="/motorista" element={<PortalOverview driver />} />
+        <Route path="/motorista/agenda" element={<DriverAgendaPage />} />
         <Route path="/motorista/solicitacoes" element={<Disponiveis />} />
         <Route path="/motorista/solicitacoes/:id/avaliacao" element={<PaginaAvaliacao />} />
+        <Route path="/motorista/fretes/:id/designacao" element={<DesignarRecursosPage />} />
+        <Route path="/motorista/fretes/:id/substituicao" element={<SubstituirRecursosPage />} />
+        <Route path="/motorista/fretes/:freteId/execucao" element={<AcompanhamentoExecucaoPage />} />
+        <Route path="/motorista/historico" element={<FreightHistory />} />
         <Route path="/motorista/veiculos" element={<Vehicles />} />
         <Route path="/prestador/solicitacoes" element={<Disponiveis />} />
         <Route path="/prestador/veiculos" element={<Vehicles />} />
@@ -57,6 +72,7 @@ export const Router: React.FC = () => {
         <Route path="/prestador/fretes" element={<FreightHistory fretesEmpresa />} />
         <Route path="/prestador/fretes/:id/designacao" element={<DesignarRecursosPage />} />
         <Route path="/prestador/fretes/:id/substituicao" element={<SubstituirRecursosPage />} />
+        <Route path="/prestador/fretes/:freteId/execucao" element={<AcompanhamentoExecucaoPage />} />
         <Route path="/cliente/solicitacoes/:id/propostas" element={<CompararPropostas />} />
         <Route path="/cliente/fretes/:id" element={<FreteContratado />} />
         <Route path="/cliente/historico" element={<FreightHistory />} />

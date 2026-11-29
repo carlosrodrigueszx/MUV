@@ -1,9 +1,8 @@
 import { DateTimeInput } from "../../components/ui/DateTimeInput";
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LuArchive, LuCheck, LuLayoutDashboard, LuPlus, LuSearch } from "react-icons/lu";
+import { LuArchive, LuCheck, LuPlus, LuSearch } from "react-icons/lu";
 import { ProviderLayout } from "../../components/layout/ProviderLayout";
-import type { ProviderNavItem } from "../../components/layout/providerNav";
 import { confirmarDevolucao, consultarOpcoesAchado, listarAchados, registrarAchado, type Achado, type OpcoesAchado } from "./api";
 
 const painel = "rounded-xl border border-[#dfe6e7] bg-white p-5 sm:p-6";
@@ -16,17 +15,13 @@ const dataFormatada = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", tim
 function usePortal() {
   const isDriver = useLocation().pathname.startsWith("/motorista/");
   const base = isDriver ? "/motorista/achados-perdidos" : "/prestador/achados-perdidos";
-  const navItems: ProviderNavItem[] = useMemo(() => [
-    { key: "overview", label: "Visão geral", to: isDriver ? "/motorista" : "/prestador", icon: LuLayoutDashboard }, {
-    key: "lost-found", label: "Achados e perdidos", to: base, icon: LuArchive,
-  }], [base, isDriver]);
-  return { isDriver, base, navItems };
+  return { isDriver, base };
 }
 
 function Layout({ title, children }: { title: string; children: ReactNode }) {
-  const { isDriver, navItems } = usePortal();
+  const { isDriver } = usePortal();
   const area = isDriver ? "Área do motorista" : "Área do prestador";
-  return <ProviderLayout pageTitle={title} activeNavKey="lost-found" navItems={navItems}
+  return <ProviderLayout pageTitle={title} activeNavKey="lost-found"
     portalLabel={isDriver ? "PORTAL DO MOTORISTA" : "PORTAL DO PRESTADOR"}
     areaLabel={area} organizationName="" profileLabel={isDriver ? "Motorista" : "Prestador"} isOnline={null}>
     {children}
@@ -94,7 +89,6 @@ export function AchadosPerdidosPage() {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] font-semibold text-[#17695b]">RF015 / MUV</p>
           <h1 className="mt-2 flex items-center gap-3 text-2xl font-bold tracking-[-0.02em] sm:text-[30px]">
             <span className="grid h-12 w-12 place-items-center rounded-xl bg-[#17695b] text-white"><LuArchive size={23} /></span>
             Achados e perdidos
@@ -210,7 +204,6 @@ export function RegistrarAchadoPage() {
   return <Layout title="Registrar objeto encontrado">
     <div className="grid gap-6">
       <div>
-        <p className="text-[11px] font-semibold text-[#17695b]">RF015 / MUV</p>
         <h1 className="mt-2 text-2xl font-bold tracking-[-0.02em] sm:text-[30px]">Encontrou um objeto no veículo?</h1>
         <p className="mt-2 text-sm text-[#637479]">Registre uma foto, a descrição, a data e o veículo para acompanhar a devolução.</p>
       </div>

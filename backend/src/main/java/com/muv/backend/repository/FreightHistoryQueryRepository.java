@@ -31,12 +31,19 @@ public interface FreightHistoryQueryRepository {
             String modality,
             String origin,
             String destination,
+            String originAddress,
+            String destinationAddress,
+            LocalDateTime plannedDeparture,
             LocalDateTime referenceDate,
             LocalDateTime openedAt,
             String requestedBy,
             String requestSummary,
             BigDecimal agreedValue,
             String currentConditions,
+            String driverName,
+            String vehicleBrand,
+            String vehicleModel,
+            String vehiclePlate,
             String status) {
     }
 

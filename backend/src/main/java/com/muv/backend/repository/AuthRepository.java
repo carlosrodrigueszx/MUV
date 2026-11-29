@@ -22,6 +22,11 @@ public class AuthRepository {
                         rs.getString("email"), rs.getString("senha"))).optional();
     }
 
+    public boolean isAdmin(long id) {
+        return db.sql("SELECT is_admin FROM usuario WHERE id=:id")
+                .param("id", id).query(Boolean.class).optional().orElse(false);
+    }
+
     public boolean hasCpf(String cpf, String index) {
         return db.sql("""
                 SELECT EXISTS (SELECT 1 FROM passageiro

@@ -25,7 +25,8 @@ INSERT INTO vinculo_motorista(prestador_id,motorista_id,status_verificacao,verif
 
 INSERT INTO veiculo(id,modelo,ano,cor,placa,capacidade_passageiros,capacidade_carga_kg,marca,modalidade,ativo,id_prestador) VALUES
 (910021,'Minivan',2024,'Prata','RF1A021',7,0,'Marca Teste','PESSOA',true,910002),
-(910022,'Furgão',2023,'Branca','RF1A022',0,700,'Marca Teste','ENCOMENDA',true,910002);
+(910022,'Furgão',2023,'Branca','RF1A022',0,700,'Marca Teste','ENCOMENDA',true,910002),
+(910023,'Minivan autônoma',2024,'Azul','RF1A023',7,0,'Marca Teste','PESSOA',true,910007);
 INSERT INTO endereco(id,cep,logradouro,numero,bairro,cidade,estado) VALUES
 (910031,'60000-031','Rua Origem','31','Centro','Fortaleza','CE'),
 (910032,'11000-032','Rua Destino','32','Centro','Santos','SP');

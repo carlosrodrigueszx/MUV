@@ -192,7 +192,7 @@ export function PassengerProposals({ records, loading, error, preferredId, sentR
 
           <div className="grid gap-6 md:grid-cols-2">
             {confirmed ? (
-              <Link to={`/cliente/fretes/${confirmed.record.id.slice(3)}`} className={card + " flex min-h-[110px] items-center gap-4 p-6 hover:border-[#176659]"}>
+              <Link to={`/cliente/fretes/${confirmed.record.id.slice(3)}`} className={card + " flex min-h-[110px] cursor-pointer items-center gap-4 p-6 hover:border-[#176659]"}>
                 <LuCalendarCheck aria-hidden="true" className="shrink-0 text-[#106b5d]" size={25} />
                 <div className="min-w-0 flex-1">
                   <h2 className="font-semibold">Seu passeio confirmado</h2>
@@ -208,7 +208,7 @@ export function PassengerProposals({ records, loading, error, preferredId, sentR
                 <p className="mt-1 text-xs text-[#60747c]">Nenhuma viagem confirmada no momento.</p>
               </div>
             </section>}
-            <a href="/#duvidas" className={card + " flex min-h-[110px] items-center gap-4 p-6 hover:border-[#176659]"}>
+            <a href="/#duvidas" className={card + " flex min-h-[110px] cursor-pointer items-center gap-4 p-6 hover:border-[#176659]"}>
               <FiHeadphones aria-hidden="true" className="shrink-0 text-[#106b5d]" size={25} />
               <div className="flex-1">
                 <h2 className="font-semibold">Alguma mudança de planos?</h2>

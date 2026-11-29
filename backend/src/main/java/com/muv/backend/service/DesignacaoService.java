@@ -20,14 +20,17 @@ import org.springframework.web.server.ResponseStatusException;
 public class DesignacaoService {
     private final DesignacaoRepository repositorio;
     private final CompatibilidadeDesignacaoService compatibilidade;
+    private final MotoristaAutonomoService motoristaAutonomo;
     private final NotificacaoInternaService notificacoes;
 
     public DesignacaoService(
             DesignacaoRepository repositorio,
             CompatibilidadeDesignacaoService compatibilidade,
+            MotoristaAutonomoService motoristaAutonomo,
             NotificacaoInternaService notificacoes) {
         this.repositorio = repositorio;
         this.compatibilidade = compatibilidade;
+        this.motoristaAutonomo = motoristaAutonomo;
         this.notificacoes = notificacoes;
     }
 
@@ -94,13 +97,10 @@ public class DesignacaoService {
         }
         var frete = repositorio.bloquearFrete(freteId, prestadorId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (frete.prestadorAutonomo()) {
-            throw regra("A identidade de motorista do autônomo ainda não está associada.");
-        }
-        if (comando.motoristaId() == null || comando.veiculoId() == null) {
+        if (comando.veiculoId() == null) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Motorista e veículo são obrigatórios.");
+                    "O veículo é obrigatório.");
         }
         if (!"AGUARDANDO_DESIGNACAO".equals(frete.status())) {
             throw new ResponseStatusException(
@@ -112,7 +112,19 @@ public class DesignacaoService {
                     HttpStatus.CONFLICT,
                     "A designação foi atualizada. Consulte os dados novamente.");
         }
-        if (!repositorio.motoristaVerificado(prestadorId, comando.motoristaId())) {
+        long motoristaId;
+        if (frete.prestadorAutonomo()) {
+            motoristaId = motoristaAutonomo.resolver(prestadorId);
+            if (comando.motoristaId() != null && comando.motoristaId() != motoristaId) {
+                throw regra("O autônomo deve realizar a designação como próprio motorista.");
+            }
+        } else {
+            if (comando.motoristaId() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O motorista é obrigatório.");
+            }
+            motoristaId = comando.motoristaId();
+        }
+        if (!repositorio.motoristaVerificado(prestadorId, motoristaId)) {
             throw regra("O motorista não possui vínculo verificado com o prestador.");
         }
         var veiculo = repositorio.buscarVeiculoParaValidacao(comando.veiculoId())
@@ -129,7 +141,7 @@ public class DesignacaoService {
         long novaRevisao = repositorio.registrarDesignacao(
                 freteId,
                 prestadorId,
-                comando.motoristaId(),
+                motoristaId,
                 comando.veiculoId(),
                 comando.revisao());
         if (novaRevisao < 0) {
@@ -144,7 +156,7 @@ public class DesignacaoService {
                 "PRONTO_INICIO",
                 novaRevisao,
                 new DesignacaoAtual(
-                        comando.motoristaId(),
+                        motoristaId,
                         null,
                         comando.veiculoId(),
                         veiculo.marca(),
@@ -165,9 +177,6 @@ public class DesignacaoService {
         }
         var frete = repositorio.bloquearFrete(freteId, prestadorId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (frete.prestadorAutonomo()) {
-            throw regra("A identidade de motorista do autônomo ainda não está associada.");
-        }
         if (!"PRONTO_INICIO".equals(frete.status()) && !"INTERROMPIDO".equals(frete.status())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -178,6 +187,9 @@ public class DesignacaoService {
                     HttpStatus.CONFLICT,
                     "A designação foi atualizada. Consulte os dados novamente.");
         }
+        Long motoristaProprio = frete.prestadorAutonomo()
+                ? motoristaAutonomo.resolver(prestadorId)
+                : null;
         long motoristaId = comando.motoristaId() == null
                 ? valorObrigatorio(frete.motoristaAtualId())
                 : comando.motoristaId();
@@ -192,7 +204,8 @@ public class DesignacaoService {
                 : comando.novasCondicoes().trim();
         boolean alteraCondicoes = comando.novasCondicoes() != null
                 && !condicoesPropostas.equals(frete.condicoesAtuais());
-        if (alteraValor || alteraCondicoes) {
+        boolean alteraProfissionalAutonomo = motoristaProprio != null && motoristaId != motoristaProprio;
+        if (alteraValor || alteraCondicoes || alteraProfissionalAutonomo) {
             if (comando.novoValor() != null && comando.novoValor().signum() <= 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O novo valor deve ser positivo.");
             }

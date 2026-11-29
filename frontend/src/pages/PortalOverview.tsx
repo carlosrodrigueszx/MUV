@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
-import { LuArrowRight, LuCalendarDays, LuCircleCheck, LuRoute, LuStar, LuWallet } from "react-icons/lu";
+import { LuArrowRight, LuCalendarDays, LuCircleAlert, LuCircleCheck, LuRoute, LuStar, LuWallet } from "react-icons/lu";
 import { ProviderLayout } from "../components/layout/ProviderLayout";
 import { getSession, readRecentSession, type Session } from "../features/auth/api";
 import type { Item } from "../features/solicitacoes/Disponiveis";
@@ -11,7 +11,8 @@ type Overview = {
   amount: number | null;
   rating: number | null;
   chart: { month: string; completed: number }[];
-  fretesAcompanhaveis: { freteId: number; origin: string; destination: string }[];
+  fretesAcompanhaveis: { freteId: number; departure: string; origin: string; destination: string }[];
+  fretesAguardandoDesignacao: { freteId: number; departure: string; origin: string; destination: string }[];
   upcoming: { departure: string; origin: string; destination: string }[];
 };
 
@@ -31,6 +32,7 @@ export default function PortalOverview({ driver = false }: { driver?: boolean })
   const [session, setSession] = useState<Session | null | undefined>(readRecentSession);
   const [overview, setOverview] = useState<Overview>();
   const [requests, setRequests] = useState<Item[]>();
+  const [authorizedModalities, setAuthorizedModalities] = useState<string[]>();
   const [sessionError, setSessionError] = useState("");
   const [overviewError, setOverviewError] = useState("");
   const [requestsError, setRequestsError] = useState("");
@@ -62,6 +64,13 @@ export default function PortalOverview({ driver = false }: { driver?: boolean })
     read<Overview>(`/api/auth/visao-geral?portal=${portal}`, controller.signal).then(setOverview).catch(() => {
       if (!controller.signal.aborted) setOverviewError("Não foi possível carregar a visão geral.");
     });
+    if (session?.prestador) {
+      read<{ modalidades: string[] }>("/api/prestador/solicitacoes/perfil", controller.signal)
+        .then(profile => setAuthorizedModalities(profile.modalidades))
+        .catch(() => {
+          if (!controller.signal.aborted) setAuthorizedModalities(undefined);
+        });
+    }
     if (!driver) {
       read<Item[]>("/api/prestador/solicitacoes", controller.signal)
         .then(items => setRequests(items.filter(item => item.autorizada))).catch(() => {
@@ -101,8 +110,27 @@ export default function PortalOverview({ driver = false }: { driver?: boolean })
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Olá, {session.nome}!</h1>
           </div>
-          <Link to="#agenda" className={action}><LuCalendarDays aria-hidden size={16} />Ver agenda</Link>
+          <Link to="/motorista/agenda" className={action}><LuCalendarDays aria-hidden size={16} />Ver agenda</Link>
         </div>
+
+        {session.prestador && authorizedModalities?.length === 0 && (
+          <section role="status" className="rounded-2xl border border-[#8fc8b7] bg-[#e1f1ec] p-5 shadow-sm" aria-labelledby="authorization-required">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <LuCircleAlert aria-hidden size={22} className="mt-0.5 shrink-0 text-[#17695b]" />
+                <div>
+                  <h2 id="authorization-required" className="font-bold text-[#155c50]">Solicite autorização para começar a operar</h2>
+                  <p className="mt-1 text-sm text-[#315f57]">
+                    Seu cadastro foi concluído, mas o envio de propostas depende da autorização para transporte de pessoas ou encomendas.
+                  </p>
+                </div>
+              </div>
+              <Link to="/conta" className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#17695b] px-4 text-sm font-semibold text-white transition hover:bg-[#10584d]">
+                Solicitar autorização <LuArrowRight aria-hidden size={16} />
+              </Link>
+            </div>
+          </section>
+        )}
 
         {overviewError && <p role="alert" className={box}>{overviewError}</p>}
         {!overview && !overviewError && <p role="status">Carregando indicadores…</p>}
@@ -134,16 +162,45 @@ export default function PortalOverview({ driver = false }: { driver?: boolean })
             ))}</ul>}
         </section>}
 
+        {driver && overview && overview.fretesAguardandoDesignacao.length > 0 && (
+          <section className="rounded-2xl border border-[#8fc8b7] bg-[#f0f8f5] p-5 shadow-sm" aria-labelledby="overview-pending-designation">
+            <h2 id="overview-pending-designation" className="font-bold text-[#155c50]">Fretes aguardando designação</h2>
+            <p className="mt-1 text-sm text-[#486b65]">Selecione um veículo compatível para assumir estes fretes como motorista autônomo.</p>
+            <ul className="mt-3 divide-y divide-[#cde3dc]">
+              {overview.fretesAguardandoDesignacao.map(({ freteId, departure, origin, destination }) => (
+                <li key={freteId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div>
+                    <p className="text-sm font-semibold">Frete #{freteId} · {origin} → {destination}</p>
+                    <p className="mt-1 text-xs text-[#637479]">Saída prevista: {date.format(new Date(departure))}</p>
+                  </div>
+                  <Link to={`/motorista/fretes/${freteId}/designacao`} className="inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-[#17695b] px-4 text-sm font-semibold text-white transition hover:bg-[#10584d]">
+                    Designar veículo
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {driver && (
           <section id="fretes-designados" className={box} aria-labelledby="overview-execution">
             <h2 id="overview-execution" className="font-bold">Fretes designados</h2>
+            <p className="mt-1 text-sm text-slate-600">Acesse os fretes sob sua responsabilidade para acompanhar a execução.</p>
             {overview && (overview.fretesAcompanhaveis.length === 0
               ? <p className="mt-4 text-sm text-slate-600">Nenhum frete designado para você.</p>
               : <ul className="mt-3 divide-y divide-slate-100">
-              {overview.fretesAcompanhaveis.map(({ freteId, origin, destination }) => (
+              {overview.fretesAcompanhaveis.map(({ freteId, departure, origin, destination }) => (
                 <li key={freteId} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <p className="text-sm font-semibold">Frete #{freteId} · {origin} → {destination}</p>
-                  <Link to={`/fretes/${freteId}/execucao`} className={action}>Acompanhar execução</Link>
+                  <div>
+                    <p className="text-sm font-semibold">Frete #{freteId} · {origin} → {destination}</p>
+                    <time dateTime={departure} className="mt-1 block text-xs text-slate-600">
+                      Saída prevista: {date.format(new Date(departure))}
+                    </time>
+                  </div>
+                  <Link to={`/motorista/fretes/${freteId}/execucao`}
+                    className="inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-[#17695b] px-4 text-sm font-semibold text-white transition hover:bg-[#10584d]">
+                    Acompanhar execução
+                  </Link>
                 </li>
               ))}
             </ul>)}
@@ -164,8 +221,9 @@ export default function PortalOverview({ driver = false }: { driver?: boolean })
           </section>
           <section id="agenda" className={box} aria-labelledby="overview-agenda">
             <h2 id="overview-agenda" className="font-bold">Na sua agenda</h2>
+            <p className="mt-1 text-sm text-slate-600">Próximos compromissos organizados pela data e pelo horário de saída.</p>
             {overview && (overview.upcoming.length ? <ul className="mt-3 divide-y divide-slate-100">
-              {overview.upcoming.map((item, index) => <li key={`${item.departure}-${index}`} className="py-3">
+              {overview.upcoming.slice(0, 4).map((item, index) => <li key={`${item.departure}-${index}`} className="py-3">
                 <p className="text-sm font-semibold">{item.origin} → {item.destination}</p>
                 <time dateTime={item.departure} className="text-xs text-slate-600">{date.format(new Date(item.departure))}</time>
               </li>)}

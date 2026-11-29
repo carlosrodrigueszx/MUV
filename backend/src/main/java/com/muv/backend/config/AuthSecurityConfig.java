@@ -32,7 +32,9 @@ public class AuthSecurityConfig {
     UserDetailsService users(AuthRepository accounts) {
         return email -> accounts.findAccount(AuthService.normalizeEmail(email))
                 .map(account -> User.withUsername(AuthService.normalizeEmail(account.email()))
-                        .password(account.senha()).roles("USUARIO").build())
+                        .password(account.senha())
+                        .roles(accounts.isAdmin(account.id()) ? new String[]{"USUARIO", "ADMIN"} : new String[]{"USUARIO"})
+                        .build())
                 .orElseThrow(() -> new UsernameNotFoundException("Credenciais inválidas."));
     }
 

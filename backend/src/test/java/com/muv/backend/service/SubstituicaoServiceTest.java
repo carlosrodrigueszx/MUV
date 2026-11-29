@@ -21,14 +21,17 @@ import org.springframework.web.server.ResponseStatusException;
 
 class SubstituicaoServiceTest {
     private DesignacaoRepository repositorio;
+    private MotoristaAutonomoService motoristaAutonomo;
     private ApplicationEventPublisher publisher;
     private DesignacaoService service;
 
     @BeforeEach
     void configurar() {
         repositorio = mock(DesignacaoRepository.class);
+        motoristaAutonomo = mock(MotoristaAutonomoService.class);
         publisher = mock(ApplicationEventPublisher.class);
         service = new DesignacaoService(repositorio, new CompatibilidadeDesignacaoService(),
+                motoristaAutonomo,
                 new NotificacaoInternaService(publisher));
     }
 
@@ -103,9 +106,41 @@ class SubstituicaoServiceTest {
                 1L, null, null));
     }
 
+    @Test
+    void autonomoTrocaVeiculoDiretamenteMasOutroProfissionalExigeAcordo() {
+        prepararFreteAutonomo();
+        when(motoristaAutonomo.resolver(10L)).thenReturn(30L);
+        prepararRecursos(30L, 21L);
+        when(repositorio.registrarSubstituicao(1L, 10L, 30L, 21L, 1L, "Troca de escala"))
+                .thenReturn(2L);
+
+        var direta = service.substituir(1L, 10L, comando(null, 21L));
+        assertThat(direta.solicitacaoAcordoId()).isNull();
+
+        prepararFreteAutonomo();
+        prepararRecursos(31L, 21L);
+        when(repositorio.registrarSolicitacaoAcordo(
+                1L, 10L, 31L, 21L, 1L,
+                new BigDecimal("480"), "Condições", "Troca de escala"))
+                .thenReturn(77L);
+        when(repositorio.buscarVeiculoParaValidacao(20L))
+                .thenReturn(Optional.of(new VeiculoRecurso(20L, 10L, "Fiat", "Ducato",
+                        2024, "RF9A020", "Branca", "ENCOMENDA", true, 0,
+                        new BigDecimal("1200"))));
+
+        var acordo = service.substituir(1L, 10L, comando(31L, 21L));
+        assertThat(acordo.solicitacaoAcordoId()).isEqualTo(77L);
+    }
+
     private void prepararFrete(String status) {
         when(repositorio.bloquearFrete(1L, 10L)).thenReturn(Optional.of(new FreteBloqueado(
                 1L, status, 1L, "ENCOMENDA", null, new BigDecimal("180"), false,
+                30L, 20L, 40L, new BigDecimal("480"), "Condições")));
+    }
+
+    private void prepararFreteAutonomo() {
+        when(repositorio.bloquearFrete(1L, 10L)).thenReturn(Optional.of(new FreteBloqueado(
+                1L, "PRONTO_INICIO", 1L, "ENCOMENDA", null, new BigDecimal("180"), true,
                 30L, 20L, 40L, new BigDecimal("480"), "Condições")));
     }
 

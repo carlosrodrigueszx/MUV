@@ -65,7 +65,7 @@ export function consultarDesignacao(freteId: string, signal: AbortSignal) {
 
 export async function designar(
   freteId: string,
-  motoristaId: number,
+  motoristaId: number | null,
   veiculoId: number,
   revisao: number,
 ) {

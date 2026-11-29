@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AuthServiceTest {
-    private final AuthService service = new AuthService(null, null, null, event -> {}, Clock.systemUTC());
+    private final AuthService service = new AuthService(null, null, null, event -> {}, Clock.systemUTC(), null);
 
     @Test
     void rejectsAnInvalidCpfBeforeProcessingAccountData() {

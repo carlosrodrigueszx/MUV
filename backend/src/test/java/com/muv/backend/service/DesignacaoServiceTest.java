@@ -22,14 +22,17 @@ import org.springframework.web.server.ResponseStatusException;
 
 class DesignacaoServiceTest {
     private DesignacaoRepository repositorio;
+    private MotoristaAutonomoService motoristaAutonomo;
     private ApplicationEventPublisher publisher;
     private DesignacaoService service;
 
     @BeforeEach
     void configurar() {
         repositorio = mock(DesignacaoRepository.class);
+        motoristaAutonomo = mock(MotoristaAutonomoService.class);
         publisher = mock(ApplicationEventPublisher.class);
         service = new DesignacaoService(repositorio, new CompatibilidadeDesignacaoService(),
+                motoristaAutonomo,
                 new NotificacaoInternaService(publisher));
     }
 
@@ -84,6 +87,25 @@ class DesignacaoServiceTest {
         verify(publisher).publishEvent(new NotificacaoInternaSolicitada(
                 40L, "Designa\u00e7\u00e3o confirmada", "O motorista e o ve\u00edculo do frete foram designados.",
                 1L, null, null));
+    }
+
+    @Test
+    void autonomoInformaSomenteVeiculoEOProprioMotoristaEForcadoPeloServidor() {
+        when(repositorio.bloquearFrete(1L, 10L)).thenReturn(Optional.of(
+                new FreteBloqueado(1L, "AGUARDANDO_DESIGNACAO", 0L,
+                        "ENCOMENDA", null, new BigDecimal("180"), true,
+                        null, null, 40L, new BigDecimal("480"), "Condições")));
+        when(motoristaAutonomo.resolver(10L)).thenReturn(30L);
+        when(repositorio.motoristaVerificado(10L, 30L)).thenReturn(true);
+        when(repositorio.buscarVeiculoParaValidacao(20L))
+                .thenReturn(Optional.of(veiculo(10L, "ENCOMENDA", true, 200)));
+        when(repositorio.registrarDesignacao(1L, 10L, 30L, 20L, 0L)).thenReturn(1L);
+
+        var resultado = service.designar(1L, 10L, new ComandoDesignacao(null, 20L, 0L));
+
+        assertThat(resultado.designacaoAtual().motoristaId()).isEqualTo(30L);
+        assertStatus(422, () -> service.designar(1L, 10L, new ComandoDesignacao(31L, 20L, 0L)));
+        verify(repositorio).registrarDesignacao(1L, 10L, 30L, 20L, 0L);
     }
 
     private void assertVeiculoInvalido(VeiculoRecurso veiculo, String motivo) {

@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -20,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.ObjectMapper;
+import com.muv.backend.security.PassengerPrivacy;
 
 @SpringBootTest(properties = "selenium.browser=chrome")
 @AutoConfigureMockMvc
@@ -38,6 +40,15 @@ class DesignacaoControllerTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private PassengerPrivacy privacy;
+
+    @BeforeEach
+    void prepararHabilitacaoDoAutonomo() {
+        jdbc.update("UPDATE prestador_autonomo SET habilitacao_cifrada=? WHERE id=909008",
+                privacy.encrypt("90900000808\nD", 909008L));
+    }
 
     @Test
     void exigeSessaoAutenticada() throws Exception {
@@ -141,34 +152,42 @@ class DesignacaoControllerTest {
     }
 
     @Test
-    void autonomoSemMotoristaAssociadoFalhaSemQualquerEscrita() throws Exception {
+    void autonomoLegadoEAssociadoEDesignaSomenteComVeiculo() throws Exception {
         var autonomo = sessao("autonomo909@example.test");
 
         mvc.perform(post(ENDPOINT, 909066L)
                         .session(autonomo)
                         .header("X-CSRF-TOKEN", csrf(autonomo))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"veiculoId\":909026,\"revisao\":0}"))
+                        .content("{\"motoristaId\":909010,\"veiculoId\":909026,\"revisao\":0}"))
                 .andExpect(status().isUnprocessableContent());
+
+        mvc.perform(post(ENDPOINT, 909066L)
+                        .session(autonomo)
+                        .header("X-CSRF-TOKEN", csrf(autonomo))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"veiculoId\":909026,\"revisao\":0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PRONTO_INICIO"))
+                .andExpect(jsonPath("$.designacaoAtual.veiculoId").value(909026L));
 
         var frete = jdbc.queryForMap("""
                 SELECT status, motorista_atual_id, veiculo_atual_id, revisao_designacao
                 FROM frete WHERE id = 909066
                 """);
         org.assertj.core.api.Assertions.assertThat(frete)
-                .containsEntry("status", "AGUARDANDO_DESIGNACAO")
-                .containsEntry("motorista_atual_id", null)
-                .containsEntry("veiculo_atual_id", null)
-                .containsEntry("revisao_designacao", 0L);
+                .containsEntry("status", "PRONTO_INICIO")
+                .containsEntry("veiculo_atual_id", 909026L)
+                .containsEntry("revisao_designacao", 1L);
         org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM motorista WHERE usuario_id = 909008",
-                Integer.class)).isZero();
+                Integer.class)).isOne();
         org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM vinculo_motorista WHERE prestador_id = 909008",
-                Integer.class)).isZero();
+                Integer.class)).isOne();
         org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM historico_execucao_frete WHERE frete_id = 909066",
-                Integer.class)).isZero();
+                Integer.class)).isOne();
     }
 
     @Test

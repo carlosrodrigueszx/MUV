@@ -15,7 +15,8 @@ Depois da contratação, o MUV precisa vincular ao frete os recursos que efetiva
 - Permitir ao cliente consultar o motorista e o veículo atualmente designados para seu frete.
 - Bloquear o início da execução enquanto a designação válida não estiver completa.
 - Cobrir as regras com testes unitários, de API, de integração com PostgreSQL e de sistema no navegador.
-- Organizar a entrega em duas etapas: primeiro o núcleo para organizações, baseado nos RF003 e RF004 já existentes; depois a integração obrigatória do motorista autônomo quando o RF002 fornecer sua representação definitiva.
+- Concluir a integração do prestador autônomo como motorista da própria execução, aproveitando a conta, a habilitação cifrada e a autorização entregues pelo RF002, sem criar uma segunda conta.
+- Validar o fluxo completo com os fretes reais produzidos pelo RF008 e com o bloqueio de início e a interrupção implementados pelo RF010.
 
 ## Capabilities
 
@@ -29,8 +30,8 @@ Nenhuma. A apresentação de propostas continua terminando antes da contrataçã
 
 ## Impact
 
-A mudança envolve o portal React do prestador, consulta da designação pelo cliente, endpoints Spring Boot, persistência PostgreSQL e histórico/notificações. Reutiliza a sessão atual, os motoristas vinculados do RF003, os veículos do RF004 e os dados de frete previstos no esquema. Depende funcionalmente do RF008 para que fretes reais sejam criados em `AGUARDANDO_DESIGNACAO`; até essa integração, os testes usarão dados controlados.
+A mudança envolve o portal React do prestador, consulta da designação pelo cliente, endpoints Spring Boot, persistência PostgreSQL e histórico/notificações. Reutiliza a sessão atual, os motoristas vinculados do RF003, os veículos do RF004, o cadastro e as autorizações do RF002, os fretes criados pelo RF008 e os estados de execução consumidos pelo RF010.
 
-A primeira etapa não alterará o cadastro do autônomo nem criará representação provisória para ele. A integração correspondente permanecerá como tarefa pendente e obrigatória desta mudança até a implementação do RF002 na próxima Sprint; por isso, a mudança não poderá ser arquivada como concluída ao terminar apenas a etapa organizacional.
+O núcleo organizacional já está implementado. O RF002 também foi concluído, mas preservou `prestador_autonomo` como perfil da conta e não criou automaticamente uma linha em `motorista` nem o vínculo necessário às FKs de `frete`. A parte restante do RF009 materializará essa identidade usando as estruturas definitivas existentes, de forma transacional e idempotente, inclusive para contas autônomas legadas.
 
-A implementação precisará coordenar migrações Flyway aditivas sem presumir capacidade volumétrica, categoria veicular ou agenda que ainda não existam no modelo. Alterações em roteamento, autenticação/cadastro e outros arquivos compartilhados deverão ser verificadas com os responsáveis antes da edição.
+A conclusão não presumirá capacidade volumétrica, categoria veicular, agenda ou novos tipos de prestador que ainda não existam no modelo. Alterações nos fluxos compartilhados de cadastro/autorização serão mínimas, reutilizarão a transação existente e permanecerão cobertas por regressão do RF002; qualquer necessidade real de esquema será aditiva e confirmada contra as migrations já aplicadas.

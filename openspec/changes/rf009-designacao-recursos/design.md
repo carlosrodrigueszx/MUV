@@ -6,7 +6,7 @@ Veja `proposal.md` para a motivação e `specs/designacao-motoristas-veiculos/sp
 
 A migração inicial já possui `frete.motorista_atual_id`, `frete.veiculo_atual_id`, os estados `AGUARDANDO_DESIGNACAO` e `PRONTO_INICIO`, a tabela `historico_execucao_frete` e a solicitação de alteração de acordo. A FK composta de `frete` exige que o motorista pertença a `vinculo_motorista` e que o veículo pertença ao prestador responsável. Não há entidade JPA de frete; propostas, veículos e histórico usam consultas JDBC em suas partes transacionais ou de leitura.
 
-O RF003 mantém motorista, vínculo e verificação. O RF004 mantém veículo, modalidade, atividade, passageiros e carga em quilogramas. O cadastro atual do autônomo guarda a habilitação cifrada, mas não cria registro em `motorista` nem vínculo próprio. O RF002, sob responsabilidade do mesmo integrante, será implementado apenas na próxima Sprint e definirá essa representação. O RF008 ainda não cria fretes reais. Os frames locais cobrem designação e substituição no portal do prestador; não existe frame equivalente para a consulta do cliente.
+O RF003 mantém motorista, vínculo e verificação. O RF004 mantém veículo, modalidade, atividade, passageiros e carga em quilogramas. O RF002 foi concluído e guarda a habilitação e a categoria cifradas em `prestador_autonomo`, mas não cria registro em `motorista` nem vínculo próprio. O RF008 já cria fretes reais em `AGUARDANDO_DESIGNACAO`, e o RF010 já consome `PRONTO_INICIO`, execução e interrupção. Os frames locais cobrem designação e substituição no portal do prestador; não existe frame equivalente para a consulta do cliente.
 
 ## Goals / Non-Goals
 
@@ -16,7 +16,7 @@ O RF003 mantém motorista, vínculo e verificação. O RF004 mantém veículo, m
 - Reutilizar motoristas, vínculos, veículos, sessão e layout existentes, sem listas estáticas.
 - Definir contratos que possam ser consumidos pelo RF008 e pelo RF010 sem acoplamento às suas interfaces.
 - Preservar o trabalho paralelo mediante migração aditiva e arquivos próprios da feature sempre que possível.
-- Permitir que o núcleo organizacional seja implementado e validado antes do RF002, sem criar solução temporária para o autônomo e sem encerrar a mudança prematuramente.
+- Concluir o fluxo do autônomo usando a mesma conta e as estruturas definitivas de motorista e vínculo, sem duplicar credenciais nem reduzir as garantias de privacidade do RF002.
 
 **Non-Goals:**
 
@@ -46,13 +46,15 @@ Para pessoas, a compatibilidade exige veículo ativo, próprio, modalidade `PESS
 
 Metros cúbicos, conflito de agenda e categoria de CNH não serão apresentados como validados. A alternativa de inferir volume pelas dimensões ou disponibilidade pela duração foi rejeitada porque o cadastro não informa capacidade volumétrica nem uma agenda completa e isso criaria regra não especificada.
 
-### 4. Entrega em duas etapas e dependência do RF002
+### 4. Identidade de motorista do prestador autônomo
 
-A primeira etapa implementa consulta, compatibilidade, designação e substituição para organizações usando `vinculo_motorista`, além dos contratos comuns, histórico, notificações e consulta do cliente. Ela não altera o cadastro do autônomo, não cria motorista fictício e não decifra a habilitação para formar um modelo provisório. Se um autônomo alcançar o comando antes da integração, a API rejeita a operação de forma explícita e sem gravação parcial, informando que sua identidade de motorista ainda não está associada.
+O núcleo organizacional permanece inalterado. Para o autônomo, a relação definitiva será `motorista.usuario_id = prestador_autonomo.id`, preservando a conta única do RF002. A identidade terá um `vinculo_motorista` do prestador consigo mesmo em estado `VERIFICADO`, porque o executor é o próprio titular já autorizado e não um motorista de terceiro aguardando análise organizacional.
 
-Na próxima Sprint, o RF002 definirá a representação definitiva do autônomo como motorista. A segunda etapa do RF009 adaptará apenas a fronteira que resolve o executor: cada `prestador_autonomo` deverá apontar para um `motorista` associado à mesma conta e possuir o vínculo necessário para satisfazer as FKs. Novos cadastros criarão a relação na mesma transação; contas legadas serão tratadas por rotina idempotente aprovada no RF002.
+Um resolvedor próprio localizará essa identidade por `usuario_id`. Para novos autônomos, ele será chamado dentro da mesma transação que cria o perfil no cadastro inicial do RF001 ou na complementação de perfil do RF002. Nome e telefone virão de `usuario`; CNH e categoria serão obtidas do valor já validado antes da cifragem. Nenhuma senha ou segunda conta será criada.
 
-O serviço de designação separará a resolução do executor das demais regras, para que a integração posterior não altere compatibilidade de veículos, estados, histórico ou contratos HTTP. As alternativas de deixar `motorista_atual_id` vazio, duplicar o cadastro dentro do RF009 ou guardar identificador fictício foram rejeitadas por quebrarem integridade e criarem conflito com o RF002. A mudança OpenSpec permanece ativa depois da primeira etapa e só poderá ser concluída e arquivada quando os cenários do autônomo passarem.
+Contas legadas serão materializadas de forma idempotente quando a identidade for necessária: o resolvedor bloqueia a conta, relê por `usuario_id`, decifra `habilitacao_cifrada` apenas em memória, cria no máximo um motorista e garante no máximo um vínculo próprio. As restrições únicas e uma releitura após conflito protegem chamadas concorrentes. Dados decifrados não entram em logs, respostas ou mensagens de erro. Essa compatibilização usa as colunas existentes; uma migration só será criada se a validação em PostgreSQL demonstrar uma restrição de esquema realmente ausente.
+
+Na designação inicial, o autônomo envia apenas o veículo e a revisão; o servidor ignora qualquer tentativa de escolher outro motorista e resolve o titular. Em substituição direta, ele pode trocar somente o veículo. Um profissional diferente só pode ser considerado por meio do fluxo de novo acordo e precisa possuir vínculo verificado com o prestador; sem essa relação preexistente, a proposta é recusada. As alternativas de deixar `motorista_atual_id` vazio, usar o id do prestador como motorista sem linha correspondente ou criar identificador fictício foram rejeitadas por quebrarem integridade referencial.
 
 ### 5. Estado e histórico da designação
 
@@ -78,12 +80,13 @@ Designações iniciais não exigem notificação pela regra atual; substituiçõ
 
 ### 9. Estratégia de testes
 
-JUnit e Mockito isolam decisões de estado, elegibilidade, compatibilidade, substituição e acordo. MockMvc cobre sessão, autorização, validação, conflitos e contratos. Testes de integração com PostgreSQL verificam FKs, bloqueio, atomicidade, histórico, notificações e concorrência. Selenium cobre as telas do prestador usando Vite e API reais com fixtures exclusivas; o fluxo completo a partir da contratação será ativado quando o RF008 estiver disponível. A primeira etapa verifica também que autônomos ainda não associados falham sem escrita; a segunda substitui esse cenário pelos testes positivos de cadastro e designação integrados ao RF002.
+JUnit e Mockito isolam decisões de estado, elegibilidade, compatibilidade, substituição e acordo. MockMvc cobre sessão, autorização, validação, conflitos e contratos. Testes de integração com PostgreSQL verificam FKs, bloqueio, atomicidade, histórico, notificações, concorrência e materialização idempotente do autônomo. Selenium cobre as telas do prestador usando Vite e API reais. A validação final parte de uma contratação real do RF008, cobre organização e autônomo e confirma os bloqueios e transições consumidos pelo RF010.
 
 ## Risks / Trade-offs
 
-- **[RF008 ausente]** O fluxo real não produz fretes contratados → usar fixtures controladas e manter contrato explícito de entrada `AGUARDANDO_DESIGNACAO`; repetir a validação após integrar o RF008.
-- **[RF002 será entregue depois]** O RF009 não poderá atender autônomos na primeira etapa → isolar a resolução do executor, rejeitar o caso sem escrita parcial, manter as tarefas pendentes e não arquivar a mudança até concluir a integração.
+- **[Dados legados do autônomo]** Contas existentes não possuem `motorista` nem vínculo próprio → materializar sob bloqueio, com restrições únicas, idempotência e teste concorrente.
+- **[Dados pessoais cifrados]** A compatibilização precisa ler a habilitação persistida pelo RF002 → decifrar somente na fronteira transacional, nunca registrar o valor e preservar a política criptográfica existente.
+- **[Arquivos compartilhados]** Novos cadastros passam por RF001/RF002 → limitar a integração à chamada do resolvedor e cobrir os fluxos anteriores com testes de regressão.
 - **[Migrações paralelas]** Outra branch pode ocupar a próxima versão Flyway → escolher a versão somente após sincronizar a base e conferir `flyway_schema_history`; nunca renumerar migração já aplicada sem plano da equipe.
 - **[Protótipo promete dados inexistentes]** Volume e agenda poderiam induzir falsa compatibilidade → ocultar ou marcar como não avaliado até uma especificação futura ampliar o cadastro.
 - **[Consulta do cliente sem design]** Uma tela inventada violaria a fonte visual do projeto → implementar contrato e testes, solicitando o frame antes da interface correspondente.
@@ -92,13 +95,9 @@ JUnit e Mockito isolam decisões de estado, elegibilidade, compatibilidade, subs
 ## Migration Plan
 
 1. Antes de editar, atualizar referências remotas e conferir branch, status, worktrees, PRs e versões Flyway em uso.
-2. Na primeira etapa, introduzir somente a migração aditiva necessária à revisão da designação e aos identificadores/estados do acordo, preservando cadastro e tabelas do autônomo.
-3. Publicar o contrato de leitura e as regras de domínio com fixtures de frete; depois comandos transacionais e interface do prestador organizacional.
-4. Na próxima Sprint, após o RF002 definir o modelo, criar a migração específica da relação autônomo–motorista e integrar cadastros novos e legados sem renumerar migrações já aplicadas.
-5. Integrar com RF008 e RF010 em banco limpo e em cópia controlada de banco existente, verificando a sequência das migrações e os dois tipos de prestador.
-6. Somente após os testes do autônomo, marcar as tarefas finais, sincronizar a especificação e arquivar a mudança.
-7. Em reversão, remover rotas e pontos de entrada, mantendo registros de frete, histórico e notificações já produzidos. Alterações de esquema só serão revertidas por migração compensatória, sem apagar dados.
-
-## Open Questions
-
-- As cooperativas serão cadastradas como empresas na Sprint 2 ou ganharão um subtipo próprio em mudança futura?
+2. Confirmar em PostgreSQL se `motorista.usuario_id`, a sequência de motorista e a FK composta de `frete` já suportam a identidade própria sem alteração; criar migration aditiva somente se essa prova encontrar uma lacuna real.
+3. Implementar o resolvedor idempotente e integrá-lo às duas entradas de criação de autônomo, com regressão completa do RF001 e do RF002.
+4. Substituir a rejeição temporária no RF009 pela resolução server-side do próprio motorista e adaptar comandos e interface para o autônomo informar somente o veículo.
+5. Integrar com RF008 e RF010 em banco limpo e em cópia controlada de banco existente, verificando novos cadastros, legado, concorrência e os dois tipos de prestador.
+6. Somente após os testes do autônomo e dos fluxos reais RF008/RF010, marcar as tarefas finais, sincronizar a especificação e arquivar a mudança.
+7. Em reversão, retirar os pontos de chamada do resolvedor sem apagar motoristas, vínculos, fretes, histórico ou notificações já persistidos. Alterações de esquema, se necessárias, só serão revertidas por migration compensatória.
