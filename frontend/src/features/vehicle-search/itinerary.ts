@@ -1,9 +1,11 @@
+import type { Estimativa } from "../freight-estimate/EstimativaFrete";
 import type { FuelType } from "../vehicles/types";
 import type { Rota } from "../propostas/api";
 import type { TripCriteria } from "../trip-planning/criteria";
 import { enderecoApi, type Endereco } from "../trip-planning/endereco";
 
 export type Itinerary = {
+  estimativa: Estimativa;
   precosCombustivelPorLitro?: Partial<Record<FuelType, number>>;
   percurso: Rota & { distanciaKm: number | null; segundosPorTrecho: Array<number | null> };
 };

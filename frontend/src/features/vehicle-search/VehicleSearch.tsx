@@ -413,7 +413,7 @@ function VehicleDetails({ result, state, accountId, itinerary, routeLoading, rou
           {vehicle.combustivelEPedagiosInclusos && <div className="flex justify-between gap-2"><dt>Combustível e pedágios</dt><dd>Inclusos</dd></div>}
         </dl>
         {routeError && <p className={muted}>{routeError}</p>}
-        {itinerary && vehicle.valorEstimado == null &&
+        {itinerary &&
           <div className={muted}><EstimativaFrete estimativa={itinerary.estimativa} /></div>}
         <DirectedRequestForm trip={trip} providerId={provider.id} vehicleId={vehicle.id} usePlannedDetails />
         <p className={`text-center ${muted}`}>O motorista pode aceitar ou enviar uma contraproposta. Não há pagamento pelo aplicativo.</p>
