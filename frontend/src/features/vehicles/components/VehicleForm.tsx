@@ -1,5 +1,5 @@
 
-import { useState, type FormEvent } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import type { Vehicle, NewVehiclePayload } from "../types";
 
 interface VehicleFormProps {
@@ -16,6 +16,7 @@ const emptyForm: NewVehiclePayload = {
   plate: "",
   color: "",
   capacity: 1,
+  averageConsumptionKmPerLiter: 0,
   description: "",
   photo: null,
 };
@@ -34,12 +35,14 @@ export function VehicleForm({
         plate: vehicle.plate,
         color: vehicle.color,
         capacity: vehicle.capacity,
+        averageConsumptionKmPerLiter: vehicle.averageConsumptionKmPerLiter ?? 0,
         description: vehicle.description,
         photo: null,
       }
     : { ...emptyForm });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(vehicle?.photo ?? null);
 
   function handleChange(
     event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
@@ -48,16 +51,39 @@ export function VehicleForm({
 
     setForm(current => ({
       ...current,
-      [name]: name === "year" || name === "capacity" ? Number(value) : value,
+      [name]: name === "year" || name === "capacity" || name === "averageConsumptionKmPerLiter" ? Number(value) : value,
     }));
+  }
+
+  function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 1_048_576) {
+      setError("A foto deve ter no máximo 1 MB.");
+      event.target.value = "";
+      return;
+    }
+    if (!["image/png", "image/jpeg", "image/gif"].includes(file.type)) {
+      setError("Selecione uma foto PNG, JPEG ou GIF.");
+      event.target.value = "";
+      return;
+    }
+
+    setError("");
+    setForm(current => ({ ...current, photo: file }));
+    const reader = new FileReader();
+    reader.onload = () => setPhotoPreview(String(reader.result));
+    reader.onerror = () => setError("Não foi possível ler a foto selecionada.");
+    reader.readAsDataURL(file);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
 
-    if (form.capacity <= 0 || form.year <= 0) {
-      setError("Informe um ano e uma capacidade válidos.");
+    if (form.capacity <= 0 || form.year <= 0 || form.averageConsumptionKmPerLiter <= 0) {
+      setError("Informe um ano, uma capacidade e um consumo médio válidos.");
       return;
     }
 
@@ -193,6 +219,48 @@ export function VehicleForm({
             className="w-full rounded-lg border border-[#cbd5d7] p-3 text-sm"
           />
         </div>
+      </div>
+
+      <div>
+        <label htmlFor="vehicle-average-consumption" className="mb-2 block text-sm font-semibold">
+          Consumo médio (km/L)
+        </label>
+        <input
+          id="vehicle-average-consumption"
+          name="averageConsumptionKmPerLiter"
+          type="number"
+          min="0.01"
+          step="0.01"
+          value={form.averageConsumptionKmPerLiter || ""}
+          onChange={handleChange}
+          required
+          placeholder="Ex.: 8,5"
+          className="w-full rounded-lg border border-[#cbd5d7] p-3 text-sm"
+        />
+      </div>
+
+      <div>
+        <label htmlFor="vehicle-photo" className="mb-2 block text-sm font-semibold">
+          Foto do veículo (opcional)
+        </label>
+        <div className="flex flex-wrap items-center gap-4">
+          {photoPreview && (
+            <img
+              src={photoPreview}
+              alt={`Foto do veículo ${form.brand} ${form.model}`.trim()}
+              className="h-24 w-36 rounded-lg border border-[#cbd5d7] object-cover"
+            />
+          )}
+          <input
+            id="vehicle-photo"
+            name="photo"
+            type="file"
+            accept="image/png,image/jpeg,image/gif"
+            onChange={handlePhotoChange}
+            className="block w-full max-w-sm text-sm text-[#637479] file:mr-3 file:rounded-lg file:border-0 file:bg-[#e5f2ee] file:px-4 file:py-2.5 file:font-semibold file:text-[#17695b]"
+          />
+        </div>
+        <p className="mt-1 text-xs text-[#637479]">PNG, JPEG ou GIF; até 1 MB.</p>
       </div>
 
       <div>

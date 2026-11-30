@@ -10,6 +10,7 @@ export interface Vehicle {
   plate: string;
   color: string;
   capacity: number;
+  averageConsumptionKmPerLiter: number | null;
   description: string;
   status: "ativo" | "inativo";
   photo?: string | null;
@@ -23,6 +24,7 @@ export interface NewVehiclePayload {
   plate: string;
   color: string;
   capacity: number;
+  averageConsumptionKmPerLiter: number;
   description: string;
   photo: File | null;
 }

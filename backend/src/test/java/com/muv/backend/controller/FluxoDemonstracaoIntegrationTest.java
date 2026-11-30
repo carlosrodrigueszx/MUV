@@ -106,7 +106,7 @@ class FluxoDemonstracaoIntegrationTest {
         jdbc.update("DELETE FROM autorizacao_modalidade WHERE id_prestador = 909002 AND modalidade = 'PESSOA'");
         var carro = veiculos.create("empresa909@example.test",
                 new VehicleRequest("Chevrolet", "Spin", 2024, "DMO1A23", "Prata", "passageiros",
-                        BigDecimal.valueOf(6), null));
+                        BigDecimal.valueOf(6), new BigDecimal("8.5"), null, null));
         assertThat(prestadores.buscar("PESSOA", null, null, null, 4))
                 .anyMatch(p -> p.id() == 909002);
 

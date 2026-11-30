@@ -5,8 +5,12 @@ import com.muv.backend.dto.VehicleResponse;
 import com.muv.backend.repository.AuthRepository;
 import com.muv.backend.repository.PrestadorRepository;
 import com.muv.backend.repository.VehicleRepository;
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
+import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
+import javax.imageio.ImageIO;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -39,9 +43,11 @@ public class VehicleService {
     public VehicleResponse create(String email, VehicleRequest request) {
         long providerId = providerId(email);
         VehicleValues values = values(request);
+        Photo photo = decodePhoto(request.photo());
         try {
             return vehicles.insert(providerId, request, values.plate(), values.modality(),
-                    values.passengerCapacity(), values.cargoCapacity());
+                    values.passengerCapacity(), values.cargoCapacity(),
+                    photo == null ? null : photo.bytes(), photo == null ? null : photo.contentType());
         } catch (DataIntegrityViolationException exception) {
             throw duplicatePlate(exception);
         }
@@ -51,6 +57,7 @@ public class VehicleService {
     public VehicleResponse update(String email, long id, VehicleRequest request) {
         long providerId = providerId(email);
         VehicleValues values = values(request);
+        Photo photo = decodePhoto(request.photo());
         String currentModality = vehicles.findModalityByIdAndProvider(id, providerId)
                 .orElseThrow(VehicleService::notFound);
         if ("AMBOS".equals(currentModality) && "carga".equals(request.type())) {
@@ -58,7 +65,8 @@ public class VehicleService {
         }
         try {
             if (!vehicles.update(id, providerId, request, values.plate(), values.modality(),
-                    values.passengerCapacity(), values.cargoCapacity())) {
+                    values.passengerCapacity(), values.cargoCapacity(),
+                    photo == null ? null : photo.bytes(), photo == null ? null : photo.contentType())) {
                 throw notFound();
             }
             return get(email, id);
@@ -100,6 +108,48 @@ public class VehicleService {
         return new ResponseStatusException(HttpStatus.CONFLICT,
                 "Já existe um veículo cadastrado com essa placa.", cause);
     }
+
+    private static Photo decodePhoto(String dataUri) {
+        if (dataUri == null || dataUri.isBlank()) return null;
+        try {
+            String[] parts = dataUri.split(",", 2);
+            if (parts.length != 2 || !parts[0].matches("data:image/(png|jpeg|gif);base64")) {
+                throw invalidPhoto("Use uma foto PNG, JPEG ou GIF.");
+            }
+            byte[] bytes = Base64.getDecoder().decode(parts[1]);
+            if (bytes.length > 1_048_576) throw invalidPhoto("A foto deve ter no máximo 1 MB.");
+            String contentType = parts[0].substring(5, parts[0].indexOf(';'));
+            try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
+                var readers = ImageIO.getImageReaders(input);
+                if (!readers.hasNext()) throw invalidPhoto("Arquivo de foto inválido.");
+                var reader = readers.next();
+                try {
+                    reader.setInput(input);
+                    if (reader.getWidth(0) > 4096 || reader.getHeight(0) > 4096) {
+                        throw invalidPhoto("A foto deve ter até 4096 pixels por dimensão.");
+                    }
+                    String format = reader.getFormatName().toLowerCase(Locale.ROOT);
+                    if (!contentType.equals("image/" + format)) {
+                        throw invalidPhoto("O formato da foto não corresponde ao arquivo.");
+                    }
+                    if (reader.read(0) == null) throw invalidPhoto("Arquivo de foto inválido.");
+                } finally {
+                    reader.dispose();
+                }
+            }
+            return new Photo(bytes, contentType);
+        } catch (ResponseStatusException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw invalidPhoto("Arquivo de foto inválido.");
+        }
+    }
+
+    private static ResponseStatusException invalidPhoto(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    private record Photo(byte[] bytes, String contentType) {}
 
     private record VehicleValues(String plate, String modality, int passengerCapacity,
             BigDecimal cargoCapacity) {}

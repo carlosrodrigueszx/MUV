@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.openqa.selenium.support.ui.ExpectedConditions.visibilityOfElementLocated;
 
 import com.muv.backend.config.SeleniumConfig;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +19,7 @@ import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.support.ui.WebDriverWait;
+import javax.imageio.ImageIO;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -64,6 +68,10 @@ class VehicleManagementSystemTest {
             driver.findElement(By.id("vehicle-color")).sendKeys("Azul");
             driver.findElement(By.id("vehicle-capacity")).clear();
             driver.findElement(By.id("vehicle-capacity")).sendKeys("15");
+            driver.findElement(By.id("vehicle-average-consumption")).sendKeys("8.5");
+            Path photoFile = createDemoVehicleImage();
+            driver.findElement(By.id("vehicle-photo")).sendKeys(photoFile.toAbsolutePath().toString());
+            wait.until(visibilityOfElementLocated(By.cssSelector("img[alt^='Foto do veículo']")));
             driver.findElement(By.id("vehicle-description")).sendKeys("Registro sistêmico RF004");
             driver.findElement(By.xpath("//button[normalize-space()='Cadastrar veículo']")).click();
 
@@ -73,6 +81,18 @@ class VehicleManagementSystemTest {
                       AND id_prestador = (SELECT id FROM usuario WHERE lower(email) = lower(?))
                     """, Long.class, plate, email);
             assertTrue(vehicleId != null, "A criação via tela precisa persistir no banco de teste.");
+            assertEquals(0, new java.math.BigDecimal("8.5").compareTo(jdbc.queryForObject(
+                    "SELECT consumo_medio_km_litro FROM veiculo WHERE id = ?", java.math.BigDecimal.class, vehicleId)),
+                    "O consumo médio preenchido na tela precisa ser persistido.");
+            assertEquals("image/png", jdbc.queryForObject(
+                    "SELECT foto_tipo FROM veiculo WHERE id = ?", String.class, vehicleId),
+                    "A foto enviada pela tela precisa ser persistida.");
+            assertTrue(jdbc.queryForObject("SELECT foto FROM veiculo WHERE id = ?", byte[].class, vehicleId).length > 0,
+                    "O conteúdo da foto enviada pela tela precisa ser persistido.");
+            Path evidence = Path.of(evidenceDir);
+            Files.createDirectories(evidence);
+            Files.write(evidence.resolve("RF004-veiculo-com-foto.png"),
+                    ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES));
 
             driver.findElement(By.xpath("//article[contains(., '" + plate + "')]//button[contains(., 'Editar veículo')]")).click();
             wait.until(visibilityOfElementLocated(By.id("vehicle-color")));
@@ -107,5 +127,28 @@ class VehicleManagementSystemTest {
         Files.createDirectories(Path.of(evidenceDir));
         Files.write(Path.of(evidenceDir, "falha-gestao-veiculos.png"),
                 ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES));
+    }
+
+    private Path createDemoVehicleImage() throws IOException {
+        Path imagePath = Path.of("target", "rf004-demo-vehicle.png");
+        Files.createDirectories(imagePath.getParent());
+        BufferedImage image = new BufferedImage(640, 360, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        graphics.setColor(new Color(225, 239, 234));
+        graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
+        graphics.setColor(new Color(65, 119, 102));
+        graphics.fillRect(0, 245, image.getWidth(), 115);
+        graphics.setColor(new Color(250, 252, 251));
+        graphics.fillRoundRect(120, 125, 390, 145, 34, 34);
+        graphics.setColor(new Color(41, 77, 68));
+        graphics.fillRoundRect(172, 145, 135, 60, 12, 12);
+        graphics.fillRoundRect(322, 145, 135, 60, 12, 12);
+        graphics.fillOval(178, 235, 62, 62);
+        graphics.fillOval(390, 235, 62, 62);
+        graphics.setColor(new Color(227, 174, 77));
+        graphics.fillRoundRect(467, 215, 30, 16, 6, 6);
+        graphics.dispose();
+        ImageIO.write(image, "png", imagePath.toFile());
+        return imagePath;
     }
 }
