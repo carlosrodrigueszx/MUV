@@ -32,5 +32,7 @@ public record PrestadorConsultaResponse(
             int capacidadePassageiros,
             BigDecimal capacidadeCargaKg,
             String cor,
-            List<String> fotos) {}
+            List<String> fotos,
+            String tipoCombustivel,
+            BigDecimal consumoKmLitro) {}
 }

@@ -20,6 +20,7 @@ public record VehicleRequest(
         @NotNull @DecimalMin("1.0") @Digits(integer = 8, fraction = 2) BigDecimal capacity,
         @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal averageConsumptionKmPerLiter,
         @Size(max = 1400000) String photo,
-        @Size(max = 255) String description) {
+        @Size(max = 255) String description,
+        @Pattern(regexp = "gasolina|diesel") String fuelType) {
     @Override public String toString() { return "VehicleRequest[redacted]"; }
 }

@@ -99,11 +99,11 @@ class VehicleServiceTest {
 
     private static VehicleRequest request(String type, String plate, String capacity) {
         return new VehicleRequest("Marca", "Modelo", 2024, plate, "Branco", type,
-                new BigDecimal(capacity), new BigDecimal("8.5"), null, "Descrição");
+                new BigDecimal(capacity), new BigDecimal("8.5"), null, "Descrição", null);
     }
 
     private static VehicleResponse vehicle(long id, String plate) {
         return new VehicleResponse(id, "passageiros", "Marca", "Modelo", 2024, plate,
-                "Branco", BigDecimal.valueOf(16), new BigDecimal("8.5"), null, "Descrição", "ativo");
+                "Branco", BigDecimal.valueOf(16), new BigDecimal("8.5"), null, "Descrição", "ativo", null);
     }
 }

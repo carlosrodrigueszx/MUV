@@ -34,7 +34,8 @@ export interface ProviderSearchResult {
     ano: number;
     cor?: string;
     fotos?: string[];
-    valorEstimado?: number;
+    tipoCombustivel?: "gasolina" | "diesel" | null;
+    consumoKmLitro?: number | null;
     comodidades?: Array<"ar" | "verificado" | "pets" | "cadeirinha">;
     motorista?: { nome: string; nota?: number; viagens?: number; foto?: string; descricao?: string };
     termos?: string[];

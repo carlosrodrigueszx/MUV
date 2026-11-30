@@ -263,7 +263,7 @@ function ProviderResults({ state, podeSolicitar }: {
           <section aria-labelledby="trip-summary" className="grid gap-3 rounded-[14px] border border-[#dfe7e8] bg-white p-6 wrap-anywhere lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="trip-summary" className="text-lg font-semibold">Seu roteiro</h2>
-              <Link className="font-semibold text-[#17695b] underline" to="/cliente/planejar-viagem" state={state}>Editar itinerário</Link>
+              <Link className="cursor-pointer font-semibold text-[#17695b] underline hover:text-[#0e4940]" to="/cliente/planejar-viagem" state={state}>Editar itinerário</Link>
             </div>
             <p>{trip.returnAt ? "Ida e volta" : "Ida"} · {trip.passengers} {trip.passengers === 1 ? "passageiro" : "passageiros"}</p>
             <p>Partida em {dateTimeFormat.format(new Date(trip.departure))}</p>
@@ -381,7 +381,7 @@ function ProviderResults({ state, podeSolicitar }: {
               <button
                 type="submit"
                 disabled={!planejado && states.length === 0}
-                className="disabled:opacity-60 h-[46px] rounded-[8px] bg-[#17695b] px-[18px] text-[13px] font-semibold text-white cursor-pointer transition-colors hover:bg-[#12584d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] max-md:w-full"
+                className="disabled:opacity-60 h-[46px] rounded-[8px] bg-[#17695b] px-[18px] text-[13px] font-semibold text-white enabled:cursor-pointer transition-colors enabled:hover:bg-[#12584d] disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] max-md:w-full"
               >
                 Pesquisar
               </button>
@@ -389,7 +389,7 @@ function ProviderResults({ state, podeSolicitar }: {
             {catalogError ? (
               <div className="text-sm text-[#637479]">
                 <p role="alert">Não foi possível carregar os municípios.</p>
-                <button type="button" className="mt-2 font-semibold text-[#17695b] underline" onClick={() => {
+                <button type="button" className="mt-2 cursor-pointer font-semibold text-[#17695b] underline hover:text-[#0e4940]" onClick={() => {
                   setCatalogError(false);
                   setCatalogRequest(count => count + 1);
                 }}>Tentar novamente</button>
@@ -443,7 +443,7 @@ function ProviderResults({ state, podeSolicitar }: {
                   <p className="mt-1 text-sm">Até {vehicle.capacidadePassageiros} {vehicle.capacidadePassageiros === 1 ? "passageiro" : "passageiros"}</p>
                   {provider.cobertura && <Coverage coverage={provider.cobertura} />}
                   <details className="mt-3 text-sm">
-                    <summary className="w-fit cursor-pointer font-semibold text-[#17695b]">Ver detalhes</summary>
+                    <summary className="w-fit cursor-pointer font-semibold text-[#17695b] hover:text-[#0e4940] hover:underline">Ver detalhes</summary>
                     <p className="mt-2">Ano do veículo: {vehicle.ano}</p>
                     {provider.regioesAtendidas.length > 0 && <p className="mt-1 break-words">
                       Regiões atendidas: {provider.regioesAtendidas.map(({ cidade, estado }) => `${cidade} - ${estado}`).join(", ")}
@@ -452,7 +452,7 @@ function ProviderResults({ state, podeSolicitar }: {
                       setSelectedVehicleId(vehicle.id);
                       document.getElementById("request-review")?.scrollIntoView({ block: "nearest" });
                     }}
-                      className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-[#17695b] px-3 font-semibold text-white">
+                      className="mt-3 inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-[#17695b] px-3 font-semibold text-white transition-colors hover:bg-[#125448]">
                       Revisar solicitação para {provider.nome}
                     </button>
                   </details>

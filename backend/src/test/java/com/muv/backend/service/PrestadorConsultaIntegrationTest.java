@@ -77,7 +77,7 @@ class PrestadorConsultaIntegrationTest {
         assertThat(provider.veiculosDisponiveis())
                 .containsExactly(new PrestadorConsultaResponse.Veiculo(
                         991003L, "MUV", "Furgão Cooperativa Teste", 2025, "ENCOMENDA", 0,
-                        new java.math.BigDecimal("850.00"), "Branco", List.of()));
+                        new java.math.BigDecimal("850.00"), "Branco", List.of(), null, null));
     }
 
     @Test

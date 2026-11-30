@@ -26,7 +26,7 @@ public class VehicleRepository {
         return db.sql("""
                 SELECT id, modalidade, marca, modelo, ano, placa, cor,
                        capacidade_passageiros, capacidade_carga_kg, consumo_medio_km_litro,
-                       foto, foto_tipo, descricao, ativo
+                       foto, foto_tipo, descricao, ativo, tipo_combustivel
                 FROM veiculo WHERE id_prestador = :providerId
                 ORDER BY marca, modelo, id
                 """).param("providerId", providerId).query(VEHICLE_ROW).list();
@@ -36,7 +36,7 @@ public class VehicleRepository {
         return db.sql("""
                 SELECT id, modalidade, marca, modelo, ano, placa, cor,
                        capacidade_passageiros, capacidade_carga_kg, consumo_medio_km_litro,
-                       foto, foto_tipo, descricao, ativo
+                       foto, foto_tipo, descricao, ativo, tipo_combustivel
                 FROM veiculo WHERE id = :id AND id_prestador = :providerId
                 """).param("id", id).param("providerId", providerId)
                 .query(VEHICLE_ROW).optional();
@@ -54,9 +54,9 @@ public class VehicleRepository {
         long id = db.sql("""
                 INSERT INTO veiculo
                     (modelo, ano, cor, placa, capacidade_passageiros, capacidade_carga_kg,
-                     marca, modalidade, ativo, id_prestador, descricao, consumo_medio_km_litro, foto, foto_tipo)
+                     marca, modalidade, ativo, id_prestador, descricao, consumo_medio_km_litro, foto, foto_tipo, tipo_combustivel)
                 VALUES (:model, :year, :color, :plate, :passengerCapacity, :cargoCapacity,
-                        :brand, :modality, TRUE, :providerId, :description, :averageConsumption, :photo, :photoType)
+                        :brand, :modality, TRUE, :providerId, :description, :averageConsumption, :photo, :photoType, :fuelType)
                 RETURNING id
                 """).param("model", vehicle.model().trim()).param("year", vehicle.year())
                 .param("color", vehicle.color().trim()).param("plate", plate)
@@ -64,6 +64,7 @@ public class VehicleRepository {
                 .param("brand", vehicle.brand().trim()).param("modality", modality)
                 .param("providerId", providerId).param("description", cleanDescription(vehicle.description()))
                 .param("averageConsumption", vehicle.averageConsumptionKmPerLiter())
+                .param("fuelType", vehicle.fuelType(), Types.VARCHAR)
                 .param("photo", photo, Types.BINARY).param("photoType", photoType, Types.VARCHAR)
                 .query(Long.class).single();
         return findByIdAndProvider(id, providerId).orElseThrow();
@@ -79,7 +80,7 @@ public class VehicleRepository {
                         THEN capacidade_passageiros ELSE :passengerCapacity END,
                     capacidade_carga_kg = :cargoCapacity, marca = :brand,
                     modalidade = :modality, descricao = :description,
-                    consumo_medio_km_litro = :averageConsumption,
+                    consumo_medio_km_litro = :averageConsumption, tipo_combustivel = :fuelType,
                     foto = COALESCE(:photo, foto), foto_tipo = COALESCE(:photoType, foto_tipo)
                 WHERE id = :id AND id_prestador = :providerId
                 """).param("model", vehicle.model().trim()).param("year", vehicle.year())
@@ -88,6 +89,7 @@ public class VehicleRepository {
                 .param("brand", vehicle.brand().trim()).param("modality", modality)
                 .param("description", cleanDescription(vehicle.description()))
                 .param("averageConsumption", vehicle.averageConsumptionKmPerLiter())
+                .param("fuelType", vehicle.fuelType(), Types.VARCHAR)
                 .param("photo", photo, Types.BINARY).param("photoType", photoType, Types.VARCHAR)
                 .param("id", id).param("providerId", providerId).update();
         return updated == 1;
@@ -103,7 +105,7 @@ public class VehicleRepository {
                 rs.getString("marca"), rs.getString("modelo"), rs.getInt("ano"),
                 rs.getString("placa"), rs.getString("cor"), capacity,
                 rs.getBigDecimal("consumo_medio_km_litro"), photo(rs), rs.getString("descricao"),
-                rs.getBoolean("ativo") ? "ativo" : "inativo");
+                rs.getBoolean("ativo") ? "ativo" : "inativo", rs.getString("tipo_combustivel"));
     }
 
     private static String photo(ResultSet rs) throws SQLException {

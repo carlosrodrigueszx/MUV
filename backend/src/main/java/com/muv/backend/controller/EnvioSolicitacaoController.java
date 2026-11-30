@@ -5,6 +5,10 @@ import com.muv.backend.service.EnvioSolicitacaoService.ItinerarioEstimativa;
 import com.muv.backend.service.EstimativaFreteService;
 import com.muv.backend.service.EnvioSolicitacaoService.Envio;
 import com.muv.backend.service.PercursoService;
+import com.muv.backend.service.CotacaoCombustivelService;
+import java.math.BigDecimal;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import org.springframework.http.HttpStatus;
@@ -22,17 +26,23 @@ public class EnvioSolicitacaoController {
 
     private final PercursoService percursos;
 
+    private final CotacaoCombustivelService cotacoes;
+    private final int validadeCotacaoDias;
+
     public EnvioSolicitacaoController(EnvioSolicitacaoService service, EstimativaFreteService estimativas,
-            PercursoService percursos) {
+            PercursoService percursos, CotacaoCombustivelService cotacoes,
+            @Value("${muv.estimativa.combustivel-api-validade-dias:7}") int validadeCotacaoDias) {
         this.service = service;
         this.estimativas = estimativas;
         this.percursos = percursos;
+        this.cotacoes = cotacoes;
+        this.validadeCotacaoDias = validadeCotacaoDias;
     }
 
     @PostMapping(params = {"estimativa", "!percurso"})
     public EstimativaFreteService.Estimativa estimar(@Valid @RequestBody ItinerarioEstimativa itinerario, Principal principal) {
         service.consultarEnvioPessoa(principal.getName(), null);
-        return estimativas.calcularParaEnderecos("PESSOA", itinerario.enderecos());
+        return estimativas.calcularParaEnderecos("PESSOA", itinerario.enderecos(), itinerario.origem().estado());
     }
 
     @PostMapping(params = {"estimativa", "percurso"})
@@ -40,10 +50,14 @@ public class EnvioSolicitacaoController {
             Principal principal) {
         service.consultarEnvioPessoa(principal.getName(), null);
         var percurso = percursos.consultarEnderecos(itinerario.enderecos());
-        return new ConsultaItinerario(percurso, estimativas.calcular("PESSOA", percurso.distanciaKm()));
+        String uf = itinerario.origem().estado();
+        var precos = percurso.distanciaKm() == null || percurso.distanciaKm().signum() <= 0
+                ? Map.<String, BigDecimal>of() : cotacoes.precosVigentesPorCombustivel(uf, validadeCotacaoDias);
+        return new ConsultaItinerario(percurso, estimativas.calcular("PESSOA", percurso.distanciaKm(), uf), precos);
     }
 
-    public record ConsultaItinerario(PercursoService.Percurso percurso, EstimativaFreteService.Estimativa estimativa) {}
+    public record ConsultaItinerario(PercursoService.Percurso percurso, EstimativaFreteService.Estimativa estimativa,
+            Map<String, BigDecimal> precosCombustivelPorLitro) {}
 
     @PostMapping(params = "!estimativa")
     @ResponseStatus(HttpStatus.CREATED)
@@ -51,7 +65,7 @@ public class EnvioSolicitacaoController {
         Long anterior = service.consultarEnvioPessoa(principal.getName(), envio.chave());
         if (anterior != null) return new Criada(anterior);
         var itinerario = new ItinerarioEstimativa(envio.origem(), envio.destino(), envio.paradas());
-        var estimativa = estimativas.calcularParaEnderecos("PESSOA", itinerario.enderecos());
+        var estimativa = estimativas.calcularParaEnderecos("PESSOA", itinerario.enderecos(), itinerario.origem().estado());
         return new Criada(service.enviar(principal.getName(), envio, estimativa));
     }
 

@@ -6,7 +6,7 @@ import { formatarEndereco, formatarResumoEndereco } from "./endereco";
 import { medidasEncomenda } from "./encomenda";
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" });
-const action = "inline-flex min-h-11 items-center justify-center rounded-[9px] border border-[#dbe4e5] px-3 text-sm font-semibold text-[#17695b]";
+const action = "inline-flex cursor-pointer transition-colors hover:border-[#17695b] hover:bg-[#e3f1ed] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] min-h-11 items-center justify-center rounded-[9px] border border-[#dbe4e5] px-3 text-sm font-semibold text-[#17695b]";
 
 export function ReviewItinerary({ state }: { state: TripNavigationState }) {
   const modal = useRef<HTMLDialogElement>(null);

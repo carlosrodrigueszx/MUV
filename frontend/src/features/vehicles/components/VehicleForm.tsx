@@ -1,6 +1,6 @@
 
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import type { Vehicle, NewVehiclePayload } from "../types";
+import type { FuelType, Vehicle, NewVehiclePayload } from "../types";
 
 interface VehicleFormProps {
   vehicle: Vehicle | null;
@@ -35,6 +35,7 @@ export function VehicleForm({
         plate: vehicle.plate,
         color: vehicle.color,
         capacity: vehicle.capacity,
+        fuelType: vehicle.fuelType,
         averageConsumptionKmPerLiter: vehicle.averageConsumptionKmPerLiter ?? 0,
         description: vehicle.description,
         photo: null,
@@ -262,6 +263,22 @@ export function VehicleForm({
         </div>
         <p className="mt-1 text-xs text-[#637479]">PNG, JPEG ou GIF; até 1 MB.</p>
       </div>
+
+      <label className="grid gap-2 text-sm font-semibold">
+        Combustível usado (opcional)
+        <select
+          className="w-full rounded-lg border border-[#cbd5d7] p-3"
+          value={form.fuelType ?? ""}
+          onChange={event => {
+            const fuelType = event.currentTarget.value as FuelType | "";
+            setForm(current => ({ ...current, fuelType: fuelType || null }));
+          }}
+        >
+          <option value="">Não informado</option>
+          <option value="gasolina">Gasolina</option>
+          <option value="diesel">Diesel</option>
+        </select>
+      </label>
 
       <div>
         <label htmlFor="vehicle-description" className="mb-2 block text-sm font-semibold">

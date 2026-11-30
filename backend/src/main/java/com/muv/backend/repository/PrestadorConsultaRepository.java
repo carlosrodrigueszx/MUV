@@ -88,7 +88,7 @@ public class PrestadorConsultaRepository {
                        v.ano,
                        v.modalidade AS modalidade_veiculo,
                        v.capacidade_passageiros,
-                       v.capacidade_carga_kg, v.cor,
+                       v.capacidade_carga_kg, v.cor, v.tipo_combustivel, v.consumo_medio_km_litro,
                        ARRAY(SELECT f.url FROM foto_veiculo f WHERE f.id_veiculo = v.id ORDER BY f.id) AS fotos
                 """);
         if (regional) {
@@ -182,6 +182,8 @@ public class PrestadorConsultaRepository {
                 rs.getBigDecimal("capacidade_carga_kg"),
                 rs.getString("cor"),
                 List.of((String[]) rs.getArray("fotos").getArray()),
+                rs.getString("tipo_combustivel"),
+                rs.getBigDecimal("consumo_medio_km_litro"),
                 rs.getBigDecimal("avaliacao_media"),
                 rs.getInt("total_avaliacoes"),
                 regional ? new Cobertura(rs.getBoolean("direta") ? "DIRETA" : "PROXIMA",
@@ -192,7 +194,8 @@ public class PrestadorConsultaRepository {
             provider.modalidades.add(row.modalidadeAutorizada());
             if (row.cidade() != null) provider.regioes.add(new Regiao(row.cidade(), row.estado()));
             provider.veiculos.add(new Veiculo(row.veiculoId(), row.marca(), row.modelo(), row.ano(),
-                    row.modalidadeVeiculo(), row.capacidadePassageiros(), row.capacidadeCargaKg(), row.cor(), row.fotos()));
+                    row.modalidadeVeiculo(), row.capacidadePassageiros(), row.capacidadeCargaKg(), row.cor(),
+                    row.fotos(), row.tipoCombustivel(), row.consumoKmLitro()));
         });
 
         return providers.values().stream().map(ProviderAccumulator::toResponse).toList();
@@ -214,6 +217,8 @@ public class PrestadorConsultaRepository {
             java.math.BigDecimal capacidadeCargaKg,
             String cor,
             List<String> fotos,
+            String tipoCombustivel,
+            java.math.BigDecimal consumoKmLitro,
             java.math.BigDecimal avaliacaoMedia,
             int totalAvaliacoes,
             Cobertura cobertura) {}
