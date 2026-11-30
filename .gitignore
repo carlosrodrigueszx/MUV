@@ -150,13 +150,18 @@ vite.config.ts.timestamp-*
 
 # outros
 docker-compose.yaml
-design.md
-requirements.md
-task.md
 
-# Relatórios acadêmicos e evidências de testes
+# Relatórios acadêmicos e testes
+docs/RF004-CADASTRO-GESTAO-VEICULOS.md
+docs/RF008-RELATORIO-DE-TESTES.md
 docs/testes/
 
 # Fixtures SQL locais de RF005
 backend/src/test/resources/rf005-test-data.sql
 backend/src/test/resources/rf005-test-cleanup.sql
+
+# Documentos locais do RF014
+/Documento - Figma, Modelos e Arquitetura do Software.docx
+/docs/RF014-consulta-historico-fretes.md
+openspec
+Documento - Figma, Modelos e Arquitetura do Software.md

@@ -1,63 +1,48 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import bellIcon from "../assets/figma/bell.svg";
-import chevronDownIcon from "../assets/figma/chevron-down.svg";
-import routeIcon from "../assets/figma/route.svg";
+import { AccountNavbar } from "../features/freight-history/components/AccountNavbar";
+import { LuCarFront } from "react-icons/lu";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
+  loadMunicipalities,
   searchProviders,
   type FreightModality,
+  type Municipality,
   type ProviderSearchResult,
+  type ProviderSearchFilters,
   type ProviderType,
 } from "../features/provider-search/api";
 
-interface SelectFieldProps {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder: string;
-}
+import { getSession, readRecentSession, type Session } from "../features/auth/api";
+import { DirectedRequestForm } from "../features/trip-planning/DirectedRequestForm";
+import { ReviewItinerary } from "../features/trip-planning/ReviewItinerary";
+import { readTripDraft } from "../features/trip-planning/draft";
+import { formatarEndereco } from "../features/trip-planning/endereco";
+import { tripDetails, type TripNavigationState } from "../features/trip-planning/criteria";
 
-function SelectField({
-  id,
-  label,
-  value,
-  onChange,
-  placeholder,
-}: SelectFieldProps) {
+const dateTimeFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+const fieldLabel = "flex min-w-0 flex-col gap-2 text-[12px] font-semibold leading-[17px] text-[#637479]";
+const fieldControl = "h-[46px] w-full rounded-[8px] border border-[#dfe7e8] bg-[#f5f7f8] px-3 text-[14px] font-normal text-[#1d2d32] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] disabled:opacity-60";
+
+function Coverage({ coverage }: { coverage: NonNullable<ProviderSearchResult["cobertura"]> }) {
   return (
-    <label className="flex min-w-0 flex-col gap-2 text-[12px] font-semibold leading-[17px] text-[#637479]" htmlFor={id}>
-      {label}
-      <input
-        id={id}
-        type="text"
-        value={value}
-        placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-[46px] w-full rounded-[8px] border border-[#dfe7e8] bg-[#f5f7f8] px-3 text-[14px] font-normal leading-5 text-[#1d2d32] outline-none transition placeholder:text-[#89979a] focus:border-[#17695b] focus:ring-2 focus:ring-[#17695b]/15"
-      />
-    </label>
+    <p className={coverage.nivel === "PROXIMA"
+      ? "w-fit rounded-md bg-white px-2 py-1 text-sm font-semibold text-[#104e43]"
+      : "text-sm font-semibold text-[#104e43]"}>
+      {coverage.nivel === "PROXIMA" ? "Atende município próximo" : "Atende a cidade pesquisada"}
+      {" · "}{coverage.municipio.cidade} - {coverage.municipio.estado}
+    </p>
   );
-}
-
-function parseRegion(value: string) {
-  const region = value.trim();
-  if (!region) return {};
-
-  const cityAndState = region.match(/^(.+?)\s*[,/]\s*([a-z]{2})$/i);
-  if (cityAndState) {
-    return { cidade: cityAndState[1].trim(), estado: cityAndState[2].toUpperCase() };
-  }
-  if (/^[a-z]{2}$/i.test(region)) return { estado: region.toUpperCase() };
-  return { cidade: region };
 }
 
 interface ProviderCardProps {
   provider: ProviderSearchResult;
-  onAction: (message: string) => void;
+  onEncomenda: () => void;
+  planejaEncomenda: boolean;
 }
 
-function ProviderCard({ provider, onAction }: ProviderCardProps) {
+function ProviderCard({ provider, onEncomenda, planejaEncomenda }: ProviderCardProps) {
+  const [showRegions, setShowRegions] = useState(false);
   const authorizedModalities = provider.modalidadesAutorizadas
     .map((modality) => modality === "PESSOA" ? "Pessoas" : "Encomendas")
     .join(" e ");
@@ -79,11 +64,7 @@ function ProviderCard({ provider, onAction }: ProviderCardProps) {
         <p className="text-[14px] font-semibold text-[#104e43]">
           Autorizado para {authorizedModalities}
         </p>
-        <p className="text-[13px] font-normal text-[#1d2d32]">
-          {provider.regioesAtendidas
-            .map(({ cidade, estado }) => `${cidade} - ${estado}`)
-            .join(", ")}
-        </p>
+        {provider.cobertura && <Coverage coverage={provider.cobertura} />}
       </div>
       <div className="flex w-full flex-col gap-3 text-[14px] leading-[1.45] text-[#1d2d32]">
         <p className="font-semibold">Veículos disponíveis</p>
@@ -102,210 +83,231 @@ function ProviderCard({ provider, onAction }: ProviderCardProps) {
         ))}
       </div>
       <div className="flex flex-wrap items-start gap-5">
+        {!planejaEncomenda && provider.modalidadesAutorizadas.includes("PESSOA") ? (
+          <Link to="/cliente/planejar-viagem" state={{ prestadorId: provider.id }}
+            className="inline-flex min-h-[44px] min-w-[194px] cursor-pointer items-center justify-center rounded-[8px] bg-[#17695b] px-[18px] text-[13px] font-semibold text-white hover:bg-[#12584d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b]">
+            Solicitar a este prestador
+          </Link>
+        ) : (
+          <button type="button" onClick={onEncomenda}
+            className="min-h-[44px] min-w-[194px] cursor-pointer rounded-[8px] bg-[#17695b] px-[18px] text-[13px] font-semibold text-white hover:bg-[#12584d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b]">
+            Solicitar a este prestador
+          </button>
+        )}
         <button
           type="button"
-          onClick={() =>
-            onAction("O envio de solicitações ainda não está conectado.")
-          }
-          className="h-[42px] min-w-[194px] rounded-[8px] bg-[#17695b] px-[18px] text-[13px] font-semibold text-white transition-colors hover:bg-[#12584d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b]"
+          aria-expanded={showRegions}
+          aria-controls={`regioes-prestador-${provider.id}`}
+          onClick={() => setShowRegions(open => !open)}
+          className="h-[42px] min-w-[102px] rounded-[8px] border border-[#dfe7e8] bg-white px-[18px] text-[13px] font-semibold text-[#17695b] cursor-pointer transition-colors hover:bg-[#f5f7f8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b]"
         >
-          Solicitar a este prestador
+          {showRegions ? "Ocultar regiões" : "Ver regiões atendidas"}
         </button>
-        <button
-          type="button"
-          onClick={() =>
-            onAction("Os detalhes estarão disponíveis quando houver dados do prestador.")
-          }
-          className="h-[42px] min-w-[102px] rounded-[8px] border border-[#dfe7e8] bg-white px-[18px] text-[13px] font-semibold text-[#17695b] transition-colors hover:bg-[#f5f7f8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b]"
-        >
-          Ver dados
-        </button>
+      </div>
+      <div id={`regioes-prestador-${provider.id}`} hidden={!showRegions}>
+        <ul className="list-disc pl-5 text-sm">
+          {provider.regioesAtendidas.map(({ cidade, estado }) => (
+            <li key={`${cidade}-${estado}`}>{cidade} - {estado}</li>
+          ))}
+        </ul>
       </div>
     </article>
   );
 }
 
 export default function ClientePrestadores() {
-  const [service, setService] = useState<FreightModality | "">("");
-  const [region, setRegion] = useState("");
-  const [providerType, setProviderType] = useState<ProviderType | "">("");
-  const [providers, setProviders] = useState<ProviderSearchResult[]>([]);
-  const [hasSearched, setHasSearched] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [feedback, setFeedback] = useState("");
-  const activeSearch = useRef<AbortController | null>(null);
+  const { key, state } = useLocation();
+  const [session, setSession] = useState<Session | null | undefined>(readRecentSession);
+  const [sessionError, setSessionError] = useState(false);
 
-  useEffect(() => () => {
-    activeSearch.current?.abort();
-    activeSearch.current = null;
+  useEffect(() => {
+    const controller = new AbortController();
+    getSession(controller.signal).then(account => {
+      if (!controller.signal.aborted) setSession(account);
+    }).catch(() => {
+      if (!controller.signal.aborted) setSessionError(true);
+    });
+    return () => controller.abort();
   }, []);
 
-  async function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    activeSearch.current?.abort();
-    const controller = new AbortController();
-    activeSearch.current = controller;
-    setLoading(true);
-    setError("");
-    setHasSearched(true);
+  const navigation = state as TripNavigationState | null;
+  const trip = session?.passageiro && navigation?.trip
+    ? readTripDraft(session.id) ?? navigation.trip
+    : undefined;
 
-    const filters = parseRegion(region);
-    try {
-      const results = await searchProviders({
-        ...filters,
-        ...(service && { modalidade: service }),
-        ...(providerType && { tipo: providerType }),
-      }, controller.signal);
-      if (activeSearch.current === controller) setProviders(results);
-    } catch (searchError) {
-      if (
-        activeSearch.current === controller &&
-        !(searchError instanceof DOMException && searchError.name === "AbortError")
-      ) {
-        setError(
-          searchError instanceof Error
-            ? searchError.message
-            : "Não foi possível consultar os prestadores.",
-        );
-      }
-    } finally {
-      if (activeSearch.current === controller) {
-        activeSearch.current = null;
-        setLoading(false);
-      }
-    }
-  }
-
-  const resultCount = providers.length;
+  const planejamento = session?.passageiro ? navigation?.encomenda : undefined;
 
   return (
-    <div className="min-h-screen bg-[#f5f7f8] text-[#1d2d32] [font-family:Inter,'Noto_Sans',Arial,sans-serif]">
-      <header className="sticky top-0 z-20 h-20 border-b border-[#dfe6e7] bg-white">
-        <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between px-12 max-md:px-4">
-          <Link to="/" className="flex shrink-0 items-center gap-[9px]">
-            <span className="flex size-8 items-center justify-center rounded-[10px] bg-[#17695b]">
-              <img src={routeIcon} alt="" width={20} height={20} />
-            </span>
-            <span className="text-[25px] font-bold leading-none tracking-[-1px] text-[#104e43]">
-              MUV
-            </span>
-          </Link>
-
-          <nav
-            aria-label="Navegação do passageiro"
-            className="flex h-full shrink-0 items-center gap-9 max-md:hidden"
-          >
-            <Link
-              to="/"
-              className="flex h-full flex-col items-center justify-center"
-            >
-              <span className="flex h-[77px] items-center text-[14px] font-semibold leading-[1.45] text-[#637479]">
-                Solicitar frete
-              </span>
-              <span className="h-[3px] w-full bg-[#17695b]" />
-            </Link>
-            <Link
-              to="/cliente/prestadores"
-              aria-current="page"
-              className="flex h-full flex-col items-center justify-center"
-            >
-              <span className="flex h-[77px] items-center text-[14px] font-medium leading-[1.45] text-[#17695b]">
-                Prestadores
-              </span>
-              <span className="h-[3px] w-full bg-transparent" />
-            </Link>
-            <Link
-              to="/cliente/historico"
-              className="flex h-full flex-col items-center justify-center"
-            >
-              <span className="flex h-[77px] items-center text-[14px] font-medium leading-[1.45] text-[#637479]">
-                Meus fretes
-              </span>
-              <span className="h-[3px] w-full bg-transparent" />
-            </Link>
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-5 max-sm:gap-3">
-            <button
-              type="button"
-              onClick={() =>
-                setFeedback("A troca de perfil ainda não está conectada.")
-              }
-              className="whitespace-nowrap text-[12px] font-medium leading-[1.45] text-[#637479] max-sm:hidden"
-            >
-              Trocar perfil
-            </button>
-            <span className="h-6 w-px bg-[#dfe6e7] max-sm:hidden" />
-            <button
-              type="button"
-              aria-label="Notificações"
-              onClick={() =>
-                setFeedback("As notificações ainda não estão conectadas.")
-              }
-              className="flex size-5 items-center justify-center"
-            >
-              <img src={bellIcon} alt="" width={20} height={20} />
-            </button>
-            <button
-              type="button"
-              aria-label="Perfil de AO"
-              onClick={() =>
-                setFeedback("A troca de perfil ainda não está conectada.")
-              }
-              className="flex size-9 items-center justify-center rounded-full bg-[#e6f2ee] text-[12px] font-semibold leading-[1.45] text-[#17695b]"
-            >
-              AO
-            </button>
-            <button
-              type="button"
-              aria-label="Abrir opções do perfil"
-              onClick={() =>
-                setFeedback("A troca de perfil ainda não está conectada.")
-              }
-              className="flex size-4 items-center justify-center"
-            >
-              <img
-                src={chevronDownIcon}
-                alt=""
-                width={16}
-                height={16}
-              />
-            </button>
+    <div className="min-h-screen bg-[#f5f7f8] text-[#1d2d32]">
+      <AccountNavbar fixed={false} currentSession={session ?? undefined} />
+      {sessionError ? (
+        <main className="mx-auto max-w-[1440px] p-6">
+          <p role="alert">Não foi possível recuperar a sessão. Recarregue a página.</p>
+        </main>
+      ) : session === undefined ? (
+        <main className="mx-auto max-w-[1440px] p-6" aria-busy="true">
+          <div className="rounded-xl border border-slate-200 bg-white p-5">
+            <p role="status">Carregando consulta…</p>
           </div>
-        </div>
-      </header>
+        </main>
+      ) : (
+        <ProviderResults key={`${key}:${session?.id ?? "visitante"}`}
+          state={trip || planejamento ? { trip, encomenda: planejamento, prestadorId: navigation?.prestadorId } : null}
+          podeSolicitar={Boolean(session?.passageiro)} />
+      )}
+    </div>
+  );
+}
 
-      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-12 pb-[79px] pt-9 max-lg:px-8 max-md:gap-6 max-md:px-4 max-md:pb-12 max-md:pt-6">
+function ProviderResults({ state, podeSolicitar }: {
+  state: TripNavigationState | null;
+  podeSolicitar: boolean;
+}) {
+  const trip = state?.trip;
+  const planejamento = state?.encomenda;
+  const planejado = Boolean(trip || planejamento);
+  const tripFilters: ProviderSearchFilters | undefined = trip
+    ? { modalidade: "PESSOA", quantidadePassageiros: trip.passengers }
+    : planejamento ? { modalidade: "ENCOMENDA" } : undefined;
+  const [service, setService] = useState<FreightModality | "">(tripFilters?.modalidade ?? "");
+  const [municipalities, setMunicipalities] = useState<Municipality[]>([]);
+  const [catalogRequest, setCatalogRequest] = useState(0);
+  const [catalogError, setCatalogError] = useState(false);
+  const [uf, setUf] = useState("");
+  const [municipality, setMunicipality] = useState("");
+  const states = [...new Set(municipalities.map(item => item.estado))];
+  const [providerType, setProviderType] = useState<ProviderType | "">("");
+  const [request, setRequest] = useState(tripFilters);
+  const [result, setResult] = useState<{
+    request: ProviderSearchFilters;
+    providers: ProviderSearchResult[];
+    error?: string;
+  }>();
+  const [sortByName, setSortByName] = useState(false);
+  const [selectedVehicleId, setSelectedVehicleId] = useState<number>();
+  const [feedback, setFeedback] = useState("");
+  const [encomenda, setEncomenda] = useState<ProviderSearchResult>();
+
+  useEffect(() => {
+    if (planejado) window.scrollTo(0, 0);
+  }, [planejado]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadMunicipalities(controller.signal).then(items => {
+      if (!controller.signal.aborted) setMunicipalities(items);
+    }).catch(() => {
+      if (!controller.signal.aborted) setCatalogError(true);
+    });
+    return () => controller.abort();
+  }, [catalogRequest]);
+
+  useEffect(() => {
+    if (!request) return;
+    const controller = new AbortController();
+    searchProviders(request, controller.signal).then(providers => {
+      if (!controller.signal.aborted) setResult({ request, providers });
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      setResult({
+        request,
+        providers: [],
+        error: error instanceof Error ? error.message : "Não foi possível consultar os prestadores.",
+      });
+    });
+    return () => controller.abort();
+  }, [request]);
+
+  function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSelectedVehicleId(undefined);
+    setEncomenda(undefined);
+    setRequest({
+      ...(municipality && { municipioCodigo: Number(municipality) }),
+      ...(planejado ? tripFilters : service && { modalidade: service }),
+      ...(providerType && { tipo: providerType }),
+    });
+  }
+
+  function clearFilters() {
+    setUf("");
+    setMunicipality("");
+    setProviderType("");
+    setSortByName(false);
+    setSelectedVehicleId(undefined);
+    setEncomenda(undefined);
+    setRequest(tripFilters);
+  }
+
+  const loading = Boolean(request && result?.request !== request);
+  const error = loading ? undefined : result?.error;
+  const matches = loading ? [] : (result?.providers ?? [])
+    .filter(provider => !state?.prestadorId || provider.id === state.prestadorId);
+  const providers = sortByName && !request?.municipioCodigo
+    ? [...matches].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+    : matches;
+  const resultCount = providers.length;
+  const vehicles = trip ? providers.flatMap(provider =>
+    provider.veiculosDisponiveis.map(vehicle => ({ provider, vehicle })),
+  ) : [];
+  const selected = vehicles.find(({ vehicle }) => vehicle.id === selectedVehicleId);
+  const FilterPanel = trip ? "details" : "section";
+
+  return (
+    <div className="[font-family:Inter,'Noto_Sans',Arial,sans-serif]">
+      <main className={`mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-12 pb-[79px] pt-9 max-lg:px-8 max-md:px-4 max-md:pb-12 max-md:pt-6 ${trip ? "lg:grid lg:grid-cols-[minmax(240px,1fr)_minmax(0,3fr)] lg:items-start" : ""}`}>
+        {planejamento && <section aria-label="Resumo da encomenda" className="grid gap-3 rounded-[14px] border border-[#dfe7e8] bg-white p-6">
+          <ReviewItinerary state={state ?? { encomenda: planejamento }} />
+        </section>}
+        {trip && (
+          <section aria-labelledby="trip-summary" className="grid gap-3 rounded-[14px] border border-[#dfe7e8] bg-white p-6 wrap-anywhere lg:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="trip-summary" className="text-lg font-semibold">Seu roteiro</h2>
+              <Link className="font-semibold text-[#17695b] underline" to="/cliente/planejar-viagem" state={state}>Editar itinerário</Link>
+            </div>
+            <p>{trip.returnAt ? "Ida e volta" : "Ida"} · {trip.passengers} {trip.passengers === 1 ? "passageiro" : "passageiros"}</p>
+            <p>Partida em {dateTimeFormat.format(new Date(trip.departure))}</p>
+            {trip.returnAt && <p>Retorno em {dateTimeFormat.format(new Date(trip.returnAt))}</p>}
+            <ol className="list-decimal space-y-1 pl-5">
+              <li>Embarque – {formatarEndereco(trip.origin)}</li>
+              {trip.stops.map((stop, index) => <li key={index}>Parada {index + 1} – {formatarEndereco(stop)}</li>)}
+              <li>Destino – {formatarEndereco(trip.destination)}</li>
+            </ol>
+            {tripDetails(trip) && <div>
+              <h3 className="font-semibold">Condições e detalhes da viagem</h3>
+              <p className="whitespace-pre-wrap">{tripDetails(trip)}</p>
+            </div>}
+          </section>
+        )}
         <section
           aria-label="Consultar prestadores"
-          className="flex flex-col gap-6"
+          className={`flex min-w-0 flex-col gap-6 ${trip ? "lg:row-span-3 lg:row-start-2 lg:col-start-1" : ""}`}
         >
-          {/* <p className="h-4 w-full text-[11px] font-bold leading-4 text-[#17695b]">
-            RF005&nbsp; / &nbsp;MUV
-          </p> */}
           <div className="flex flex-col gap-6">
             <h1 className="text-[30px] font-bold leading-[1.45] text-[#1d2d32]">
-              Encontre o prestador certo
+              {trip ? "Veículos para sua viagem" : "Encontre o prestador certo"}
             </h1>
             <p className="text-[14px] font-normal leading-5 text-[#637479]">
-              Pesquise por modalidade e região atendida antes de direcionar sua
-              solicitação.
+              {trip
+                ? "A disponibilidade para o período precisa ser confirmada pelo prestador."
+                : "Pesquise por modalidade e região atendida antes de direcionar sua solicitação."}
             </p>
           </div>
 
-          <section className="flex w-full flex-col gap-4 rounded-[14px] border border-[#dfe7e8] bg-white p-6">
-            <h2 className="text-[19px] font-semibold leading-[1.45] text-[#1d2d32]">
-              Como podemos ajudar?
-            </h2>
+          <FilterPanel open={trip ? true : undefined} className="w-full space-y-4 rounded-[14px] border border-[#dfe7e8] bg-white p-6">
+            {trip
+              ? <summary className="cursor-pointer text-[19px] font-semibold">Filtros</summary>
+              : <h2 className="text-[19px] font-semibold leading-[1.45] text-[#1d2d32]">Como podemos ajudar?</h2>}
             <form
               onSubmit={handleSearch}
-              className="grid w-full grid-cols-[repeat(3,minmax(0,1fr))_99px] items-end gap-5 max-md:grid-cols-1"
+              className={`grid w-full items-end gap-5 ${trip ? "md:max-lg:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_99px]"}`}
             >
               <label className="flex min-w-0 flex-col gap-2 text-[12px] font-semibold leading-[17px] text-[#637479]" htmlFor="service">
                 Modalidade
                 <select
                   id="service"
+                  disabled={planejado}
+                  required={!planejado}
                   value={service}
                   onChange={(event) => {
                     const value = event.target.value;
@@ -315,18 +317,44 @@ export default function ClientePrestadores() {
                   }}
                   className="h-[46px] w-full rounded-[8px] border border-[#dfe7e8] bg-[#f5f7f8] px-3 text-[14px] font-normal leading-5 text-[#1d2d32] outline-none transition focus:border-[#17695b] focus:ring-2 focus:ring-[#17695b]/15"
                 >
-                  <option value="">Todas</option>
+                  <option value="">Selecione a modalidade</option>
                   <option value="PESSOA">Pessoas</option>
                   <option value="ENCOMENDA">Encomendas</option>
                 </select>
               </label>
-              <SelectField
-                id="region"
-                label="Região de atendimento"
-                value={region}
-                onChange={setRegion}
-                placeholder="Informe a região"
-              />
+              <label className={fieldLabel}>
+                Estado (UF)
+                <select
+                  id="region-state"
+                  className={fieldControl}
+                  value={uf}
+                  disabled={states.length === 0}
+                  required={!planejado}
+                  onChange={event => {
+                    setUf(event.target.value);
+                    setMunicipality("");
+                  }}
+                >
+                  <option value="">{planejado ? "Todos" : "Selecione a UF"}</option>
+                  {states.map(state => <option key={state} value={state}>{state}</option>)}
+                </select>
+              </label>
+              <label className={fieldLabel}>
+                Cidade
+                <select
+                  id="region"
+                  className={fieldControl}
+                  value={municipality}
+                  disabled={!uf}
+                  required={!planejado || Boolean(uf)}
+                  onChange={event => setMunicipality(event.target.value)}
+                >
+                  <option value="">{uf ? "Selecione a cidade" : "Selecione a UF primeiro"}</option>
+                  {municipalities.filter(item => item.estado === uf).map(item => (
+                    <option key={item.codigo} value={item.codigo}>{item.cidade}</option>
+                  ))}
+                </select>
+              </label>
               <label className="flex min-w-0 flex-col gap-2 text-[12px] font-semibold leading-[17px] text-[#637479]" htmlFor="provider-type">
                 Tipo de prestador
                 <span className="relative block w-full">
@@ -352,24 +380,44 @@ export default function ClientePrestadores() {
               </label>
               <button
                 type="submit"
-                className="h-[46px] rounded-[8px] bg-[#17695b] px-[18px] text-[13px] font-semibold text-white transition-colors hover:bg-[#12584d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] max-md:w-full"
+                disabled={!planejado && states.length === 0}
+                className="disabled:opacity-60 h-[46px] rounded-[8px] bg-[#17695b] px-[18px] text-[13px] font-semibold text-white cursor-pointer transition-colors hover:bg-[#12584d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] max-md:w-full"
               >
                 Pesquisar
               </button>
             </form>
-          </section>
+            {catalogError ? (
+              <div className="text-sm text-[#637479]">
+                <p role="alert">Não foi possível carregar os municípios.</p>
+                <button type="button" className="mt-2 font-semibold text-[#17695b] underline" onClick={() => {
+                  setCatalogError(false);
+                  setCatalogRequest(count => count + 1);
+                }}>Tentar novamente</button>
+              </div>
+            ) : states.length === 0 ? <p role="status" className="text-sm text-[#637479]">Carregando municípios…</p> : null}
+            {trip && <div className="flex flex-wrap items-center justify-between gap-3">
+              <button type="button" onClick={clearFilters} className="cursor-pointer text-sm font-semibold text-[#17695b] transition-colors hover:text-[#0e4940] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b]">Limpar filtros</button>
+              <label className="flex flex-wrap items-center gap-2 text-sm">
+                Ordenar por
+                <select disabled={Boolean(request?.municipioCodigo)} value={sortByName && !request?.municipioCodigo ? "nome" : ""} onChange={event => setSortByName(event.target.value === "nome")}
+                  className="rounded-lg border border-[#dfe7e8] bg-white px-2 py-1">
+                  <option value="">Ordem da consulta</option>
+                  <option value="nome">Nome do prestador</option>
+                </select>
+              </label>
+            </div>}
+          </FilterPanel>
         </section>
 
-        <h2 className="text-[17px] font-semibold leading-[1.45] text-[#1d2d32]">
+        <h2 aria-live="polite" className={`text-[17px] font-semibold leading-[1.45] text-[#1d2d32] ${trip ? "lg:col-start-2" : ""}`}>
           {loading
             ? "Consultando prestadores..."
+            : trip ? `${vehicles.length} ${vehicles.length === 1 ? "veículo compatível" : "veículos compatíveis"}`
             : resultCount > 0
             ? `${resultCount} ${
-                resultCount === 1
-                  ? "prestador atende"
-                  : "prestadores atendem"
-              } sua rota`
-            : "Prestadores disponíveis"}
+                resultCount === 1 ? "prestador encontrado" : "prestadores encontrados"
+              }`
+            : request && !error ? "Nenhum prestador encontrado" : "Prestadores disponíveis"}
         </h2>
 
         {loading ? (
@@ -382,16 +430,55 @@ export default function ClientePrestadores() {
           <section role="alert" className="rounded-[14px] border border-[#dfe7e8] bg-white p-6">
             <p className="text-[14px] leading-[1.45] text-[#1d2d32]">{error}</p>
           </section>
-        ) : resultCount > 0 ? (
+        ) : trip && vehicles.length > 0 ? (
+          <section aria-label="Veículos compatíveis" className="grid min-w-0 gap-3 lg:col-start-2">
+            {vehicles.map(({ provider, vehicle }) => (
+              <article key={vehicle.id} className="grid min-w-0 gap-4 rounded-xl border border-[#dfe7e8] bg-white p-5 sm:grid-cols-[auto_minmax(0,1fr)]">
+                <span aria-hidden="true" className="grid size-12 place-items-center rounded-lg bg-[#e5f2ee] text-[#17695b]">
+                  <LuCarFront size={24} />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="break-words text-lg font-semibold">{vehicle.marca} {vehicle.modelo}</h3>
+                  <p className="mt-1 break-words text-sm text-slate-600">{provider.nome} · {provider.tipo === "EMPRESA" ? "Empresa" : "Autônomo"}</p>
+                  <p className="mt-1 text-sm">Até {vehicle.capacidadePassageiros} {vehicle.capacidadePassageiros === 1 ? "passageiro" : "passageiros"}</p>
+                  {provider.cobertura && <Coverage coverage={provider.cobertura} />}
+                  <details className="mt-3 text-sm">
+                    <summary className="w-fit cursor-pointer font-semibold text-[#17695b]">Ver detalhes</summary>
+                    <p className="mt-2">Ano do veículo: {vehicle.ano}</p>
+                    {provider.regioesAtendidas.length > 0 && <p className="mt-1 break-words">
+                      Regiões atendidas: {provider.regioesAtendidas.map(({ cidade, estado }) => `${cidade} - ${estado}`).join(", ")}
+                    </p>}
+                    <button type="button" onClick={() => {
+                      setSelectedVehicleId(vehicle.id);
+                      document.getElementById("request-review")?.scrollIntoView({ block: "nearest" });
+                    }}
+                      className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-[#17695b] px-3 font-semibold text-white">
+                      Revisar solicitação para {provider.nome}
+                    </button>
+                  </details>
+                </div>
+              </article>
+            ))}
+          </section>
+        ) : !trip && resultCount > 0 ? (
           <section
-            aria-label="Prestadores que atendem sua rota"
+            aria-label="Prestadores encontrados"
             className="grid w-full grid-cols-2 items-start gap-5 max-md:grid-cols-1"
           >
             {providers.map((provider) => (
               <ProviderCard
                 key={provider.id}
                 provider={provider}
-                onAction={setFeedback}
+                planejaEncomenda={Boolean(planejamento)}
+                onEncomenda={() => {
+                  if (!podeSolicitar) {
+                    setFeedback("Entre com uma conta de cliente para enviar a solicitação de encomenda.");
+                    return;
+                  }
+                  setFeedback("");
+                  setEncomenda(provider);
+                  requestAnimationFrame(() => document.getElementById("solicitar-encomenda")?.focus());
+                }}
               />
             ))}
           </section>
@@ -401,14 +488,27 @@ export default function ClientePrestadores() {
             className="rounded-[14px] border border-[#dfe7e8] bg-white p-6"
           >
             <p className="text-[14px] leading-[1.45] text-[#637479]">
-              {hasSearched
-                ? "Nenhum prestador encontrado para os filtros informados."
+              {request
+                ? request.municipioCodigo
+                  ? "Nenhum prestador encontrado na cidade selecionada ou nas proximidades para os filtros informados."
+                  : planejamento ? "Nenhum prestador de encomendas encontrado para os filtros informados."
+                  : "Nenhum veículo compatível para os filtros informados."
                 : "Informe os filtros desejados e pesquise para consultar os prestadores."}
             </p>
           </section>
         )}
 
-        <section className="flex min-h-[172px] w-full flex-col items-start gap-4 rounded-[14px] border border-[#dfe7e8] bg-white p-6">
+        {trip && <section aria-labelledby="request-review" className="scroll-mt-6 lg:col-start-2 rounded-[14px] border border-[#dfe7e8] bg-white p-6">
+          <h2 id="request-review" className="text-lg font-semibold">Revisar solicitação</h2>
+          <p role="status" className="mt-2">{selected ? `Destinatário: ${selected.provider.nome}` : "Selecione um veículo para revisar o destinatário."}</p>
+          {selected && <DirectedRequestForm key={selected.vehicle.id} trip={trip}
+            providerId={selected.provider.id} vehicleId={selected.vehicle.id} />}
+        </section>}
+        {encomenda && <section aria-labelledby="solicitar-encomenda" className="rounded-[14px] border border-[#dfe7e8] bg-white p-6">
+          <h2 id="solicitar-encomenda" tabIndex={-1} className="text-lg font-semibold">Solicitar encomenda a {encomenda.nome}</h2>
+          <DirectedRequestForm key={encomenda.id} providerId={encomenda.id} encomenda={planejamento} usePlannedDetails={Boolean(planejamento)} />
+        </section>}
+        {!trip && <section className="flex min-h-[172px] w-full flex-col items-start gap-4 rounded-[14px] border border-[#dfe7e8] bg-white p-6">
           <h2 className="text-[19px] font-semibold leading-[1.45] text-[#1d2d32]">
             Prefere receber opções?
           </h2>
@@ -421,11 +521,11 @@ export default function ClientePrestadores() {
             onClick={() =>
               setFeedback("O envio de solicitações ainda não está conectado.")
             }
-            className="h-[42px] rounded-[8px] border border-[#dfe7e8] bg-white px-[18px] text-[13px] font-semibold text-[#17695b] transition-colors hover:bg-[#f5f7f8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b]"
+            className="h-[42px] rounded-[8px] border border-[#dfe7e8] bg-white px-[18px] text-[13px] font-semibold text-[#17695b] cursor-pointer transition-colors hover:bg-[#f5f7f8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b]"
           >
             Criar solicitação aberta
           </button>
-        </section>
+        </section>}
       </main>
 
       {feedback && (

@@ -1,8 +1,10 @@
-import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { LuBell, LuChevronRight, LuHeadset, LuRoute } from "react-icons/lu";
+import { AccountMenu } from "../../features/auth/AccountMenu";
+import { getSession, readRecentSession, type Session } from "../../features/auth/api";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { LuBell, LuChevronRight, LuClipboardList, LuHeadset, LuRoute } from "react-icons/lu";
 import { Avatar } from "../ui/Avatar";
-import { providerNavItems, type ProviderNavItem } from "./providerNav";
+import { driverNavItems, providerNavItems, type ProviderNavItem } from "./providerNav";
 
 interface ProviderLayoutProps {
   children: ReactNode;
@@ -11,15 +13,17 @@ interface ProviderLayoutProps {
   activeNavKey: string;
   organizationName?: string;
   organizationVerified?: boolean;
+  profileLabel?: string;
   avatarUrl?: string | null;
-  isOnline?: boolean;
+  isOnline?: boolean | null;
   onOnlineChange?: (online: boolean) => void;
-  onNotificationsClick?: () => void;
   /** Contadores por `key` do item de navegação (ex.: { requests: 3 }). */
   navBadges?: Record<string, number>;
   navItems?: ProviderNavItem[];
   supportHref?: string;
   passengerPortalHref?: string;
+  portalLabel?: string;
+  areaLabel?: string;
 }
 
 export function ProviderLayout({
@@ -28,23 +32,91 @@ export function ProviderLayout({
   activeNavKey,
   organizationName = "",
   organizationVerified = false,
+  profileLabel,
   avatarUrl,
   isOnline = false,
   onOnlineChange,
-  onNotificationsClick,
   navBadges = {},
   navItems = providerNavItems,
   supportHref = "#",
-  passengerPortalHref = "#",
+  passengerPortalHref = "/cliente/planejar-viagem",
+  portalLabel = "PORTAL DO PRESTADOR",
+  areaLabel = "Área do prestador",
 }: ProviderLayoutProps) {
+  const { pathname, hash } = useLocation();
+  const portalHome = pathname === "/motorista" || pathname.startsWith("/motorista/")
+    ? "/motorista" : "/prestador";
+  const [session, setSession] = useState<Session | null | undefined>(readRecentSession);
+  const companyPortal = session?.empresa && portalLabel === "PORTAL DO PRESTADOR";
+  const inDriverPortal = portalHome === "/motorista";
+  const displayPortalLabel = inDriverPortal ? "PORTAL DO MOTORISTA" : companyPortal ? "PORTAL DA EMPRESA" : portalLabel;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getSession(controller.signal).then(account => {
+      if (!controller.signal.aborted) setSession(account);
+    }).catch(() => {
+      if (!controller.signal.aborted) setSession(null);
+    });
+    return () => controller.abort();
+  }, []);
+
+  const providerId = session?.prestador ? session.id : undefined;
+  const requestPath = providerId && (!inDriverPortal || !session?.empresa)
+    ? `${portalHome}/solicitacoes` : undefined;
+  const [requestCount, setRequestCount] = useState(0);
+  const areaHome = portalLabel === "PORTAL DO MOTORISTA" ? "/motorista" : portalHome;
+  const autonomous = inDriverPortal && session?.prestador && !session.empresa;
+  const portalNav = (inDriverPortal ? driverNavItems : navItems).map(item => {
+    if (autonomous && item.key === "requests") return { ...item, to: "/motorista/solicitacoes" };
+    if (autonomous && item.key === "vehicles") return { ...item, to: "/motorista/veiculos", label: "Veículos" };
+    return item;
+  });
+  const section = portalNav.find(item => item.key === activeNavKey);
+  const sectionPath = section?.to;
+  const parentSection = sectionPath && sectionPath !== areaHome && pathname.startsWith(sectionPath + "/")
+    ? section : undefined;
+  const breadcrumbLink = "cursor-pointer rounded-sm hover:text-[#17695b] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
+
+
+  useEffect(() => {
+    if (!requestPath || providerId === undefined) return;
+    let request: AbortController | undefined;
+    async function refresh() {
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
+      try {
+        const response = await fetch("/api/prestador/solicitacoes", {
+          signal: controller.signal, cache: "no-store",
+        });
+        if (!response.ok) return;
+        const rows = await response.json() as Array<{ autorizada: boolean; respondida: boolean }>;
+        if (!controller.signal.aborted) setRequestCount(rows.filter(row => row.autorizada && !row.respondida).length);
+      } catch {
+        // Keep the last count while the connection is unavailable.
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, 15000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("muv:solicitacao-respondida", refresh);
+    return () => {
+      request?.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("muv:solicitacao-respondida", refresh);
+    };
+  }, [providerId, requestPath, pathname]);
+
   return (
     <div
-      className="flex min-h-screen bg-[#f5f7f8] text-[#1d2d32] antialiased"
+      className="flex min-h-screen flex-col bg-[#f5f7f8] text-[#1d2d32] antialiased md:flex-row"
       style={{ fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif" }}
     >
       {/* Navegação do prestador */}
-      <aside className="sticky top-0 flex h-screen w-[232px] shrink-0 flex-col gap-[30px] overflow-y-auto border-r border-[#dfe6e7] bg-white pt-7 pr-5 pb-6 pl-5">
-        <Link to="/" className="flex items-center gap-[9px]">
+      <aside className="flex w-full shrink-0 flex-col gap-4 overflow-hidden border-b border-[#dfe6e7] bg-white px-4 py-4 md:sticky md:top-0 md:h-screen md:w-[232px] md:gap-[30px] md:overflow-y-auto md:border-r md:border-b-0 md:pt-7 md:pr-5 md:pb-6 md:pl-5">
+        <Link to={portalHome} aria-label="Início do portal MUV" className="flex items-center gap-[9px]">
           <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#17695b] text-white">
             <LuRoute size={20} />
           </span>
@@ -53,20 +125,33 @@ export function ProviderLayout({
           </span>
         </Link>
 
-        <span className="w-fit rounded-full bg-[#eff3f4] px-2.5 py-[5px] text-[11px] leading-4 font-semibold text-[#637479]">
-          PORTAL DO PRESTADOR
+        <span className="hidden w-fit rounded-full bg-[#eff3f4] px-2.5 py-[5px] text-[11px] leading-4 font-semibold text-[#637479] md:inline-flex">
+          {displayPortalLabel}
         </span>
 
-        <nav aria-label="Portal do prestador" className="flex flex-col gap-[7px]">
-          {navItems.map(({ key, label, to, icon: Icon }) => {
-            const active = key === activeNavKey;
-            const badge = navBadges[key];
+        <nav aria-label={displayPortalLabel} className="flex gap-[7px] overflow-x-auto pb-1 md:flex-col md:overflow-visible md:pb-0">
+          {portalNav.map(({ key, label, to, icon: Icon }) => {
+            if (!to) {
+              return (
+                <span key={key} aria-disabled="true"
+                  className="flex min-h-[46px] shrink-0 items-center gap-3 rounded-[10px] px-[13px] py-2 text-[13px] text-slate-500">
+                  <Icon size={19} className="shrink-0" aria-hidden="true" />
+                  <span>{label}<small className="block">Em breve</small></span>
+                </span>
+              );
+            }
+            const anchorNav = portalHome === "/motorista" && activeNavKey === "overview"
+              ? driverNavItems.find((item) => hash && item.to === portalHome + hash)
+              : undefined;
+            const currentKey = anchorNav?.key ?? activeNavKey;
+            const active = key === currentKey;
+            const badge = key === "requests" && requestPath ? requestCount : navBadges[key];
             return (
               <Link
                 key={key}
                 to={to}
-                aria-current={active ? "page" : undefined}
-                className={`flex h-[46px] items-center gap-3 rounded-[10px] px-[13px] text-[13px] leading-[19px] font-medium transition-colors ${
+                aria-current={active ? (anchorNav ? "location" : "page") : undefined}
+                className={`flex h-[46px] shrink-0 items-center gap-3 rounded-[10px] px-[13px] text-[13px] leading-[19px] font-medium transition-colors ${
                   active
                     ? "bg-[#e5f2ee] text-[#17695b]"
                     : "text-[#637479] hover:bg-[#f5f7f8]"
@@ -84,7 +169,7 @@ export function ProviderLayout({
           })}
         </nav>
 
-        <div className="flex flex-col gap-2.5 rounded-xl bg-[#f5f7f8] p-[15px]">
+        <div className="hidden flex-col gap-2.5 rounded-xl bg-[#f5f7f8] p-[15px] md:flex">
           <LuHeadset size={20} className="text-[#17695b]" />
           <p className="text-[13px] leading-[19px] font-semibold text-[#1d2d32]">
             Conte com a gente
@@ -100,39 +185,50 @@ export function ProviderLayout({
           </a>
         </div>
 
-        <div className="flex flex-col gap-3.5">
+        <div className="hidden flex-col gap-3.5 md:flex">
           <div className="h-px bg-[#dfe6e7]" />
           <div className="flex items-center gap-2.5">
-            <Avatar src={avatarUrl} alt="" size={36} />
+            <Avatar src={avatarUrl} name={session?.nome || organizationName} size={36} />
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="truncate text-[12px] leading-[17px] font-semibold text-[#1d2d32]">
-                {organizationName}
+                {organizationName || session?.nome}
               </span>
               <span className="text-[11px] leading-4 text-[#637479]">
-                {organizationVerified ? "Empresa · Verificada" : "Empresa"}
+                {inDriverPortal ? "Motorista" : profileLabel ?? (organizationVerified ? "Empresa · Verificada" : "Empresa")}
               </span>
             </div>
           </div>
-          <a
-            href={passengerPortalHref}
-            className="text-[11px] leading-4 text-[#637479] hover:underline"
-          >
-            Ir para o portal do passageiro ↗
-          </a>
+          {session?.passageiro && (
+            <Link to={passengerPortalHref} className="text-[11px] leading-4 text-[#637479] hover:underline">
+              Ir para o portal do passageiro ↗
+            </Link>
+          )}
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Barra superior */}
-        <header className="flex h-20 shrink-0 items-center justify-between bg-white px-9">
-          <nav aria-label="Navegação estrutural" className="flex items-center gap-2.5 text-[13px] leading-[19px]">
-            <span className="text-[#637479]">Área do prestador</span>
-            <LuChevronRight size={14} className="text-[#637479]" />
-            <span className="font-semibold text-[#1d2d32]">{pageTitle}</span>
+        <header className="flex min-h-20 shrink-0 flex-wrap items-center justify-between gap-3 bg-white px-4 py-4 sm:px-6 md:h-20 md:px-9 md:py-0">
+          <nav aria-label="Navegação estrutural" className="flex flex-wrap items-center gap-2.5 text-[13px] leading-[19px]">
+            <Link to={areaHome} className={`text-[#637479] ${breadcrumbLink}`}>
+              {areaHome === "/motorista" ? "Área do motorista" : companyPortal ? "Área da empresa" : areaLabel}
+            </Link>
+            <LuChevronRight aria-hidden="true" size={14} className="shrink-0 text-[#637479]" />
+            {parentSection?.to && (
+              <>
+                <Link to={parentSection.to} className={`text-[#637479] ${breadcrumbLink}`}>
+                  {parentSection.key === "requests" ? "Solicitações abertas" : parentSection.label}
+                </Link>
+                <LuChevronRight aria-hidden="true" size={14} className="shrink-0 text-[#637479]" />
+              </>
+            )}
+            {sectionPath === pathname && sectionPath !== areaHome
+              ? <Link to={sectionPath} aria-current="page" className={`font-semibold text-[#1d2d32] ${breadcrumbLink}`}>{pageTitle}</Link>
+              : <span aria-current="page" className="font-semibold text-[#1d2d32]">{pageTitle}</span>}
           </nav>
 
           <div className="flex items-center gap-[18px]">
-            <button
+            {isOnline !== null && <button
               type="button"
               role="switch"
               aria-checked={isOnline}
@@ -153,21 +249,24 @@ export function ProviderLayout({
               >
                 {isOnline ? "Você está online" : "Você está offline"}
               </span>
-            </button>
+            </button>}
             <span className="h-[22px] w-px bg-[#dfe6e7]" />
-            <button
-              type="button"
-              aria-label="Notificações"
-              onClick={onNotificationsClick}
-              className="text-[#1d2d32]"
-            >
+            {requestPath && (
+              <Link to={requestPath} aria-label={`Solicitações pendentes: ${requestCount}`}
+                className="relative grid size-9 place-items-center rounded-lg hover:bg-[#f5f7f8]">
+                <LuClipboardList size={20} aria-hidden />
+                {requestCount > 0 && <span className="absolute right-0 top-0 rounded-full bg-[#17695b] px-1 text-[10px] text-white">{requestCount}</span>}
+              </Link>
+            )}
+            <Link to={inDriverPortal ? "/motorista/notificacoes" : "/prestador/notificacoes"}
+              aria-label="Notificações" className="grid size-9 place-items-center rounded-lg hover:bg-[#f5f7f8]">
               <LuBell size={20} />
-            </button>
-            <Avatar src={avatarUrl} alt="" size={32} />
+            </Link>
+            <AccountMenu session={session} avatarUrl={avatarUrl} />
           </div>
         </header>
 
-        <main className="px-9 pt-9 pb-9">{children}</main>
+        <main className="px-4 pt-6 pb-9 sm:px-6 md:px-9 md:pt-9">{children}</main>
       </div>
     </div>
   );

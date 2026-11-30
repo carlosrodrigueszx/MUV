@@ -32,7 +32,9 @@ public class AuthSecurityConfig {
     UserDetailsService users(AuthRepository accounts) {
         return email -> accounts.findAccount(AuthService.normalizeEmail(email))
                 .map(account -> User.withUsername(AuthService.normalizeEmail(account.email()))
-                        .password(account.senha()).roles("USUARIO").build())
+                        .password(account.senha())
+                        .roles(accounts.isAdmin(account.id()) ? new String[]{"USUARIO", "ADMIN"} : new String[]{"USUARIO"})
+                        .build())
                 .orElseThrow(() -> new UsernameNotFoundException("Credenciais inválidas."));
     }
 
@@ -43,7 +45,8 @@ public class AuthSecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/cadastro", "/api/auth/login",
                                 "/api/auth/cadastro/empresa", "/api/auth/cadastro/autonomo", "/api/auth/recuperacao", "/api/auth/redefinicao").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/auth/sessao").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/sessao", "/api/auth/visao-geral").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/perfil/autonomo").authenticated()
                         .anyRequest().denyAll())
                 .requestCache(cache -> cache.disable())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, ex) -> res.setStatus(401)))

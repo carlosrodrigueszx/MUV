@@ -5,6 +5,7 @@ import com.muv.backend.dto.MotoristaConsultaResponse;
 import com.muv.backend.model.*;
 import com.muv.backend.repository.*;
 import com.muv.backend.security.DriverPersonalData;
+import com.muv.backend.security.PassengerPrivacy;
 import java.nio.charset.StandardCharsets;
 import java.io.ByteArrayInputStream;
 import java.util.Base64;
@@ -25,25 +26,31 @@ public class DriverAccountService {
     private final UsuarioRepository users;
     private final PasswordEncoder passwords;
     private final DriverPersonalData privacy;
+    private final PassengerPrivacy passengerPrivacy;
 
     public DriverAccountService(AuthRepository accounts, MotoristaRepository drivers, UsuarioRepository users,
-            PasswordEncoder passwords, @Lazy DriverPersonalData privacy) {
+            PasswordEncoder passwords, @Lazy DriverPersonalData privacy, @Lazy PassengerPrivacy passengerPrivacy) {
         this.accounts = accounts; this.drivers = drivers; this.users = users;
-        this.passwords = passwords; this.privacy = privacy;
+        this.passwords = passwords; this.privacy = privacy; this.passengerPrivacy = passengerPrivacy;
     }
 
     @Transactional
     public Motorista cadastrar(MotoristaCadastroRequest data) {
         if (!data.senha().equals(data.confirmarSenha())) throw invalid("As senhas não coincidem.");
-        if (data.senha().getBytes(StandardCharsets.UTF_8).length > 72) throw invalid("A senha excede o limite de 72 bytes.");
+        if (data.senha().getBytes(StandardCharsets.UTF_8).length > 72) throw invalid("A senha é muito longa. Utilize uma senha menor.");
         String cpf = data.cpf().replaceAll("[^0-9]", "");
         if (!AuthService.isValidCpf(cpf)) throw invalid("Informe um CPF válido.");
+        if (!data.telefone().matches(MotoristaCadastroRequest.TELEFONE_BRASILEIRO))
+            throw invalid("Informe um telefone brasileiro com DDD.");
         String phone = data.telefone().replaceAll("[^0-9]", "");
-        if (!phone.matches("(?:55)?[0-9]{10,11}")) throw invalid("Informe um telefone com DDD.");
         String email = AuthService.normalizeEmail(data.email());
         String index = privacy.cpfIndex(cpf);
-        if (accounts.findAccount(email).isPresent() || drivers.existsByCpfIndice(index))
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma conta com esse e-mail ou CPF.");
+        if (accounts.findAccount(email).isPresent())
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "O e-mail informado já está cadastrado. Confira o endereço ou utilize Buscar motorista para localizar o cadastro existente.");
+        if (drivers.existsByCpfIndice(index))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "O CPF informado já está cadastrado. Confira o documento ou utilize Buscar motorista para localizar o cadastro existente.");
         Motorista driver = new Motorista();
         setPhoto(driver, data.foto());
         long accountId = accounts.insertAccount(data.nome().trim(), phone, email, passwords.encode(data.senha()));
@@ -58,8 +65,11 @@ public class DriverAccountService {
         if (value.contains("@")) return drivers.findByAccountEmail(AuthService.normalizeEmail(value))
                 .orElseThrow(DriverAccountService::notFound);
         String cpf = value.replaceAll("[^0-9]", "");
-        if (!cpf.matches("[0-9]{11}")) throw invalid("Informe um CPF ou e-mail válido.");
-        return drivers.findByCpfIndice(privacy.cpfIndex(cpf)).orElseThrow(DriverAccountService::notFound);
+        if (!value.matches("[0-9]{11}|[0-9]{3}\\.[0-9]{3}\\.[0-9]{3}-[0-9]{2}") || !AuthService.isValidCpf(cpf))
+            throw invalid("Informe um CPF ou e-mail v\u00e1lido.");
+        return drivers.findByCpfIndice(privacy.cpfIndex(cpf))
+                .or(() -> drivers.findByAccountCpf(cpf, passengerPrivacy.cpfIndex(cpf)))
+                .orElseThrow(DriverAccountService::notFound);
     }
 
     public MotoristaConsultaResponse resposta(Motorista m) { return resposta(m, null, null); }

@@ -50,6 +50,8 @@ export function AddDriverSection({
           <input
             id="driver-identifier"
             type="text"
+            aria-invalid={status === "invalidIdentifier"}
+            aria-describedby={status === "invalidIdentifier" ? "driver-identifier-error" : undefined}
             value={identifier}
             onChange={(event) => onIdentifierChange(event.target.value)}
             className="h-[46px] w-full rounded-lg border border-[#dfe7e8] bg-[#f5f7f8] px-[13px] text-[14px] text-[#1d2d32] outline-none placeholder:text-[#637479] focus-visible:ring-2 focus-visible:ring-[#17695b]/40"
@@ -79,6 +81,11 @@ export function AddDriverSection({
         </div>
       </form>
 
+      {status === "invalidIdentifier" && (
+        <p id="driver-identifier-error" role="alert" className="text-[13px] leading-[19px] text-[#b42318]">
+          Informe um CPF com 11 dígitos ou um e-mail válido.
+        </p>
+      )}
       {status === "notFound" && (
         <p role="status" className="text-[13px] leading-[19px] text-[#637479]">
           Nenhuma conta encontrada para o CPF ou e-mail informado.

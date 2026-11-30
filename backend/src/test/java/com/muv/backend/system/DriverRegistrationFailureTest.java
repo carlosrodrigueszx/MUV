@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Dimension;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.Select;
@@ -25,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         initializers = ConfigDataApplicationContextInitializer.class)
 @ActiveProfiles("test")
 public class DriverRegistrationFailureTest {
-    private static final String OPERATION_FAILED = "Não foi possível concluir a operação.";
+    private static final String OPERATION_FAILED = "Entre na sua conta de gestor para continuar.";
 
     @Autowired
     private ObjectProvider<WebDriver> drivers;
@@ -60,7 +61,11 @@ public class DriverRegistrationFailureTest {
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='dialog']")));
 
         fill("name", "Motorista de Teste RF003");
-        fill("birth", "01/01/2000");
+        ((JavascriptExecutor) driver).executeScript("""
+                const campo = arguments[0];
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(campo, '2000-01-01');
+                campo.dispatchEvent(new Event('input', {bubbles: true}));
+                """, driver.findElement(field("birth")));
         new Select(driver.findElement(field("gender"))).selectByValue("masculino");
         fill("cpf", "12345678909");
         fill("cnh", "12345678901");
@@ -78,6 +83,51 @@ public class DriverRegistrationFailureTest {
         assertEquals(OPERATION_FAILED, driver.findElement(error).getText());
         assertTrue(driver.findElement(By.cssSelector("[role='dialog']")).isDisplayed(),
                 "O formulário deve permanecer aberto quando a operação de cadastro falha.");
+    }
+
+    @Test
+    void validatesPhoneCategoriesAndIndependentPasswordVisibility() throws java.io.IOException {
+        driver.get(baseUrl.replaceAll("/+$", "") + "/prestador/motoristas");
+        wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[normalize-space()='Novo motorista']"))).click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(field("phone")));
+        assertEquals(java.util.List.of("B", "AB", "D", "AD"),
+                new Select(driver.findElement(field("category"))).getOptions().stream()
+                        .map(option -> option.getAttribute("value")).toList());
+        for (String phone : java.util.List.of("123", "00999999999", "85899999999")) {
+            fill("phone", phone);
+            assertEquals(false, ((JavascriptExecutor) driver).executeScript(
+                    "return arguments[0].checkValidity()", driver.findElement(field("phone"))));
+        }
+        for (String phone : java.util.List.of("85999990000", "8534567890")) {
+            fill("phone", phone);
+            assertEquals(phone.length() == 11 ? "(85) 99999-0000" : "(85) 3456-7890",
+                    driver.findElement(field("phone")).getAttribute("value"));
+            assertEquals(true, ((JavascriptExecutor) driver).executeScript(
+                    "return arguments[0].checkValidity()", driver.findElement(field("phone"))));
+        }
+        var country = driver.findElement(field("phone-country"));
+        assertEquals("+55", country.getText());
+        assertEquals("span", country.getTagName());
+        fill("password", "SenhaTeste!123");
+        fill("password-confirmation", "SenhaTeste!123");
+        var evidence = java.nio.file.Path.of("target", "rf003-evidencias", "novo-motorista.png");
+        java.nio.file.Files.createDirectories(evidence.getParent());
+        java.nio.file.Files.write(evidence, ((org.openqa.selenium.TakesScreenshot) driver)
+                .getScreenshotAs(org.openqa.selenium.OutputType.BYTES));
+        for (String name : java.util.List.of("password", "password-confirmation")) {
+            var input = driver.findElement(field(name));
+            var toggle = driver.findElement(By.cssSelector("[role='dialog'] button[aria-controls='" + input.getAttribute("id") + "']"));
+            assertEquals("password", input.getAttribute("type"));
+            toggle.click();
+            assertEquals("text", input.getAttribute("type"));
+            assertEquals("true", toggle.getAttribute("aria-pressed"));
+            assertEquals("SenhaTeste!123", input.getAttribute("value"));
+            String other = name.equals("password") ? "password-confirmation" : "password";
+            assertEquals("password", driver.findElement(field(other)).getAttribute("type"));
+            toggle.click();
+            assertEquals("password", input.getAttribute("type"));
+        }
     }
 
     private By field(String name) {

@@ -22,6 +22,7 @@ class DriverAccountServiceTest {
     @Mock UsuarioRepository users;
     @Mock PasswordEncoder passwords;
     @Mock DriverPersonalData privacy;
+    @Mock com.muv.backend.security.PassengerPrivacy passengerPrivacy;
     @InjectMocks DriverAccountService service;
     MotoristaCadastroRequest valid(String confirmation, String cpf, String photo) {
         return new MotoristaCadastroRequest("Motorista Teste", "(85) 90000-0000", "12345678900", "D", cpf,
@@ -50,8 +51,11 @@ class DriverAccountServiceTest {
     @Test void rejeitaEmailExistenteSemTrocarSenhaDaConta() {
         when(privacy.cpfIndex("12345678909")).thenReturn("index");
         when(accounts.findAccount("motorista@example.test")).thenReturn(Optional.of(new AuthRepository.Account(1, "Existente", "motorista@example.test", "hash")));
-        assertEquals(409, assertThrows(ResponseStatusException.class,
-                () -> service.cadastrar(valid("SenhaTeste!123", "12345678909", null))).getStatusCode().value());
+        var error = assertThrows(ResponseStatusException.class,
+                () -> service.cadastrar(valid("SenhaTeste!123", "12345678909", null)));
+        assertEquals(409, error.getStatusCode().value());
+        assertTrue(error.getReason().contains("e-mail informado"));
+        assertTrue(error.getReason().contains("Buscar motorista"));
         verify(accounts, never()).insertAccount(any(), any(), any(), any());
         verifyNoInteractions(passwords);
     }
@@ -60,5 +64,83 @@ class DriverAccountServiceTest {
         assertThrows(ResponseStatusException.class, () -> service.cadastrar(valid("SenhaTeste!123", "12345678909", "data:image/png;base64,ZXJybw==")));
         verify(accounts, never()).insertAccount(any(), any(), any(), any());
         verify(drivers, never()).save(any());
+    }
+
+    @Test void buscaEmailNormalizadoRetornaSomenteMotoristaDaConta() {
+        Motorista driver = new Motorista(); driver.setId(42L);
+        when(drivers.findByAccountEmail("motorista@example.test")).thenReturn(Optional.of(driver));
+        assertSame(driver, service.buscar(" MOTORISTA@example.test "));
+        verifyNoInteractions(privacy, passengerPrivacy, accounts);
+        verify(drivers, never()).findByCpfIndice(any());
+    }
+
+    @Test void buscaCpfComOuSemMascaraRetornaMesmoMotorista() {
+        Motorista driver = new Motorista(); driver.setId(42L);
+        when(privacy.cpfIndex("12345678909")).thenReturn("driver-index");
+        when(drivers.findByCpfIndice("driver-index")).thenReturn(Optional.of(driver));
+        assertSame(driver, service.buscar("123.456.789-09"));
+        assertSame(driver, service.buscar(" 12345678909 "));
+        verifyNoInteractions(passengerPrivacy);
+    }
+
+    @Test void buscaCpfDoAutonomoUsaIndiceDoPerfilDaConta() {
+        Motorista driver = new Motorista(); driver.setId(42L);
+        when(privacy.cpfIndex("12345678909")).thenReturn("driver-index");
+        when(passengerPrivacy.cpfIndex("12345678909")).thenReturn("passenger-index");
+        when(drivers.findByAccountCpf("12345678909", "passenger-index")).thenReturn(Optional.of(driver));
+        assertSame(driver, service.buscar("123.456.789-09"));
+        verify(drivers).findByCpfIndice("driver-index");
+    }
+
+    @Test void rejeitaCpfInvalidoOuComLetrasSemBuscarOutraConta() {
+        for (String value : new String[]{"abc12345678909", "11111111111", "12345678900", "", "123"}) {
+            assertEquals(400, assertThrows(ResponseStatusException.class, () -> service.buscar(value))
+                    .getStatusCode().value());
+        }
+        verifyNoInteractions(drivers, privacy, passengerPrivacy);
+    }
+
+    @Test void contaAusenteRetorna404() {
+        assertEquals(404, assertThrows(ResponseStatusException.class,
+                () -> service.buscar("ausente@example.test")).getStatusCode().value());
+        when(privacy.cpfIndex("12345678909")).thenReturn("driver-index");
+        when(passengerPrivacy.cpfIndex("12345678909")).thenReturn("passenger-index");
+        assertEquals(404, assertThrows(ResponseStatusException.class,
+                () -> service.buscar("12345678909")).getStatusCode().value());
+    }
+
+    @Test void rejeitaTelefoneInvalidoAntesDePersistir() {
+        for (String phone : new String[]{"123", "00999999999", "8599999999", "85899999999", "+185999990000", "abc85999990000"}) {
+            var data = valid("SenhaTeste!123", "12345678909", null);
+            var invalid = new MotoristaCadastroRequest(data.nome(), phone, data.cnh(), data.categoriaCnh(),
+                    data.cpf(), data.nascimento(), data.genero(), data.email(), data.senha(), data.confirmarSenha(), null);
+            assertEquals(400, assertThrows(ResponseStatusException.class,
+                    () -> service.cadastrar(invalid)).getStatusCode().value());
+        }
+        verifyNoInteractions(accounts, drivers, passwords);
+    }
+
+    @Test void identificaCpfJaCadastradoSemCriarOutraConta() {
+        when(privacy.cpfIndex("12345678909")).thenReturn("index");
+        when(drivers.existsByCpfIndice("index")).thenReturn(true);
+        var error = assertThrows(ResponseStatusException.class,
+                () -> service.cadastrar(valid("SenhaTeste!123", "12345678909", null)));
+        assertEquals(409, error.getStatusCode().value());
+        assertTrue(error.getReason().contains("CPF informado"));
+        assertTrue(error.getReason().contains("Buscar motorista"));
+        verify(accounts, never()).insertAccount(any(), any(), any(), any());
+        verifyNoInteractions(passwords);
+    }
+
+    @Test void senhaLongaOrientaReduzirSemExporDetalheDoAlgoritmo() {
+        var data = valid("SenhaTeste!123", "12345678909", null);
+        String password = "\u00e9".repeat(37);
+        var request = new MotoristaCadastroRequest(data.nome(), data.telefone(), data.cnh(), data.categoriaCnh(),
+                data.cpf(), data.nascimento(), data.genero(), data.email(), password, password, null);
+        var error = assertThrows(ResponseStatusException.class, () -> service.cadastrar(request));
+        assertEquals(400, error.getStatusCode().value());
+        assertTrue(error.getReason().contains("Utilize uma senha menor"));
+        assertFalse(error.getReason().contains("bytes"));
+        verifyNoInteractions(accounts, drivers, passwords);
     }
 }

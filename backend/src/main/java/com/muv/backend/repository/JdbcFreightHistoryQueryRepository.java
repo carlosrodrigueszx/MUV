@@ -26,6 +26,11 @@ public class JdbcFreightHistoryQueryRepository implements FreightHistoryQueryRep
                 s.modalidade,
                 origem.cidade AS origem,
                 destino.cidade AS destino,
+                CONCAT_WS(', ', origem.logradouro, origem.numero, NULLIF(origem.complemento, ''),
+                    origem.bairro, CONCAT(origem.cidade, ' - ', origem.estado), origem.cep) AS endereco_origem,
+                CONCAT_WS(', ', destino.logradouro, destino.numero, NULLIF(destino.complemento, ''),
+                    destino.bairro, CONCAT(destino.cidade, ' - ', destino.estado), destino.cep) AS endereco_destino,
+                s.data_hora_pretendida,
                 COALESCE(f.data_hora_conclusao, f.criado_em, s.data_hora_pretendida) AS data_referencia,
                 s.criado_em AS data_abertura,
                 cliente.nome AS solicitante,
@@ -36,6 +41,10 @@ public class JdbcFreightHistoryQueryRepository implements FreightHistoryQueryRep
                 END AS resumo_solicitacao,
                 f.valor_atual,
                 f.condicoes_atuais,
+                motorista.nome AS motorista,
+                veiculo.marca AS veiculo_marca,
+                veiculo.modelo AS veiculo_modelo,
+                veiculo.placa AS veiculo_placa,
                 COALESCE(f.status, s.status) AS situacao
             FROM solicitacao_frete s
             JOIN usuario cliente ON cliente.id = s.id_passageiro
@@ -44,6 +53,8 @@ public class JdbcFreightHistoryQueryRepository implements FreightHistoryQueryRep
             LEFT JOIN solicitacao_encomenda se ON se.id = s.id
             LEFT JOIN solicitacao_pessoa sp ON sp.id = s.id
             LEFT JOIN frete f ON f.solicitacao_id = s.id
+            LEFT JOIN motorista ON motorista.id = f.motorista_atual_id
+            LEFT JOIN veiculo ON veiculo.id = f.veiculo_atual_id
             WHERE
                 ((:isClient = TRUE AND s.id_passageiro = :userId)
                  OR
@@ -68,7 +79,7 @@ public class JdbcFreightHistoryQueryRepository implements FreightHistoryQueryRep
                     ))
                     OR COALESCE(f.status, s.status) = :status
                 )
-                AND (:monthStart IS NULL OR
+                AND (CAST(:monthStart AS TIMESTAMP) IS NULL OR
                      COALESCE(f.data_hora_conclusao, f.criado_em, s.data_hora_pretendida) >= :monthStart
                      AND COALESCE(f.data_hora_conclusao, f.criado_em, s.data_hora_pretendida) < :monthEnd)
             ORDER BY data_referencia DESC, s.id DESC
@@ -133,12 +144,19 @@ public class JdbcFreightHistoryQueryRepository implements FreightHistoryQueryRep
                         resultSet.getString("modalidade"),
                         resultSet.getString("origem"),
                         resultSet.getString("destino"),
+                        resultSet.getString("endereco_origem"),
+                        resultSet.getString("endereco_destino"),
+                        resultSet.getTimestamp("data_hora_pretendida").toLocalDateTime(),
                         resultSet.getTimestamp("data_referencia").toLocalDateTime(),
                         resultSet.getTimestamp("data_abertura").toLocalDateTime(),
                         resultSet.getString("solicitante"),
                         resultSet.getString("resumo_solicitacao"),
                         resultSet.getBigDecimal("valor_atual"),
                         resultSet.getString("condicoes_atuais"),
+                        resultSet.getString("motorista"),
+                        resultSet.getString("veiculo_marca"),
+                        resultSet.getString("veiculo_modelo"),
+                        resultSet.getString("veiculo_placa"),
                         resultSet.getString("situacao")))
                 .list();
     }

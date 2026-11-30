@@ -1,6 +1,8 @@
 package com.muv.backend.repository;
 
 import com.muv.backend.dto.PrestadorConsultaResponse;
+import com.muv.backend.dto.PrestadorConsultaResponse.Cobertura;
+import com.muv.backend.dto.PrestadorConsultaResponse.Municipio;
 import com.muv.backend.dto.PrestadorConsultaResponse.Regiao;
 import com.muv.backend.dto.PrestadorConsultaResponse.Veiculo;
 import java.util.ArrayList;
@@ -10,10 +12,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class PrestadorConsultaRepository {
+    @Value("${muv.demo.dispensar-verificacao:false}")
+    private boolean dispensarVerificacao;
+
     private final JdbcClient db;
 
     public PrestadorConsultaRepository(JdbcClient db) {
@@ -21,8 +27,56 @@ public class PrestadorConsultaRepository {
     }
 
     public List<PrestadorConsultaResponse> buscar(String modalidade, String cidade, String estado, String tipo) {
-        StringBuilder sql = new StringBuilder("""
-                SELECT p.id,
+        return buscar(modalidade, cidade, estado, tipo, null);
+    }
+
+    public List<PrestadorConsultaResponse> buscar(
+            String modalidade, String cidade, String estado, String tipo, Integer quantidadePassageiros) {
+        return consultar(modalidade, cidade, estado, tipo, quantidadePassageiros, null, 0);
+    }
+
+    public List<PrestadorConsultaResponse> buscarRegional(String modalidade, String tipo,
+            Integer quantidadePassageiros, int municipioCodigo, double raioKm) {
+        return consultar(modalidade, null, null, tipo, quantidadePassageiros, municipioCodigo, raioKm);
+    }
+
+    public boolean existeMunicipio(int codigo) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM municipio WHERE codigo_ibge = :codigo)")
+                .param("codigo", codigo).query(Boolean.class).single();
+    }
+
+    public List<Municipio> listarMunicipios() {
+        return db.sql("SELECT codigo_ibge, nome, uf, latitude, longitude FROM municipio ORDER BY uf, nome, codigo_ibge")
+                .query((rs, row) -> new Municipio(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getDouble(4), rs.getDouble(5))).list();
+    }
+
+    private List<PrestadorConsultaResponse> consultar(String modalidade, String cidade, String estado,
+            String tipo, Integer quantidadePassageiros, Integer municipioCodigo, double raioKm) {
+        boolean regional = municipioCodigo != null;
+        StringBuilder sql = new StringBuilder();
+        if (regional) {
+            sql.append("""
+                    WITH distancias AS MATERIALIZED (
+                        SELECT m.codigo_ibge, m.nome, m.uf, m.codigo_ibge = ref.codigo_ibge AS direta,
+                               6371.0088 * acos(least(1.0, greatest(-1.0,
+                                   sin(radians(ref.latitude)) * sin(radians(m.latitude)) +
+                                   cos(radians(ref.latitude)) * cos(radians(m.latitude)) *
+                                   cos(radians(m.longitude - ref.longitude))))) AS distancia
+                        FROM municipio m
+                        CROSS JOIN municipio ref
+                        WHERE ref.codigo_ibge = :municipioCodigo
+                    ),
+                    cobertura AS (
+                        SELECT DISTINCT ON (r.id_prestador) r.id_prestador, d.*
+                        FROM distancias d
+                        JOIN regiao_atuacao r ON r.municipio_codigo = d.codigo_ibge
+                        WHERE d.direta OR d.distancia <= :raioKm
+                        ORDER BY r.id_prestador, d.direta DESC, d.distancia, d.codigo_ibge
+                    )
+                    """);
+        }
+        sql.append("""
+                SELECT p.id, p.avaliacao_media, p.total_avaliacoes,
                        COALESCE(NULLIF(pe.nome_fantasia, ''), u.nome) AS nome,
                        CASE WHEN pe.id IS NOT NULL THEN 'EMPRESA' ELSE 'AUTONOMO' END AS tipo,
                        am.modalidade AS modalidade_autorizada,
@@ -34,7 +88,14 @@ public class PrestadorConsultaRepository {
                        v.ano,
                        v.modalidade AS modalidade_veiculo,
                        v.capacidade_passageiros,
-                       v.capacidade_carga_kg
+                       v.capacidade_carga_kg, v.cor,
+                       ARRAY(SELECT f.url FROM foto_veiculo f WHERE f.id_veiculo = v.id ORDER BY f.id) AS fotos
+                """);
+        if (regional) {
+            sql.append(", c.codigo_ibge, c.nome AS municipio, c.uf, c.direta");
+        }
+        sql.append("""
+
                 FROM prestador p
                 JOIN usuario u ON u.id = p.id
                 LEFT JOIN prestador_empresa pe ON pe.id = p.id
@@ -46,10 +107,20 @@ public class PrestadorConsultaRepository {
                  AND v.ativo = TRUE
                  AND (v.modalidade = 'AMBOS' OR v.modalidade = am.modalidade)
                 LEFT JOIN regiao_atuacao r ON r.id_prestador = p.id
+                """);
+        if (regional) {
+            sql.append(" JOIN cobertura c ON c.id_prestador = p.id");
+        }
+        sql.append("""
+
                 WHERE (pe.id IS NOT NULL OR pa.id IS NOT NULL)
                 """);
 
-        if (modalidade != null) {
+        if (quantidadePassageiros != null) {
+            sql.append(" AND am.modalidade = :modalidade AND v.capacidade_passageiros >= :quantidadePassageiros");
+        } else if (regional) {
+            sql.append(" AND am.modalidade = :modalidade");
+        } else if (modalidade != null) {
             sql.append("""
                      AND EXISTS (
                          SELECT 1
@@ -77,10 +148,19 @@ public class PrestadorConsultaRepository {
         if (tipo != null) {
             sql.append(" AND CASE WHEN pe.id IS NOT NULL THEN 'EMPRESA' ELSE 'AUTONOMO' END = :tipo");
         }
-        sql.append(" ORDER BY p.id, am.modalidade, r.estado, r.cidade, v.id");
+        sql.append(" ORDER BY ");
+        if (regional) {
+            sql.append("c.direta DESC, CASE WHEN c.direta THEN 0 ELSE c.distancia END, ");
+        }
+        sql.append("p.id, am.modalidade, r.estado, r.cidade, v.id");
 
-        JdbcClient.StatementSpec query = db.sql(sql.toString());
+        JdbcClient.StatementSpec query = db.sql(
+                ModalidadesDemonstracao.aplicar(sql.toString(), dispensarVerificacao && !regional));
+        if (regional) {
+            query.param("municipioCodigo", municipioCodigo).param("raioKm", raioKm);
+        }
         if (modalidade != null) query.param("modalidade", modalidade);
+        if (quantidadePassageiros != null) query.param("quantidadePassageiros", quantidadePassageiros);
         if (cidade != null) query.param("cidade", "%" + cidade + "%");
         if (estado != null) query.param("estado", estado);
         if (tipo != null) query.param("tipo", tipo);
@@ -99,13 +179,20 @@ public class PrestadorConsultaRepository {
                 rs.getInt("ano"),
                 rs.getString("modalidade_veiculo"),
                 rs.getInt("capacidade_passageiros"),
-                rs.getBigDecimal("capacidade_carga_kg"))).list().forEach(row -> {
+                rs.getBigDecimal("capacidade_carga_kg"),
+                rs.getString("cor"),
+                List.of((String[]) rs.getArray("fotos").getArray()),
+                rs.getBigDecimal("avaliacao_media"),
+                rs.getInt("total_avaliacoes"),
+                regional ? new Cobertura(rs.getBoolean("direta") ? "DIRETA" : "PROXIMA",
+                        new Municipio(rs.getInt("codigo_ibge"), rs.getString("municipio"), rs.getString("uf"))) : null
+                )).list().forEach(row -> {
             ProviderAccumulator provider = providers.computeIfAbsent(row.id(),
-                    ignored -> new ProviderAccumulator(row.id(), row.nome(), row.tipo()));
+                    ignored -> new ProviderAccumulator(row));
             provider.modalidades.add(row.modalidadeAutorizada());
             if (row.cidade() != null) provider.regioes.add(new Regiao(row.cidade(), row.estado()));
             provider.veiculos.add(new Veiculo(row.veiculoId(), row.marca(), row.modelo(), row.ano(),
-                    row.modalidadeVeiculo(), row.capacidadePassageiros(), row.capacidadeCargaKg()));
+                    row.modalidadeVeiculo(), row.capacidadePassageiros(), row.capacidadeCargaKg(), row.cor(), row.fotos()));
         });
 
         return providers.values().stream().map(ProviderAccumulator::toResponse).toList();
@@ -124,25 +211,27 @@ public class PrestadorConsultaRepository {
             int ano,
             String modalidadeVeiculo,
             int capacidadePassageiros,
-            java.math.BigDecimal capacidadeCargaKg) {}
+            java.math.BigDecimal capacidadeCargaKg,
+            String cor,
+            List<String> fotos,
+            java.math.BigDecimal avaliacaoMedia,
+            int totalAvaliacoes,
+            Cobertura cobertura) {}
 
     private static final class ProviderAccumulator {
-        private final Long id;
-        private final String nome;
-        private final String tipo;
+        private final ProviderRow dados;
         private final Set<String> modalidades = new LinkedHashSet<>();
         private final Set<Regiao> regioes = new LinkedHashSet<>();
         private final Set<Veiculo> veiculos = new LinkedHashSet<>();
 
-        private ProviderAccumulator(Long id, String nome, String tipo) {
-            this.id = id;
-            this.nome = nome;
-            this.tipo = tipo;
+        private ProviderAccumulator(ProviderRow dados) {
+            this.dados = dados;
         }
 
         private PrestadorConsultaResponse toResponse() {
-            return new PrestadorConsultaResponse(id, nome, tipo,
-                    new ArrayList<>(modalidades), new ArrayList<>(regioes), new ArrayList<>(veiculos));
+            return new PrestadorConsultaResponse(dados.id(), dados.nome(), dados.tipo(),
+                    new ArrayList<>(modalidades), new ArrayList<>(regioes), new ArrayList<>(veiculos),
+                    dados.cobertura(), dados.avaliacaoMedia(), dados.totalAvaliacoes());
         }
     }
 }

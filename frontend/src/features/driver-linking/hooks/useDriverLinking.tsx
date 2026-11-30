@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { normalizeDriverIdentifier } from "../identifier";
 import type { DriverLinkingApi } from "../api/driverLinkingApi";
 import type {
   AccountSearchStatus,
@@ -78,14 +79,18 @@ export function useDriverLinking(api: DriverLinkingApi) {
   }, []);
 
   const searchAccount = useCallback(async () => {
-    const value = identifier.trim();
-    if (!value) return;
     searchRequest.current?.abort();
+    setFoundAccount(null);
+    setLinkError(null);
+    const value = normalizeDriverIdentifier(identifier);
+    if (value === null) {
+      setSearchStatus("invalidIdentifier");
+      return;
+    }
+    updateIdentifier(value);
     const controller = new AbortController();
     searchRequest.current = controller;
     setSearchStatus("loading");
-    setFoundAccount(null);
-    setLinkError(null);
     try {
       const account = await api.findAccount(value, controller.signal);
       if (controller.signal.aborted) return;

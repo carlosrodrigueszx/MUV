@@ -1,3 +1,4 @@
+import { driverErrorMessage } from "../errors";
 import type {
   DriverAccount,
   NewDriverPayload,
@@ -77,25 +78,33 @@ export function createDriverLinkingApi({
       headers.set(csrf.headerName, csrf.token);
       headers.set("Content-Type", "application/json");
     }
-    const response = await fetch(`${base}${path}`, {
-      ...init,
-      headers,
-      credentials: "include",
-      cache: "no-store",
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${base}${path}`, {
+        ...init,
+        headers,
+        credentials: "include",
+        cache: "no-store",
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") throw error;
+      throw new ApiError(0, driverErrorMessage(0));
+    }
     if (!response.ok) {
       const error = (await response.json().catch(() => null)) as {
         detail?: string;
       } | null;
       throw new ApiError(
         response.status,
-        error?.detail ??
-          (response.status === 401
-            ? "Entre na sua conta de gestor para continuar."
-            : "Não foi possível concluir a operação."),
+        driverErrorMessage(response.status, error?.detail),
       );
     }
-    return (await response.json()) as T;
+    try {
+      return (await response.json()) as T;
+    } catch {
+      throw new ApiError(response.status,
+        "Não foi possível confirmar o resultado da operação. Atualize a página antes de tentar novamente.");
+    }
   }
   async function getProfile(signal?: AbortSignal): Promise<ProviderProfile> {
     const data = await request<{ id: number; nomeFantasia: string }>(

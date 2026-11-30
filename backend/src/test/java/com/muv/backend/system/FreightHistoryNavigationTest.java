@@ -4,6 +4,7 @@ import com.muv.backend.config.SeleniumConfig;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
+import org.openqa.selenium.Dimension;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.Select;
@@ -48,12 +49,13 @@ class FreightHistoryNavigationTest {
         WebDriver driver = drivers.getObject();
 
         try {
+            driver.manage().window().setSize(new Dimension(1440, 1000));
             WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(15));
             driver.get(base + "/entrar");
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("email"))).sendKeys(email);
             driver.findElement(By.name("senha")).sendKeys(password);
             driver.findElement(By.cssSelector("form button:not([type='button'])")).click();
-            wait.until(ExpectedConditions.urlToBe(base + "/cliente/planejar-viagem"));
+            wait.until(ExpectedConditions.urlToBe(base + ("prestador".equals(profilePath) ? "/prestador" : "/cliente/planejar-viagem")));
 
             if ("cliente".equals(profilePath)) {
                 driver.get(base + "/cliente/prestadores");

@@ -17,7 +17,7 @@ import java.util.Locale;
 public class FreightHistoryService {
 
     private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd MMM. yyyy", PT_BR);
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd MMM yyyy", PT_BR);
     private static final DateTimeFormatter SHORT_DATE_FORMAT = DateTimeFormatter.ofPattern("dd MMM.", PT_BR);
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -71,7 +71,7 @@ public class FreightHistoryService {
                         "P-" + proposal.id(),
                         proposal.provider(),
                         formatCurrency(proposal.amount()),
-                        proposalStatusLabel(proposal.status())))
+                        proposalStatusLabel(proposal.status(), row.status())))
                 .toList();
 
         var timeline = repository.findTimeline(row.freightId())
@@ -92,11 +92,26 @@ public class FreightHistoryService {
                 YearMonth.from(row.referenceDate()).toString(),
                 row.agreedValue() == null ? "Ainda não acordado" : formatCurrency(row.agreedValue()),
                 statusLabel(row.status()),
+                profile == FreightHistoryProfile.PRESTADOR
+                        && "AGUARDANDO_DESIGNACAO".equals(row.status())
+                        && proposals.stream().anyMatch(proposal -> "Aceita".equals(proposal.status())),
+                profile == FreightHistoryProfile.PRESTADOR
+                        && ("PRONTO_INICIO".equals(row.status())
+                            || "EM_EXECUCAO".equals(row.status())
+                            || "INTERROMPIDO".equals(row.status())),
                 new FreightHistoryResponse.RequestDetails(
                         row.openedAt().format(DATE_FORMAT),
                         row.requestedBy(),
                         row.requestSummary(),
+                        row.originAddress(),
+                        row.destinationAddress(),
+                        row.plannedDeparture().format(DATE_FORMAT),
+                        row.plannedDeparture().format(TIME_FORMAT),
                         row.currentConditions() == null ? "Condições ainda não acordadas." : row.currentConditions()),
+                row.driverName() == null ? null : new FreightHistoryResponse.AssignmentDetails(
+                        row.driverName(),
+                        String.join(" ", row.vehicleBrand(), row.vehicleModel()),
+                        row.vehiclePlate()),
                 proposals,
                 timeline);
     }
@@ -136,8 +151,10 @@ public class FreightHistoryService {
         };
     }
 
-    private String proposalStatusLabel(String status) {
-        return "ACEITA".equals(status) ? "Aceita" : "Encerrada";
+    private String proposalStatusLabel(String status, String solicitationStatus) {
+        if ("ACEITA".equals(status)) return "Aceita";
+        if ("ENVIADA".equals(status) && "ABERTA".equals(solicitationStatus)) return "Enviada";
+        return "Encerrada";
     }
 
     private String eventLabel(String eventType) {

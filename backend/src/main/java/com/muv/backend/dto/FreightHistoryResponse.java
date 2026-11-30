@@ -11,7 +11,10 @@ public record FreightHistoryResponse(
         String month,
         String agreedValue,
         String status,
+        boolean podeDesignar,
+        boolean podeAcompanharExecucao,
         RequestDetails request,
+        AssignmentDetails assignment,
         List<ProposalDetails> proposals,
         List<TimelineEvent> timeline) {
 
@@ -19,7 +22,17 @@ public record FreightHistoryResponse(
             String openedAt,
             String requestedBy,
             String summary,
+            String originAddress,
+            String destinationAddress,
+            String departureDate,
+            String departureTime,
             String preservedConditions) {
+    }
+
+    public record AssignmentDetails(
+            String driver,
+            String vehicle,
+            String plate) {
     }
 
     public record ProposalDetails(

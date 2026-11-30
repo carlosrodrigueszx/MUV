@@ -58,6 +58,11 @@ public class VehicleService {
         long providerId = providerId(email);
         VehicleValues values = values(request);
         Photo photo = decodePhoto(request.photo());
+        String currentModality = vehicles.findModalityByIdAndProvider(id, providerId)
+                .orElseThrow(VehicleService::notFound);
+        if ("AMBOS".equals(currentModality) && "carga".equals(request.type())) {
+            values = new VehicleValues(values.plate(), "AMBOS", 0, values.cargoCapacity());
+        }
         try {
             if (!vehicles.update(id, providerId, request, values.plate(), values.modality(),
                     values.passengerCapacity(), values.cargoCapacity(),
