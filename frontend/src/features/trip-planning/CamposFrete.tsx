@@ -53,7 +53,7 @@ export function CampoOperacional({ rotulo: titulo, type, ...props }: ComponentPr
   const estilo = `${campo} block min-h-11 outline-none focus-visible:border-[#046A52] focus-visible:ring-[3px] focus-visible:ring-[#046A52]/20 disabled:opacity-50`;
   return <label className={rotulo}>{titulo}
     {type === "number" ? <span className="relative min-w-0">
-      <LuUsers aria-hidden="true" size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-500" />
+      <LuUsers aria-hidden="true" size={16} className="pointer-events-none absolute inset-y-0 left-3 my-auto -translate-y-px text-slate-500" />
       <input {...props} type={type} data-slot="input" required className={estilo + " pl-9"} />
     </span> : <DateTimeInput {...props} type={type} data-slot="input" required className={estilo} />}
   </label>;

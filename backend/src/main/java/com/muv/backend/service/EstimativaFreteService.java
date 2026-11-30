@@ -1,6 +1,7 @@
 package com.muv.backend.service;
 
 import com.muv.backend.dto.AvaliacaoSolicitacao;
+import com.muv.backend.service.CotacaoCombustivelService.Cotacao;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.math.RoundingMode;
@@ -56,19 +57,30 @@ public class EstimativaFreteService {
     private final Environment configuracao;
     private final PercursoService percurso;
 
-    public EstimativaFreteService(Environment configuracao, PercursoService percurso) {
+    private final CotacaoCombustivelService cotacoes;
+
+    public EstimativaFreteService(Environment configuracao, PercursoService percurso, CotacaoCombustivelService cotacoes) {
         this.configuracao = configuracao;
         this.percurso = percurso;
+        this.cotacoes = cotacoes;
     }
 
     public Estimativa calcularParaEnderecos(String modalidade, List<String> enderecos) {
-        var perfil = perfil(modalidade);
+        return calcularParaEnderecos(modalidade, enderecos, null);
+    }
+
+    public Estimativa calcularParaEnderecos(String modalidade, List<String> enderecos, String ufOrigem) {
+        var perfil = perfil(modalidade, ufOrigem);
         return perfil == null ? indisponivel("Referência de custos indisponível.")
                 : calcular(perfil, percurso.distanciaKm(enderecos));
     }
 
     public Estimativa calcular(String modalidade, BigDecimal distanciaKm) {
-        var perfil = perfil(modalidade);
+        return calcular(modalidade, distanciaKm, null);
+    }
+
+    public Estimativa calcular(String modalidade, BigDecimal distanciaKm, String ufOrigem) {
+        var perfil = perfil(modalidade, ufOrigem);
         return perfil == null ? indisponivel("Referência de custos indisponível.") : calcular(perfil, distanciaKm);
     }
 
@@ -93,33 +105,49 @@ public class EstimativaFreteService {
                 combustivel, operacao, perfil.remuneracao(), estimado, piso, alerta, null);
     }
 
-    private Perfil perfil(String modalidade) {
+    private Perfil perfil(String modalidade, String ufOrigem) {
         String prefixo = prefixo(modalidade);
         var consumo = decimal(prefixo + "consumo-km-litro");
-        var preco = decimal(prefixo + "preco-litro");
-        var fonte = configuracao.getProperty(prefixo + "fonte-combustivel");
-        var data = configuracao.getProperty(prefixo + "data-combustivel");
         var validade = configuracao.getProperty(prefixo + "validade-dias", Integer.class);
         var operacao = decimal(prefixo + "operacao-por-km");
         var remuneracao = decimal(prefixo + "remuneracao");
         var alerta = decimal(prefixo + "alerta-percentual");
-        if (consumo == null || consumo.signum() <= 0 || preco == null || preco.signum() <= 0
-                || fonte == null || fonte.isBlank() || data == null || validade == null || validade < 0
+        if (consumo == null || consumo.signum() <= 0 || validade == null || validade < 0
                 || operacao == null || operacao.signum() < 0 || remuneracao == null || remuneracao.signum() < 0
                 || alerta == null || alerta.signum() < 0) return null;
-        LocalDate dataReferencia;
-        try {
-            dataReferencia = LocalDate.parse(data);
-        } catch (DateTimeParseException e) {
-            return null;
-        }
-        var hoje = LocalDate.now(FORTALEZA);
-        if (hoje.isBefore(dataReferencia) || hoje.isAfter(dataReferencia.plusDays(validade))) return null;
+
+        var cotacao = referenciaCombustivel(prefixo, ufOrigem, validade);
+        if (cotacao == null) return null;
         var fator = decimal(prefixo + "piso-fator");
         var minimo = decimal(prefixo + "piso-minimo");
         if (fator == null || fator.signum() <= 0 || fator.compareTo(BigDecimal.ONE) > 0
                 || minimo == null || minimo.signum() < 0) fator = null;
-        return new Perfil(consumo, preco, fonte, dataReferencia, operacao, moeda(remuneracao), fator, minimo, alerta);
+        return new Perfil(consumo, cotacao.preco(), cotacao.fonte(), cotacao.data(),
+                operacao, moeda(remuneracao), fator, minimo, alerta);
+    }
+
+    private Cotacao referenciaCombustivel(String prefixo, String ufOrigem, int validade) {
+        var hoje = LocalDate.now(FORTALEZA);
+        var combustivel = configuracao.getProperty(prefixo + "combustivel-api-tipo", "");
+        if (ufOrigem != null && !combustivel.isBlank()) {
+            var cotacao = cotacoes.consultar(combustivel.trim().toLowerCase(Locale.ROOT), ufOrigem);
+            if (cotacao != null && vigente(cotacao.data(), hoje, validade)) return cotacao;
+        }
+
+        var preco = decimal(prefixo + "preco-litro");
+        var fonte = configuracao.getProperty(prefixo + "fonte-combustivel");
+        var data = configuracao.getProperty(prefixo + "data-combustivel");
+        if (preco == null || preco.signum() <= 0 || fonte == null || fonte.isBlank() || data == null) return null;
+        try {
+            var dataReferencia = LocalDate.parse(data);
+            return vigente(dataReferencia, hoje, validade) ? new Cotacao(preco, fonte, dataReferencia) : null;
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private static boolean vigente(LocalDate coleta, LocalDate hoje, int validade) {
+        return !hoje.isBefore(coleta) && !coleta.isBefore(hoje.minusDays(validade));
     }
 
     private static String prefixo(String modalidade) {

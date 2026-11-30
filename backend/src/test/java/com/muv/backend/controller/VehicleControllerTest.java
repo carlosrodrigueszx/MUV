@@ -97,6 +97,6 @@ class VehicleControllerTest {
 
     private static VehicleResponse vehicle() {
         return new VehicleResponse(42L, "passageiros", "Marca", "Modelo", 2024,
-                "ABC1D23", "Branco", BigDecimal.valueOf(16), new BigDecimal("8.5"), null, "Van", "ativo");
+                "ABC1D23", "Branco", BigDecimal.valueOf(16), new BigDecimal("8.5"), null, "Van", "ativo", null);
     }
 }

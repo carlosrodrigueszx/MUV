@@ -84,6 +84,7 @@ class VehicleServiceIntegrationTest {
                 request("passageiros", "JKL0M12", "16", "Van", photo));
 
         assertThat(saved.photo()).isEqualTo(photo);
+        assertThat(saved.fuelType()).isEqualTo("diesel");
         assertThat(jdbc.queryForObject("SELECT foto_tipo FROM veiculo WHERE id = ?", String.class, saved.id()))
                 .isEqualTo("image/png");
         assertThat(jdbc.queryForObject("SELECT foto FROM veiculo WHERE id = ?", byte[].class, saved.id()))
@@ -178,7 +179,7 @@ class VehicleServiceIntegrationTest {
 
     private static VehicleRequest request(String type, String plate, String capacity, String description, String photo) {
         return new VehicleRequest("Marca", "Modelo", 2024, plate, "Branco", type,
-                new BigDecimal(capacity), new BigDecimal("8.5"), photo, description);
+                new BigDecimal(capacity), new BigDecimal("8.5"), photo, description, "diesel");
     }
 
     private static String samplePhoto() throws IOException {

@@ -1,4 +1,6 @@
 
+export type FuelType = "gasolina" | "diesel";
+
 export type VehicleType = "passageiros" | "carga";
 
 export interface Vehicle {
@@ -11,6 +13,7 @@ export interface Vehicle {
   color: string;
   capacity: number;
   averageConsumptionKmPerLiter: number | null;
+  fuelType?: FuelType | null;
   description: string;
   status: "ativo" | "inativo";
   photo?: string | null;
@@ -25,6 +28,7 @@ export interface NewVehiclePayload {
   color: string;
   capacity: number;
   averageConsumptionKmPerLiter: number;
+  fuelType?: FuelType | null;
   description: string;
   photo: File | null;
 }

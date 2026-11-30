@@ -151,9 +151,9 @@ export function DirectedRequestForm({ trip, providerId, vehicleId, encomenda, us
   }
 
   if (usePlannedDetails) {
-    const action = "min-h-11 rounded-[9px] px-3 text-sm font-semibold disabled:opacity-60";
-    const primary = `${action} bg-[#17695b] text-white`;
-    const secondary = `${action} border border-[#dbe4e5] text-[#17695b]`;
+    const action = "min-h-11 rounded-[9px] px-3 text-sm font-semibold transition-colors enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
+    const primary = `${action} bg-[#17695b] text-white enabled:hover:bg-[#125448]`;
+    const secondary = `${action} border border-[#dbe4e5] text-[#17695b] enabled:hover:border-[#17695b] enabled:hover:bg-[#e3f1ed]`;
     return <div className="grid gap-3">
       <form onSubmit={submit} className="grid gap-2">
         <button className={primary} disabled={busy}>{busy && !sendingProposal ? "Enviando…" : "Solicitar ao prestador"}</button>
@@ -205,8 +205,8 @@ export function DirectedRequestForm({ trip, providerId, vehicleId, encomenda, us
       }} />)}
     {!trip && <CamposEncomenda inicial={encomenda?.dadosEncomenda} disabled={busy} />}
     <p className="text-xs text-slate-600">O complemento fica disponível apenas durante o planejamento e a revisão.</p>
-    {trip && <div className="grid gap-2 text-sm">
-      <button type="button" disabled={busy || consultando} className="w-fit rounded-md border px-3 py-2"
+    {trip && !usePlannedDetails && <div className="grid gap-2 text-sm">
+      <button type="button" disabled={busy || consultando} className="w-fit rounded-md border px-3 py-2 transition-colors enabled:cursor-pointer enabled:hover:bg-[#e3f1ed] disabled:cursor-not-allowed"
         onClick={event => void consultarEstimativa(event.currentTarget.form)}>
         {consultando ? "Calculando…" : "Consultar valor estimado"}
       </button>

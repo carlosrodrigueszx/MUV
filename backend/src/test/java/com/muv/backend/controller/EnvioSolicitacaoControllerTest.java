@@ -10,10 +10,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.muv.backend.service.EnvioSolicitacaoService;
+import com.muv.backend.service.CotacaoCombustivelService;
 import com.muv.backend.service.EstimativaFreteService;
 import com.muv.backend.service.PercursoService;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -23,16 +25,20 @@ class EnvioSolicitacaoControllerTest {
         var solicitacoes = mock(EnvioSolicitacaoService.class);
         var percursos = mock(PercursoService.class);
         var estimativas = mock(EstimativaFreteService.class);
+        var cotacoes = mock(CotacaoCombustivelService.class);
         var mvc = MockMvcBuilders.standaloneSetup(
-                new EnvioSolicitacaoController(solicitacoes, estimativas, percursos)).build();
+                new EnvioSolicitacaoController(solicitacoes, estimativas, percursos, cotacoes, 7)).build();
         var distancia = new BigDecimal("196");
         var estimativa = new EstimativaFreteService.Estimativa(distancia, null, null, null, null,
                 null, null, null, new BigDecimal("680"), null, null, null);
         when(percursos.consultarEnderecos(anyList()))
                 .thenReturn(new PercursoService.Percurso(List.of(), List.of(), List.of(13200L), distancia));
-        when(estimativas.calcular("PESSOA", distancia)).thenReturn(estimativa);
-        when(estimativas.calcularParaEnderecos(eq("PESSOA"), anyList()))
+        when(estimativas.calcular("PESSOA", distancia, "CE")).thenReturn(estimativa);
+        when(estimativas.calcularParaEnderecos(eq("PESSOA"), anyList(), eq("CE")))
                 .thenReturn(estimativa);
+
+        when(cotacoes.precosVigentesPorCombustivel("CE", 7))
+                .thenReturn(Map.of("diesel", new BigDecimal("7.23")));
 
         var endereco = """
                 {"cep":"60000000","logradouro":"Rua Teste","numero":"10","bairro":"Centro","cidade":"Fortaleza","estado":"CE"}
@@ -46,7 +52,8 @@ class EnvioSolicitacaoControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.percurso.distanciaKm").value(196))
                 .andExpect(jsonPath("$.percurso.segundosPorTrecho[0]").value(13200))
-                .andExpect(jsonPath("$.estimativa.valorEstimado").value(680));
+                .andExpect(jsonPath("$.estimativa.valorEstimado").value(680))
+                .andExpect(jsonPath("$.precosCombustivelPorLitro.diesel").value(7.23));
         verify(solicitacoes).consultarEnvioPessoa("cliente", null);
 
         mvc.perform(post(rota).param("estimativa", "")

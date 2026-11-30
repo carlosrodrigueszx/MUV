@@ -5,6 +5,7 @@ import { useDismissDetails } from "../../components/ui/useDismissDetails";
 import { getSession, type Session } from "../auth/api";
 import { AccountNavbar } from "../freight-history/components/AccountNavbar";
 import { EstimativaFrete } from "../freight-estimate/EstimativaFrete";
+import "../propostas/propostas.css";
 import { loadMunicipalities, searchProviders, type Municipality, type ProviderSearchResult } from "../provider-search/api";
 import { DirectedRequestForm } from "../trip-planning/DirectedRequestForm";
 import { ReviewItinerary } from "../trip-planning/ReviewItinerary";
@@ -25,12 +26,12 @@ const resultsPath = "/cliente/prestadores";
 const planningPath = "/cliente/planejar-viagem";
 const actionLink = "cursor-pointer text-[#17695b] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
 const sortLabels = {
-  recommended: "Recomendados", distance: "Por distância", price: "Por valor estimado", rating: "Melhor avaliação",
+  recommended: "Recomendados", distance: "Por distância", price: "Por custo de combustível", rating: "Melhor avaliação",
 } satisfies Record<Sort, string>;
 
 const card = "rounded-[14px] border border-[#dbe4e5] bg-white";
-const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-[9px] border border-[#dbe4e5] bg-white px-3 text-sm font-semibold text-[#17695b]";
-const primary = "inline-flex min-h-11 items-center justify-center rounded-[9px] bg-[#17695b] px-3 text-sm font-semibold text-white";
+const button = "inline-flex cursor-pointer transition-colors hover:border-[#17695b] hover:bg-[#e3f1ed] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] min-h-11 items-center justify-center gap-2 rounded-[9px] border border-[#dbe4e5] bg-white px-3 text-sm font-semibold text-[#17695b]";
+const primary = "inline-flex cursor-pointer transition-colors hover:bg-[#125448] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] min-h-11 items-center justify-center rounded-[9px] bg-[#17695b] px-3 text-sm font-semibold text-white";
 const muted = "text-sm text-[#536970]";
 const pill = "inline-block rounded-full bg-[#e3f1ed] px-3 py-1 text-xs font-semibold text-[#12584d]";
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -125,7 +126,7 @@ function VehicleSearch({ trip, accountId, providerId }: { trip: TripCriteria; ac
   useEffect(() => { window.scrollTo(0, 0); }, [selectedId]);
 
   const state = { trip, prestadorId: providerId };
-  const results = vehicleResults(providers ?? [], municipalities, trip, itinerary?.estimativa.valorEstimado);
+  const results = vehicleResults(providers ?? [], municipalities, trip, itinerary);
   const filtered = filterResults(results, filters);
   const best = bestForGroup(filtered);
   const visible = sortResults(filtered, sort).slice(0, visibleCount);
@@ -190,8 +191,8 @@ function VehicleSearch({ trip, accountId, providerId }: { trip: TripCriteria; ac
         </header>
         {status ?? (visible.length ? <>
           {visible.map(result =>
-            <ResultCard key={result.id} result={result} best={best === result.id} state={state} />)}
-          {visible.length < filtered.length && <button type="button" className={`${button} justify-self-center cursor-pointer hover:bg-[#e3f1ed]`}
+            <ResultCard key={result.id} result={result} best={best === result.id} state={state} routeLoading={routeLoading} />)}
+          {visible.length < filtered.length && <button type="button" className={`${button} justify-self-center`}
             onClick={() => setVisibleCount(count => count + batchSize)}>Carregar mais</button>}
         </> : <p className={`${card} p-5`}>Nenhum veículo encontrado para os filtros selecionados.</p>)}
       </section>
@@ -232,12 +233,12 @@ function FilterPanel({ results, filters, onChange }: { results: VehicleResult[];
       <span id="ajuda-distancia" className="text-xs text-[#536970]">Raio aproximado a partir do embarque.</span>
     </label>
     <fieldset className="grid gap-1 border-b border-[#dbe4e5] pb-5">
-      <legend className="mb-2 font-semibold">Preço estimado</legend>
+      <legend className="mb-2 font-semibold">Custo estimado de combustível</legend>
       {prices.length ? <>
-        <input aria-label="Preço mínimo" type="range" className="w-full cursor-pointer accent-[#17695b] disabled:cursor-not-allowed"
+        <input aria-label="Custo mínimo de combustível" type="range" className="w-full cursor-pointer accent-[#17695b] disabled:cursor-not-allowed"
           min={low} max={high} step="0.01" value={filters.minPrice ?? low} disabled={low === high}
           onChange={event => onChange({ ...filters, minPrice: Math.min(Number(event.target.value), filters.maxPrice ?? high) })} />
-        <input aria-label="Preço máximo" type="range" className="w-full cursor-pointer accent-[#17695b] disabled:cursor-not-allowed"
+        <input aria-label="Custo máximo de combustível" type="range" className="w-full cursor-pointer accent-[#17695b] disabled:cursor-not-allowed"
           min={low} max={high} step="0.01" value={filters.maxPrice ?? high} disabled={low === high}
           onChange={event => onChange({ ...filters, maxPrice: Math.max(Number(event.target.value), filters.minPrice ?? low) })} />
         <div className="flex justify-between gap-1 text-xs"><output>{money(filters.minPrice ?? low)}</output>
@@ -268,10 +269,12 @@ function FilterPanel({ results, filters, onChange }: { results: VehicleResult[];
   </aside>;
 }
 
-function ResultCard({ result, best, state }: { result: VehicleResult; best: boolean; state: TripNavigationState }) {
+function ResultCard({ result, best, state, routeLoading }: {
+  result: VehicleResult; best: boolean; state: TripNavigationState; routeLoading: boolean;
+}) {
   const { provider, vehicle, location, rating, price } = result;
   return <article className={`${card} grid gap-3 p-4 ${best ? "ring-2 ring-inset ring-[#17695b]" : ""}`}>
-    {best && <p className={`${pill} w-fit`}>Melhor para seu grupo</p>}
+    {best && <p className={`${pill} w-fit`}>Menor custo de combustível</p>}
     <div className="grid gap-3 sm:grid-cols-[minmax(110px,170px)_minmax(0,1fr)]">
       <VehiclePhoto src={vehicle.fotos?.[0]} alt={model(vehicle)} className="h-32" />
       <div className="grid content-start gap-1">
@@ -292,8 +295,8 @@ function ResultCard({ result, best, state }: { result: VehicleResult; best: bool
       </div>
     </div>
     <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#dbe4e5] pt-3">
-      <div><p className="text-xs text-[#536970]">Estimativa para o grupo{state.trip?.returnAt && vehicle.valorEstimado == null && " · ida"}</p>
-        <p className={price == null ? "font-semibold" : "text-2xl font-bold"}>{money(price)}</p></div>
+      <div><p className="text-xs text-[#536970]">Combustível estimado · ida</p>
+        <p className={price == null ? "font-semibold" : "text-2xl font-bold"}>{routeLoading ? "Calculando…" : money(price)}</p></div>
       <Link className={best ? primary : button} to={`${resultsPath}?veiculo=${result.id}`} state={state}
         aria-label={`Ver detalhes de ${model(vehicle)}`}>Ver detalhes</Link>
     </footer>
@@ -406,7 +409,7 @@ function VehicleDetails({ result, state, accountId, itinerary, routeLoading, rou
       <section className={`${card} grid gap-4 p-5 md:p-6`}>
         <ReviewItinerary state={state} />
         <dl className="grid gap-2 border-y border-[#dbe4e5] py-4 text-sm">
-          <div className="flex justify-between gap-2"><dt>Estimativa para o grupo{trip.returnAt && vehicle.valorEstimado == null && " · ida"}</dt><dd>{routeLoading && price == null ? "Calculando…" : money(price)}</dd></div>
+          <div className="flex justify-between gap-2"><dt>Combustível estimado · ida</dt><dd>{routeLoading && price == null ? "Calculando…" : money(price)}</dd></div>
           {vehicle.combustivelEPedagiosInclusos && <div className="flex justify-between gap-2"><dt>Combustível e pedágios</dt><dd>Inclusos</dd></div>}
         </dl>
         {routeError && <p className={muted}>{routeError}</p>}

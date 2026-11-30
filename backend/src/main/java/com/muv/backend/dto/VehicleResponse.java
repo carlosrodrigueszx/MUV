@@ -14,5 +14,6 @@ public record VehicleResponse(
         BigDecimal averageConsumptionKmPerLiter,
         String photo,
         String description,
-        String status) {
+        String status,
+        String fuelType) {
 }

@@ -14,6 +14,7 @@ import org.springframework.mock.env.MockEnvironment;
 class EstimativaFreteServiceTest {
     private static final String PREFIXO = "muv.estimativa.pessoa.";
     private final PercursoService percurso = mock(PercursoService.class);
+    private final CotacaoCombustivelService cotacoes = mock(CotacaoCombustivelService.class);
     private final MockEnvironment configuracao = new MockEnvironment()
             .withProperty(PREFIXO + "consumo-km-litro", "10")
             .withProperty(PREFIXO + "preco-litro", "6.10")
@@ -23,7 +24,40 @@ class EstimativaFreteServiceTest {
             .withProperty(PREFIXO + "operacao-por-km", "0.40")
             .withProperty(PREFIXO + "remuneracao", "15")
             .withProperty(PREFIXO + "alerta-percentual", "25");
-    private final EstimativaFreteService service = new EstimativaFreteService(configuracao, percurso);
+    private final EstimativaFreteService service = new EstimativaFreteService(configuracao, percurso, cotacoes);
+
+    @Test
+    void usaCotacaoDaUfDeOrigemERecalculaPisoComNovoPreco() {
+        configuracao.setProperty(PREFIXO + "combustivel-api-tipo", "diesel");
+        configuracao.setProperty(PREFIXO + "piso-fator", "1");
+        configuracao.setProperty(PREFIXO + "piso-minimo", "0");
+        var data = LocalDate.parse(configuracao.getRequiredProperty(PREFIXO + "data-combustivel"));
+        when(cotacoes.consultar("diesel", "CE")).thenReturn(
+                new CotacaoCombustivelService.Cotacao(new BigDecimal("7.20"), "Petrobras", data),
+                new CotacaoCombustivelService.Cotacao(new BigDecimal("7.40"), "Petrobras", data));
+
+        var distancia = new BigDecimal("100");
+        var previa = service.calcular("PESSOA", distancia, "CE");
+        var recalculada = service.calcular("PESSOA", distancia, "CE");
+
+        assertThat(previa.valorEstimado()).isEqualByComparingTo("127");
+        assertThat(previa.fonteCombustivel()).isEqualTo("Petrobras");
+        assertThat(previa.dataCombustivel()).isEqualTo(data);
+        assertThat(previa.piso()).isEqualByComparingTo("112");
+        assertThat(recalculada.piso()).isEqualByComparingTo("114");
+    }
+
+    @Test
+    void recorreAReferenciaManualValidaQuandoColetaEstaVencidaOuUfAusente() {
+        configuracao.setProperty(PREFIXO + "combustivel-api-tipo", "gasolina");
+        when(cotacoes.consultar("gasolina", "CE")).thenReturn(
+                new CotacaoCombustivelService.Cotacao(new BigDecimal("7.20"), "Petrobras", LocalDate.of(2000, 1, 1)));
+
+        assertThat(service.calcular("PESSOA", BigDecimal.TEN, "CE").precoLitro()).isEqualByComparingTo("6.10");
+        assertThat(service.calcular("PESSOA", BigDecimal.TEN, "BA").precoLitro()).isEqualByComparingTo("6.10");
+        configuracao.setProperty(PREFIXO + "data-combustivel", "2000-01-01");
+        assertThat(service.calcular("PESSOA", BigDecimal.TEN, "BA").valorEstimado()).isNull();
+    }
 
     @Test
     void calculaComponentesComPisoDesativadoPorPadrao() {
