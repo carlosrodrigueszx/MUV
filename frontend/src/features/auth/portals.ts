@@ -1,6 +1,6 @@
 import type { Session } from './moduleSession'
 
-type Portal = '/cliente/planejar-viagem' | '/prestador' | '/motorista'
+type Portal = '/cliente/planejar-viagem' | '/prestador' | '/motorista' | '/admin/prestadores'
 const preferenceKey = 'muv.active-portal'
 
 export function portalForPath(pathname: string): Portal | undefined {
@@ -8,6 +8,7 @@ export function portalForPath(pathname: string): Portal | undefined {
   if (section === 'cliente') return '/cliente/planejar-viagem'
   if (section === 'prestador') return '/prestador'
   if (section === 'motorista') return '/motorista'
+  if (section === 'admin') return '/admin/prestadores'
 }
 
 function hasPortal(account: Session, portal: string | null | undefined): portal is Portal {
@@ -15,6 +16,7 @@ function hasPortal(account: Session, portal: string | null | undefined): portal 
     case '/cliente/planejar-viagem': return account.passageiro
     case '/prestador': return account.empresa
     case '/motorista': return account.motorista || (account.prestador && !account.empresa)
+    case '/admin/prestadores': return account.administrador === true
     default: return false
   }
 }
@@ -27,7 +29,8 @@ export function portalDestination(account: Session, pathname: string) {
   if (hasPortal(account, preferred)) return preferred
   if (account.empresa) return '/prestador'
   if (account.motorista || account.prestador) return '/motorista'
-  return account.passageiro ? '/cliente/planejar-viagem' : '/conta'
+  if (account.passageiro) return '/cliente/planejar-viagem'
+  return account.administrador ? '/admin/prestadores' : '/conta'
 }
 
 export function rememberPortal(account: Session, pathname: string) {

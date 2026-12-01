@@ -24,6 +24,8 @@ interface ProviderLayoutProps {
   passengerPortalHref?: string;
   portalLabel?: string;
   areaLabel?: string;
+  currentSession?: Session;
+  activePortal?: "/prestador" | "/motorista" | "/admin/prestadores";
 }
 
 export function ProviderLayout({
@@ -42,16 +44,22 @@ export function ProviderLayout({
   passengerPortalHref = "/cliente/planejar-viagem",
   portalLabel = "PORTAL DO PRESTADOR",
   areaLabel = "Área do prestador",
+  currentSession,
+  activePortal,
 }: ProviderLayoutProps) {
   const { pathname, hash } = useLocation();
-  const portalHome = pathname === "/motorista" || pathname.startsWith("/motorista/")
-    ? "/motorista" : "/prestador";
-  const [session, setSession] = useState<Session | null | undefined>(readRecentSession);
+  const portalHome = activePortal ?? (pathname === "/motorista" || pathname.startsWith("/motorista/")
+    ? "/motorista" : "/prestador");
+  const [loadedSession, setSession] = useState<Session | null | undefined>(readRecentSession);
+  const session = currentSession ?? loadedSession;
+  const reuseSession = currentSession !== undefined;
   const companyPortal = session?.empresa && portalLabel === "PORTAL DO PRESTADOR";
   const inDriverPortal = portalHome === "/motorista";
+  const inAdminPortal = portalHome === "/admin/prestadores";
   const displayPortalLabel = inDriverPortal ? "PORTAL DO MOTORISTA" : companyPortal ? "PORTAL DA EMPRESA" : portalLabel;
 
   useEffect(() => {
+    if (currentSession) return;
     const controller = new AbortController();
     getSession(controller.signal).then(account => {
       if (!controller.signal.aborted) setSession(account);
@@ -59,10 +67,10 @@ export function ProviderLayout({
       if (!controller.signal.aborted) setSession(null);
     });
     return () => controller.abort();
-  }, []);
+  }, [currentSession]);
 
   const providerId = session?.prestador ? session.id : undefined;
-  const requestPath = providerId && (!inDriverPortal || !session?.empresa)
+  const requestPath = providerId && !inAdminPortal && (!inDriverPortal || !session?.empresa)
     ? `${portalHome}/solicitacoes` : undefined;
   const [requestCount, setRequestCount] = useState(0);
   const areaHome = portalLabel === "PORTAL DO MOTORISTA" ? "/motorista" : portalHome;
@@ -77,11 +85,13 @@ export function ProviderLayout({
   const parentSection = sectionPath && sectionPath !== areaHome && pathname.startsWith(sectionPath + "/")
     ? section : undefined;
   const breadcrumbLink = "cursor-pointer rounded-sm hover:text-[#17695b] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
+  const compactDriverBreadcrumb = activePortal === "/motorista" && !requestPath;
 
 
   useEffect(() => {
     if (!requestPath || providerId === undefined) return;
     let request: AbortController | undefined;
+    let active = true;
     async function refresh() {
       request?.abort();
       const controller = new AbortController();
@@ -97,17 +107,19 @@ export function ProviderLayout({
         // Keep the last count while the connection is unavailable.
       }
     }
-    void refresh();
+    if (reuseSession) queueMicrotask(() => { if (active) void refresh(); });
+    else void refresh();
     const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, 15000);
     window.addEventListener("focus", refresh);
     window.addEventListener("muv:solicitacao-respondida", refresh);
     return () => {
+      active = false;
       request?.abort();
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("muv:solicitacao-respondida", refresh);
     };
-  }, [providerId, requestPath, pathname]);
+  }, [providerId, requestPath, pathname, reuseSession]);
 
   return (
     <div
@@ -208,8 +220,8 @@ export function ProviderLayout({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Barra superior */}
-        <header className="flex min-h-20 shrink-0 flex-wrap items-center justify-between gap-3 bg-white px-4 py-4 sm:px-6 md:h-20 md:px-9 md:py-0">
-          <nav aria-label="Navegação estrutural" className="flex flex-wrap items-center gap-2.5 text-[13px] leading-[19px]">
+        <header className={`flex min-h-20 shrink-0 flex-wrap items-center justify-between gap-3 bg-white px-4 py-4 sm:px-6 md:h-20 md:px-9 md:py-0 ${compactDriverBreadcrumb ? "max-sm:gap-x-1" : ""}`}>
+          <nav aria-label="Navegação estrutural" className={`flex flex-wrap items-center gap-2.5 text-[13px] leading-[19px] ${compactDriverBreadcrumb ? "max-sm:flex-nowrap max-sm:whitespace-nowrap" : ""}`}>
             <Link to={areaHome} className={`text-[#637479] ${breadcrumbLink}`}>
               {areaHome === "/motorista" ? "Área do motorista" : companyPortal ? "Área da empresa" : areaLabel}
             </Link>
@@ -250,7 +262,7 @@ export function ProviderLayout({
                 {isOnline ? "Você está online" : "Você está offline"}
               </span>
             </button>}
-            <span className="h-[22px] w-px bg-[#dfe6e7]" />
+            {!inAdminPortal && <span className="h-[22px] w-px bg-[#dfe6e7]" />}
             {requestPath && (
               <Link to={requestPath} aria-label={`Solicitações pendentes: ${requestCount}`}
                 className="relative grid size-9 place-items-center rounded-lg hover:bg-[#f5f7f8]">
@@ -258,10 +270,10 @@ export function ProviderLayout({
                 {requestCount > 0 && <span className="absolute right-0 top-0 rounded-full bg-[#17695b] px-1 text-[10px] text-white">{requestCount}</span>}
               </Link>
             )}
-            <Link to={inDriverPortal ? "/motorista/notificacoes" : "/prestador/notificacoes"}
+            {!inAdminPortal && <Link to={inDriverPortal ? "/motorista/notificacoes" : "/prestador/notificacoes"}
               aria-label="Notificações" className="grid size-9 place-items-center rounded-lg hover:bg-[#f5f7f8]">
               <LuBell size={20} />
-            </Link>
+            </Link>}
             <AccountMenu session={session} avatarUrl={avatarUrl} />
           </div>
         </header>

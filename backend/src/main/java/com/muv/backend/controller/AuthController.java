@@ -8,6 +8,7 @@ import java.security.Principal;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
@@ -28,7 +29,8 @@ public class AuthController {
     }
 
     public record Session(long id, String nome, String email, boolean podeAtivarAutonomo,
-                          boolean prestador, boolean motorista, boolean passageiro, boolean empresa) {}
+                          boolean prestador, boolean motorista, boolean passageiro, boolean empresa,
+                          boolean administrador) {}
 
     @PostMapping("/cadastro/empresa")
     @ResponseStatus(HttpStatus.CREATED)
@@ -51,12 +53,13 @@ public class AuthController {
     }
 
     @GetMapping("/sessao")
-    public Session session(Principal principal) {
+    public Session session(Authentication principal) {
         return accounts.findAccount(principal.getName())
                 .map(a -> {
                     var profiles = accounts.profiles(a.id());
                     return new Session(a.id(), a.nome(), a.email(), profiles.podeAtivarAutonomo(),
-                            profiles.prestador(), profiles.motorista(), profiles.passageiro(), profiles.empresa());
+                            profiles.prestador(), profiles.motorista(), profiles.passageiro(), profiles.empresa(),
+                            principal.getAuthorities().stream().anyMatch(role -> "ROLE_ADMIN".equals(role.getAuthority())));
                 })
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }

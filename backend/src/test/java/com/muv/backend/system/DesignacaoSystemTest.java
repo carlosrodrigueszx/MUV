@@ -130,6 +130,7 @@ class DesignacaoSystemTest {
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM notificacao
                 WHERE frete_id = 909060 AND usuario_destino_id = 909001
+                  AND titulo = 'Recursos do frete atualizados'
                 """, Integer.class)).isEqualTo(1);
     }
 

@@ -48,12 +48,14 @@ class AuthNavigationTest {
             wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//summary[span[normalize-space()='Menu da conta']]"))).click();
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//p[normalize-space()='Minha conta']")));
             wait.until(ExpectedConditions.elementToBeClickable(
-                    By.xpath("//button[normalize-space()='Seja motorista']"))).click();
-            wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("dialog[open] input[name='cnh']")));
+                    By.cssSelector("details a[href='/conta']"))).click();
             wait.until(ExpectedConditions.elementToBeClickable(
-                    By.xpath("//dialog//button[normalize-space()='Fechar']"))).click();
+                    By.xpath("//button[normalize-space()='Cadastrar motorista vinculado']"))).click();
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("cnh")));
+            wait.until(ExpectedConditions.elementToBeClickable(
+                    By.xpath("//button[normalize-space()='Cancelar']"))).click();
+            driver.get(planner);
             wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//summary[span[normalize-space()='Menu da conta']]"))).click();
-            wait.until(ExpectedConditions.urlToBe(planner));
             wait.until(ExpectedConditions.elementToBeClickable(
                     By.xpath("//button[normalize-space()='Sair']"))).click();
             wait.until(ExpectedConditions.urlToBe(base + "/entrar"));

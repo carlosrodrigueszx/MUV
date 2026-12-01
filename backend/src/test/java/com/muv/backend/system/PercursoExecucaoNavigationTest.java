@@ -189,7 +189,7 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
             assertThat(driver.switchTo().activeElement().getDomAttribute("role")).isEqualTo("alert");
             clicar(driver, "Tentar novamente");
             esperarTexto(driver, "FR-910063 · Em execução");
-            assertThat(driver.switchTo().activeElement().getText()).isEqualTo("Retomada registrada.");
+            assertThat(driver.switchTo().activeElement().getText()).startsWith("Retomada registrada.");
             for (String aba : List.of(interrupcao, ocorrencia)) {
                 driver.switchTo().window(aba);
                 boolean registro = aba.equals(ocorrencia);

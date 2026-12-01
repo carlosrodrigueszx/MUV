@@ -51,6 +51,8 @@ class ContratacaoSystemTest {
         driver.findElement(By.name("senha")).sendKeys("Teste-rf008");
         driver.findElement(By.cssSelector("form button:not([type='button'])")).click();
         wait.until(ExpectedConditions.not(ExpectedConditions.urlContains("/entrar")));
+        // A consulta de sessão do visitante retorna 401 antes do login.
+        driver.manage().logs().get(LogType.BROWSER);
     }
 
     @AfterEach
@@ -91,9 +93,11 @@ class ContratacaoSystemTest {
         wait.until(ExpectedConditions.elementToBeClickable(By.linkText("Ver histórico da solicitação"))).click();
         wait.until(ExpectedConditions.elementToBeClickable(By.linkText("Ver frete contratado"))).click();
         conferirFrete();
-        assertTrue(driver.manage().logs().get(LogType.BROWSER).getAll().stream()
-                .noneMatch(entry -> entry.getLevel() == java.util.logging.Level.SEVERE
-                        && !entry.getMessage().contains("favicon")));
+        var errosNoConsole = driver.manage().logs().get(LogType.BROWSER).getAll().stream()
+                .filter(entry -> entry.getLevel() == java.util.logging.Level.SEVERE
+                        && !entry.getMessage().contains("favicon"))
+                .toList();
+        assertTrue(errosNoConsole.isEmpty(), errosNoConsole::toString);
     }
 
     private void conferirFrete() {

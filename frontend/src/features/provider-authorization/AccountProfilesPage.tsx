@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { LuArrowRight, LuShieldCheck } from "react-icons/lu";
-import { AccountMenu } from "../auth/AccountMenu";
+import { LuArrowRight, LuPlus, LuShieldCheck } from "react-icons/lu";
+import type { Session } from "../auth/api";
+import { ProviderLayout } from "../../components/layout/ProviderLayout";
+import { AccountNavbar } from "../freight-history/components/AccountNavbar";
+import { AdminLayout } from "./AdminLayout";
 import { getProfiles, getAccountDetails, getProfessionalData, requestAuthorization, updateRegions } from "./api";
-import type { AccountProfiles, Authorization, Region, ProfessionalData } from "./types";
+import type { AccountProfiles, Authorization, Region } from "./types";
 
-import { Brand } from "../auth/components";
 import { usePortalHome, useSession } from "../auth/session";
-import { Credentials, PersonalDetails, ProfessionalDetails, type AccountDetails } from "./AccountDetails";
+import { Credentials, PersonalDetails, ProfessionalDetails } from "./AccountDetails";
 import { profiles, type Profile } from "../registration/data";
 import "../registration/registration.css";
 
@@ -42,231 +44,347 @@ function parseRegions(value: string): Region[] {
   return [...unique.values()];
 }
 
+const tabs = [
+  { key: "dados-pessoais", label: "Dados pessoais" },
+  { key: "meus-perfis", label: "Meus perfis" },
+  { key: "seguranca", label: "Segurança" },
+] as const;
+type Tab = typeof tabs[number]["key"];
+type Editor = { profile: Exclude<Profile, "CLIENTE">; operation: "add" | "edit" };
+
+function tabFromHash(hash: string): Tab {
+  if (hash === "#dados-pessoais") return "dados-pessoais";
+  if (hash === "#seguranca" || hash === "#credenciais") return "seguranca";
+  return "meus-perfis";
+}
+
+function AccountSkeleton() {
+  return <div role="status" aria-busy="true" className="space-y-3">
+    <span className="sr-only">Carregando dados da conta…</span>
+    <div aria-hidden="true" className="h-16 rounded-xl bg-emerald-950/5 motion-safe:animate-pulse" />
+    <div aria-hidden="true" className="h-20 rounded-xl bg-emerald-950/5 motion-safe:animate-pulse" />
+  </div>;
+}
+
+function AccountFrame({ account, children }: { account?: Session; children: React.ReactNode }) {
+  const portal = usePortalHome();
+  const professional = account && (portal === "/motorista" || portal === "/prestador");
+  const administrative = account && portal === "/admin/prestadores";
+  const content = <div className="auth-layout reg-compact !block !min-h-0 !bg-transparent">
+    <div className={`mx-auto w-full min-w-0 max-w-5xl ${professional || administrative ? "" : "px-4 py-6 sm:px-8 sm:py-9"}`}>
+      <h1 className="!max-w-none !text-left">Minha conta</h1>
+      {account && <div className="mb-5 mt-4 flex items-center gap-3">
+        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#e2f0ec] font-bold text-[#1D695B]">
+          {account.nome.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}
+        </span>
+        <div className="min-w-0 break-words leading-tight">
+          <strong className="block font-semibold">{account.nome}</strong>
+          <span className="text-sm text-[#53636A]">Titular da conta</span>
+        </div>
+      </div>}
+      {children}
+    </div>
+  </div>;
+  if (professional) return <ProviderLayout pageTitle="Minha conta" activeNavKey="" isOnline={null}
+    activePortal={portal} currentSession={account} organizationName={account.nome}>{content}</ProviderLayout>;
+  if (administrative) return <AdminLayout pageTitle="Minha conta" activeNavKey="" account={account}>
+    {content}
+  </AdminLayout>;
+
+  return <div className="min-h-screen bg-[#f5f8f7]">
+    {account && <AccountNavbar currentSession={account} fixed={false} showDriverSignup />}
+    <main>{content}</main>
+  </div>;
+}
+
+function AccountTabs({ tab, select, id }: { tab: Tab; select: (tab: Tab) => void; id: string }) {
+  function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const next = { ArrowLeft: (index + tabs.length - 1) % tabs.length,
+      ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    document.getElementById(`${id}-${tabs[next].key}`)?.focus();
+  }
+
+  return <div role="tablist" aria-label="Minha conta" className="mb-4 flex gap-1 border-b border-[#d8e2e5] sm:gap-3">
+    {tabs.map(({ key, label }, index) => <button key={key} id={`${id}-${key}`} type="button" role="tab"
+      aria-selected={tab === key} aria-controls={`${id}-painel-${key}`} tabIndex={tab === key ? 0 : -1}
+      onKeyDown={event => move(event, index)} onClick={() => select(key)}
+      className={`min-h-11 cursor-pointer rounded-t-lg border-b-2 px-2 text-sm font-semibold sm:px-4 ${tab === key
+        ? "border-[#1D695B] bg-[#e2f0ec] text-[#174F45]" : "border-transparent text-[#53636A] hover:bg-white"}`}>
+      {label}
+    </button>)}
+  </div>;
+}
+
+function useAccountData<T>(enabled: boolean, load: (signal?: AbortSignal) => Promise<T>) {
+  const [value, setValue] = useState<T>();
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!enabled || value !== undefined || error) return;
+    const controller = new AbortController();
+    void Promise.resolve().then(() => {
+      controller.signal.throwIfAborted();
+      return load(controller.signal);
+    }).then(result => {
+      if (!controller.signal.aborted) setValue(result);
+    }).catch(failure => {
+      if (controller.signal.aborted) return;
+      if (failure instanceof Error && failure.message === "SESSION_REQUIRED") navigate("/entrar", { replace: true });
+      else setError(failure instanceof Error ? failure.message : "Não foi possível carregar os dados.");
+    });
+    return () => controller.abort();
+  }, [enabled, value, error, load, navigate]);
+  return { value, setValue, error, retry: () => setError("") };
+}
+
+function LoadError({ error, retry }: { error: string; retry: () => void }) {
+  return <div className="space-y-2">
+    <p role="alert" className="text-sm text-red-800">{error}</p>
+    <button className={secondary} type="button" onClick={retry}>Tentar novamente</button>
+  </div>;
+}
+
 export function AccountProfilesPage() {
+  const { session, check } = useSession();
   const navigate = useNavigate();
   const { hash } = useLocation();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [selected, setSelected] = useState<Profile>();
-  const { session, check } = useSession();
-  const [editor, setEditor] = useState<{ profile: Profile; operation: "add" | "edit" }>();
+  const id = useId();
+  if (session.status === "anonymous" || session.status === "expired") return <Navigate replace to="/entrar" />;
+  if (session.status === "authenticated") return <AuthenticatedAccount key={session.account.id} account={session.account} id={id} />;
+  const tab = tabFromHash(hash);
+  return <AccountFrame>
+    <AccountTabs tab={tab} select={value => navigate(`#${value}`)} id={id} />
+    <div role="tabpanel" id={`${id}-painel-${tab}`} aria-labelledby={`${id}-${tab}`}>
+      {session.status === "unavailable"
+        ? <LoadError error="Não foi possível verificar sua sessão." retry={() => { void check(); }} />
+        : <AccountSkeleton />}
+    </div>
+    {tabs.filter(item => item.key !== tab).map(({ key }) => <div key={key} role="tabpanel" hidden
+      id={`${id}-painel-${key}`} aria-labelledby={`${id}-${key}`} />)}
+  </AccountFrame>;
+}
+
+function AuthenticatedAccount({ account, id }: { account: Session; id: string }) {
+  const navigate = useNavigate();
+  const { hash } = useLocation();
   const home = usePortalHome();
-  const [person, setPerson] = useState<AccountDetails>();
-  const [data, setData] = useState<AccountProfiles>();
-  const [professional, setProfessional] = useState<ProfessionalData | null>(null);
-  const [professionalError, setProfessionalError] = useState("");
-  const [error, setError] = useState("");
+  const { check } = useSession();
+  const tab = tabFromHash(hash);
+  const [editor, setEditor] = useState<Editor>();
+  const [showAdd, setShowAdd] = useState(false);
+  const addOpen = showAdd || hash === "#seja-motorista";
+  const [openDetails, setOpenDetails] = useState<Profile>();
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
+  const editorReturn = useRef<HTMLElement | null>(null);
+  const details = useAccountData(tab === "dados-pessoais", getAccountDetails);
+  const profileData = useAccountData(tab === "meus-perfis", getProfiles);
+  const professional = useAccountData(tab === "meus-perfis" && openDetails !== undefined, getProfessionalData);
+  const data = profileData.value;
+  const active = home === "/prestador" ? "EMPRESA" : home === "/motorista"
+    ? data?.prestador?.tipo === "AUTONOMO" ? "AUTONOMO" : "MOTORISTA_VINCULADO" : "CLIENTE";
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([getProfiles(), getAccountDetails()]).then(([profile, details]) => {
-      if (!active) return;
-      setData(profile);
-      setPerson(details);
-      return getProfessionalData().then(details => {
-        if (active) setProfessional(details);
-      }).catch(() => {
-        if (active) setProfessionalError("Não foi possível carregar seus dados profissionais.");
-      });
-    }).catch(failure => {
-      if (!active) return;
-      if (failure instanceof Error && failure.message === "SESSION_REQUIRED") navigate("/entrar", { replace: true });
-      else setError(failure instanceof Error ? failure.message : "Não foi possível carregar a conta.");
+  const entries = [
+    ...(data?.clienteAtivo ? [{ key: "CLIENTE" as const, to: "/cliente/planejar-viagem" }] : []),
+    ...(data?.prestador?.tipo === "EMPRESA" ? [{ key: "EMPRESA" as const, to: "/prestador" }] : []),
+    ...(data?.prestador?.tipo === "AUTONOMO" ? [{ key: "AUTONOMO" as const, to: "/motorista" }] : []),
+    ...(account.motorista && data?.prestador?.tipo !== "AUTONOMO"
+      ? [{ key: "MOTORISTA_VINCULADO" as const, to: "/motorista" }] : []),
+  ];
+  const allowed: Editor["profile"][] = data?.clienteAtivo ? [
+    ...(!data.prestador ? ["AUTONOMO", "EMPRESA"] as const : []),
+    ...(!account.motorista ? ["MOTORISTA_VINCULADO"] as const : []),
+  ] : [];
+
+  function selectTab(value: Tab) {
+    if (value === tab) return;
+    setEditor(undefined);
+    navigate(`#${value}`);
+  }
+
+  function openEditor(value: Editor) {
+    editorReturn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setNotice("");
+    setEditor(value);
+  }
+
+  function closeEditor() {
+    setEditor(undefined);
+    requestAnimationFrame(() => {
+      if (editorReturn.current?.isConnected) editorReturn.current.focus();
+      else document.getElementById(`${id}-meus-perfis`)?.focus();
     });
-    return () => { active = false; };
-  }, [navigate]);
-
-  useEffect(() => {
-    if (!person) return;
-    if (["#credenciais", "#seja-motorista", "#area-do-prestador"].includes(hash)) {
-      document.getElementById(hash.slice(1))?.scrollIntoView();
-    }
-  }, [hash, person]);
+  }
 
   useEffect(() => {
     if (editor) document.getElementById("professional-editor-title")?.focus();
   }, [editor]);
 
-  const missing = useMemo(() => {
-    const existing = new Set(data?.prestador?.autorizacoes.map(item => item.modalidade) ?? []);
-    return { people: !existing.has("PESSOA"), packages: !existing.has("ENCOMENDA") };
-  }, [data]);
+  function professionalFor(profile: Profile) {
+    const value = professional.value;
+    if (!value) return;
+    if (profile === "EMPRESA" && value.empresa) return { ...value, habilitacao: null };
+    if (profile !== "EMPRESA" && profile !== "CLIENTE" && value.habilitacao) {
+      return { ...value, empresa: null, modalidades: value.empresa ? [] : value.modalidades };
+    }
+  }
+
+  async function refreshProfessional() {
+    if (!editor) return;
+    const adding = editor.operation === "add";
+    const [newProfessional, newProfiles] = await Promise.all([
+      getProfessionalData(),
+      adding ? getProfiles() : Promise.resolve(undefined),
+      adding ? check() : Promise.resolve(undefined),
+    ]);
+    professional.setValue(newProfessional);
+    if (newProfiles) profileData.setValue(newProfiles);
+    setOpenDetails(editor.profile);
+    setShowAdd(false);
+    if (hash === "#seja-motorista") navigate("#meus-perfis", { replace: true });
+    setNotice(adding ? "Perfil adicionado à sua conta." : "Dados profissionais atualizados.");
+    closeEditor();
+  }
+
+  return <AccountFrame account={account}>
+    <AccountTabs tab={tab} select={selectTab} id={id} />
+    <div role="tabpanel" id={`${id}-painel-${tab}`} aria-labelledby={`${id}-${tab}`} tabIndex={0}
+      className="min-w-0 space-y-4">
+      {tab === "dados-pessoais" && <div className="rounded-xl border border-[#d8e2e5] bg-white p-4 sm:p-6">
+        {details.error ? <LoadError {...details} /> : details.value
+          ? <PersonalDetails account={details.value} refresh={async () => details.setValue(await getAccountDetails())} />
+          : <AccountSkeleton />}
+      </div>}
+      {tab === "seguranca" && <div className="rounded-xl border border-[#d8e2e5] bg-white p-4 sm:p-6"><Credentials /></div>}
+      {tab === "meus-perfis" && <>
+        {notice && <p role="status" className="rounded-lg bg-[#e1f1ec] px-4 py-3 text-sm text-[#155c50]">{notice}</p>}
+        {profileData.error ? <LoadError {...profileData} /> : !data ? <AccountSkeleton /> : editor
+          ? <div className="rounded-xl border border-[#d8e2e5] bg-white p-4 sm:p-6">
+            <ProfessionalDetails key={editor.profile} profile={editor.profile} name={account.nome}
+              data={editor.operation === "edit" ? professionalFor(editor.profile) : undefined}
+              cancel={closeEditor} refresh={refreshProfessional} />
+          </div>
+          : <>
+            {account.administrador && <Link className={`${secondary} inline-flex items-center gap-2`} to="/admin/prestadores">
+              <LuShieldCheck aria-hidden /> Acessar administração
+            </Link>}
+            {entries.map(({ key, to }) => {
+              const { Icon, text, title } = profiles[key];
+              const professionalData = professionalFor(key);
+              const detailsId = `${id}-profissional-${key}`;
+              const isOpen = key === openDetails;
+              return <article key={key} className="rounded-xl border border-[#d8e2e5] bg-white p-4 sm:p-5">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="reg-card-icon shrink-0"><Icon aria-hidden /></span>
+                  <div className="min-w-0 flex-1"><h2 className="font-semibold">{title}</h2>
+                    <p className="text-sm text-[#53636A]">{text}</p></div>
+                  {active === key && <span className="shrink-0 rounded-full bg-[#e2f0ec] px-2.5 py-1 text-xs font-semibold text-[#155c50]">Perfil ativo</span>}
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[#e2eae8] pt-2">
+                  {key !== "CLIENTE" && <button type="button" className="min-h-11 cursor-pointer text-sm font-semibold text-[#1D695B] hover:underline"
+                    aria-expanded={isOpen} aria-controls={detailsId}
+                    onClick={() => setOpenDetails(isOpen ? undefined : key)}>Dados profissionais</button>}
+                  <Link to={to} aria-label={`Acessar perfil: ${title}`}
+                    className="ml-auto inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#1D695B] hover:underline">
+                    Acessar perfil <LuArrowRight aria-hidden />
+                  </Link>
+                </div>
+                <div id={detailsId} hidden={!isOpen}>
+                  {isOpen && (professional.error ? <LoadError {...professional} />
+                    : professional.value === undefined ? <AccountSkeleton />
+                    : professionalData && key !== "CLIENTE" ? <ProfessionalDetails profile={key} data={professionalData}
+                      refresh={refreshProfessional} onEdit={() => openEditor({ profile: key, operation: "edit" })} />
+                    : <p className="text-sm text-[#53636A]">Nenhum dado profissional cadastrado nesta conta.</p>)}
+                </div>
+                {data.prestador && data.prestador.tipo === key && <ProfileAuthorizations
+                  profile={data.prestador} update={profileData.setValue} openInitially={hash === "#area-do-prestador"} />}
+              </article>;
+            })}
+            {allowed.length > 0 && <section id="seja-motorista" className="space-y-3">
+              <button type="button" className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#1D695B] bg-white px-4 py-2 text-sm font-semibold text-[#1D695B] hover:bg-[#e2f0ec]"
+                aria-expanded={addOpen} aria-controls={`${id}-adicionar`}
+                onClick={() => {
+                  setShowAdd(!addOpen);
+                  if (hash === "#seja-motorista") navigate("#meus-perfis", { replace: true });
+                }}><LuPlus aria-hidden /> Adicionar perfil profissional</button>
+              <div id={`${id}-adicionar`} hidden={!addOpen}>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {allowed.map(profile => <button type="button" className={secondary} key={profile}
+                    onClick={() => openEditor({ profile, operation: "add" })}>Cadastrar {profiles[profile].title.toLocaleLowerCase("pt-BR")}</button>)}
+                </div>
+              </div>
+            </section>}
+          </>}
+      </>}
+    </div>
+    {tabs.filter(item => item.key !== tab).map(({ key }) => <div key={key} role="tabpanel" hidden
+      id={`${id}-painel-${key}`} aria-labelledby={`${id}-${key}`} />)}
+  </AccountFrame>;
+}
+
+function ProfileAuthorizations({ profile, update, openInitially }: {
+  profile: NonNullable<AccountProfiles["prestador"]>;
+  update: (data: AccountProfiles) => void;
+  openInitially: boolean;
+}) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(openInitially);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const id = useId();
+  const existing = new Set(profile.autorizacoes.map(item => item.modalidade));
+  const people = !existing.has("PESSOA");
+  const packages = !existing.has("ENCOMENDA");
+  const canRequest = people || packages;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const element = event.currentTarget;
-    const form = new FormData(element);
+    if (busy) return;
+    const form = new FormData(event.currentTarget);
     setError(""); setNotice(""); setBusy(true);
     try {
       const regioes = parseRegions(String(form.get("regioes") ?? ""));
-      const modalidades = [form.get("pessoas") && "PESSOA", form.get("encomendas") && "ENCOMENDA"].filter(Boolean);
-      if (!modalidades.length) throw new Error("Selecione ao menos uma modalidade ainda não solicitada.");
-      const payload = {
-        tipo: data?.prestador?.tipo,
-        cpf: form.get("cpf") || null, cnh: form.get("cnh") || null, categoriaCnh: form.get("categoriaCnh") || null,
-        cnpj: form.get("cnpj") || null, razaoSocial: form.get("razaoSocial") || null, nomeFantasia: form.get("nomeFantasia") || null,
-        regioes, modalidades,
-      };
-      const updated = await requestAuthorization(payload);
-      setData(updated); setNotice("Solicitação enviada para análise.");
-      element.reset();
+      if (canRequest) {
+        const modalidades = [form.get("pessoas") && "PESSOA", form.get("encomendas") && "ENCOMENDA"].filter(Boolean);
+        if (!modalidades.length) throw new Error("Selecione ao menos uma modalidade ainda não solicitada.");
+        update(await requestAuthorization({ tipo: profile.tipo, regioes, modalidades }));
+        setNotice("Solicitação enviada para análise.");
+      } else {
+        update(await updateRegions(regioes));
+        setNotice("Regiões atualizadas.");
+      }
     } catch (failure) {
       if (failure instanceof Error && failure.message === "SESSION_REQUIRED") navigate("/entrar", { replace: true });
-      else setError(failure instanceof Error ? failure.message : "Não foi possível enviar a solicitação.");
+      else setError(failure instanceof Error ? failure.message : "Não foi possível atualizar.");
     } finally { setBusy(false); }
   }
 
-  async function saveRegions(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(""); setNotice(""); setBusy(true);
-    try {
-      const form = new FormData(event.currentTarget);
-      setData(await updateRegions(parseRegions(String(form.get("regioes") ?? ""))));
-      setNotice("Regiões atualizadas.");
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Não foi possível atualizar."); }
-    finally { setBusy(false); }
-  }
-
-  if (session.status === "anonymous" || session.status === "expired") return <Navigate replace to="/entrar" />;
-  if (session.status === "unavailable") return <main className="mx-auto max-w-lg p-8">
-    <p role="alert">Não foi possível verificar sua sessão.</p>
-    <button type="button" className={secondary} onClick={() => void check()}>Tentar novamente</button>
-  </main>;
-  if (session.status === "checking" || (!data && !error)) return <main className="grid min-h-screen place-items-center bg-[#f5f7f8]"><p role="status">Carregando sua conta…</p></main>;
-
-  async function refreshProfessional() {
-    const [profile, details, account] = await Promise.all([getProfiles(), getProfessionalData(), getAccountDetails(), check()]);
-    setData(profile);
-    setProfessional(details);
-    setPerson(account);
-  }
-
-  const active = home === "/prestador" ? "EMPRESA" : home === "/motorista"
-    ? data?.prestador?.tipo === "AUTONOMO" ? "AUTONOMO" : "MOTORISTA_VINCULADO" : "CLIENTE";
-  const entries = [
-    ...(data?.clienteAtivo ? [{ key: "CLIENTE" as const, to: "/cliente/planejar-viagem" }] : []),
-    ...(data?.prestador?.tipo === "EMPRESA" ? [{ key: "EMPRESA" as const, to: "/prestador" }] : []),
-    ...(data?.prestador?.tipo === "AUTONOMO" ? [{ key: "AUTONOMO" as const, to: "/motorista" }] : []),
-    ...(person?.motorista && data?.prestador?.tipo !== "AUTONOMO"
-      ? [{ key: "MOTORISTA_VINCULADO" as const, to: "/motorista" }] : []),
-  ];
-
-  const companyDetails = professional?.empresa ? { ...professional, habilitacao: null } : undefined;
-  const licenseDetails = professional?.habilitacao
-    ? { ...professional, empresa: null, modalidades: professional.empresa ? [] : professional.modalidades } : undefined;
-  const licenseProfile = data?.prestador?.tipo === "AUTONOMO" ? "AUTONOMO" : "MOTORISTA_VINCULADO";
-
-  return <div className="auth-layout reg-compact">
-    <header className="auth-mobile"><div className="flex items-center justify-between gap-4"><Brand />
-      <AccountMenu session={session.status === "authenticated" ? session.account : undefined} />
-    </div></header>
-    {editor ? <main className="mx-auto w-full max-w-[66rem] min-w-0 px-5 py-10">
-      <ProfessionalDetails key={editor.profile} profile={editor.profile} name={person?.nome}
-        data={editor.operation === "edit" ? editor.profile === "EMPRESA" ? companyDetails : licenseDetails : undefined}
-        cancel={() => setEditor(undefined)}
-        refresh={async () => {
-          await refreshProfessional();
-          setNotice(editor.operation === "add" ? "Perfil adicionado à sua conta." : "Dados profissionais atualizados.");
-          setEditor(undefined);
-        }} />
-    </main> :     <main className="mx-auto w-full max-w-[72rem] min-w-0 px-5 py-10">
-      <h1 className="!text-left !max-w-none">Minha conta</h1>
-      <p className="mt-3 text-[#53636A]">Gerencie seus dados pessoais e os perfis da sua conta MUV.</p>
-      {person && <div className="mt-7 flex items-center gap-4 border-b border-[#d8e2e5] pb-4">
-        <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-full bg-[#e2f0ec] font-bold text-[#1D695B]">
-          {person.nome.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}
-        </span>
-        <div className="min-w-0 break-words"><strong className="block text-xl">{person.nome}</strong>Titular da conta</div>
-      </div>}
-      {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-      {professionalError && <p role="alert" className="mt-5 text-sm text-red-800">{professionalError}</p>}
-      {notice && <p role="status" className="mt-5 rounded-lg bg-[#e1f1ec] p-3 text-sm text-[#155c50]">{notice}</p>}
-      {data?.administrador && <section className="mt-7 overflow-hidden rounded-2xl border border-[#17695b] bg-[#104e43] p-6 text-white shadow-lg sm:p-7">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-4">
-            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white/15"><LuShieldCheck aria-hidden size={25}/></span>
-            <div>
-              <span className="inline-flex rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold tracking-wide">ACESSO RESTRITO</span>
-              <h2 className="mt-3 text-2xl font-bold">Área de administração</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#d7ebe5]">Analise solicitações e decida as autorizações de empresas e prestadores autônomos por modalidade.</p>
-            </div>
-          </div>
-          <Link className="inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-bold text-[#104e43] transition hover:bg-[#e5f2ee]" to="/admin/prestadores">
-            Acessar administração <LuArrowRight aria-hidden size={17}/>
-          </Link>
-        </div>
-      </section>}
-      <div className="mt-6 grid min-w-0 gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12">
-        <div className="min-w-0 space-y-6">
-          {person && <PersonalDetails account={person} refresh={async () => setPerson(await getAccountDetails())} />}
-          {person && <Credentials />}
-          <section id="seja-motorista" className="space-y-3 border-l-[3px] border-[#1D695B] bg-[#f3f6f5] p-5">
-            <h2 className="text-xl font-bold">Perfis profissionais</h2>
-            <p className="text-sm">Cadastre uma atuação ou solicite autorização na sua conta.</p>
-            <a className={primary+" inline-block"} href="#area-do-prestador">Área do prestador</a>
-            {data?.clienteAtivo && <div className="flex flex-wrap gap-2">
-              {!data.prestador && <><button type="button" className={secondary} onClick={() => setEditor({ profile: "AUTONOMO", operation: "add" })}>Cadastrar prestador autônomo</button>
-                <button type="button" className={secondary} onClick={() => setEditor({ profile: "EMPRESA", operation: "add" })}>Cadastrar empresa</button></>}
-              {!person?.motorista && <button type="button" className={secondary}
-                onClick={() => setEditor({ profile: "MOTORISTA_VINCULADO", operation: "add" })}>Cadastrar motorista vinculado</button>}
-            </div>}
-          </section>
-        </div>
-        <div className="min-w-0 space-y-5">
-          <h2 className="text-xl font-bold text-[#174F45]">Meus perfis</h2>
-          {entries.map(({ key, to }) => {
-            const { Icon, text, title } = profiles[key];
-            return <Link key={key} to={to} className={`flex flex-wrap items-center gap-3 rounded-xl border p-5 ${active === key ? "border-[#1D695B]" : "border-[#d8e2e5]"}`}>
-              <span className="reg-card-icon"><Icon aria-hidden="true" /></span>
-              <span className="min-w-0 flex-1"><strong>{title}</strong><span className="block text-sm text-[#53636A]">{text}</span></span>
-              {active === key && <span className="rounded-full bg-[#e2f0ec] px-3 py-1 text-sm">Perfil ativo</span>}
-            </Link>;
-          })}
-          {entries.length > 1 && <>
-            <button type="button" className={secondary+" w-full"} onClick={() => { setSelected(undefined); dialog.current?.showModal(); }}>Trocar perfil</button>
-            <dialog ref={dialog} aria-labelledby="account-switch-title"
-              className="m-auto max-h-[85dvh] w-[min(calc(100%-2rem),32rem)] max-w-full overflow-auto rounded-xl border border-[#d8e2e5] bg-white p-5 text-[#1d2d32] backdrop:bg-black/50">
-              <h2 id="account-switch-title" className="text-xl font-bold">Trocar perfil</h2>
-              <p className="mt-2 text-sm">Perfil em uso: {profiles[active].title}</p>
-              <form className="mt-4 space-y-4" onSubmit={event => {
-                event.preventDefault();
-                const choice = entries.find(entry => entry.key === selected);
-                if (choice) { dialog.current?.close(); navigate(choice.to); }
-              }}>
-                <fieldset className="space-y-2"><legend className="mb-2 font-semibold">Perfis disponíveis</legend>
-                  {entries.map(({ key }) => <label key={key} className="flex cursor-pointer items-center gap-3 rounded-lg border border-[#d8e2e5] p-3">
-                    <input type="radio" name="perfil" checked={key === selected} onChange={() => setSelected(key)} className="accent-[#1D695B]" />
-                    <span>{profiles[key].title}</span>
-                  </label>)}
-                </fieldset>
-                <div className="flex flex-wrap justify-end gap-2">
-                  <button type="button" className={secondary} onClick={() => dialog.current?.close()}>Cancelar</button>
-                  <button className={primary} disabled={!selected || selected === active}>Confirmar perfil</button>
-                </div>
-              </form>
-            </dialog>
-          </>}
-          {companyDetails && <ProfessionalDetails data={companyDetails} profile="EMPRESA" refresh={refreshProfessional}
-            onEdit={() => setEditor({ profile: "EMPRESA", operation: "edit" })} />}
-          {licenseDetails && <ProfessionalDetails data={licenseDetails} profile={licenseProfile} refresh={refreshProfessional}
-            onEdit={() => setEditor({ profile: licenseProfile, operation: "edit" })} />}
-        </div>
-      </div>
-      <div id="area-do-prestador" className="mt-8 grid min-w-0 gap-5 lg:grid-cols-2">
-        <div className="min-w-0 space-y-5">
-          {data?.prestador && (missing.people || missing.packages) && <section className="rounded-2xl border border-[#d8e2e5] bg-white p-6"><h2 className="text-xl font-bold">Atuar como prestador</h2>
-            <form className="mt-5 space-y-4" onSubmit={submit}>
-              <label className="block text-xs font-semibold text-[#637479]">Regiões atendidas<input name="regioes" required className={`${input} mt-2`} defaultValue={data?.prestador?.regioes.map(r => `${r.cidade}/${r.estado}`).join("; ")} placeholder="Fortaleza/CE; Caucaia/CE"/><span className="mt-1 block font-normal">Informe Cidade/UF e separe regiões por ponto e vírgula.</span></label>
-              <div className="flex flex-wrap gap-5 text-sm font-semibold">{missing.people && <label className="cursor-pointer"><input className="mr-2 cursor-pointer accent-[#17695b]" type="checkbox" name="pessoas"/>Frete de pessoas</label>}{missing.packages && <label className="cursor-pointer"><input className="mr-2 cursor-pointer accent-[#17695b]" type="checkbox" name="encomendas"/>Frete de encomendas</label>}</div>
-              <p className="text-xs text-[#637479]">Cada modalidade passa por análise independente. O cadastro não libera propostas.</p><button className={primary} disabled={busy}>{busy ? "Enviando…" : "Solicitar autorização"}</button>
-            </form></section>}
-          {data?.prestador && !(missing.people || missing.packages) && <section className="rounded-2xl border border-[#d8e2e5] bg-white p-6"><h2 className="text-xl font-bold">Regiões atendidas</h2><form className="mt-4 space-y-4" onSubmit={saveRegions}><input name="regioes" className={input} defaultValue={data.prestador.regioes.map(r => `${r.cidade}/${r.estado}`).join("; ")}/><button className={secondary} disabled={busy}>Atualizar regiões</button></form></section>}
-        </div>
-      <div className="space-y-5"><section className="rounded-2xl border border-[#d8e2e5] bg-white p-6"><h2 className="text-xl font-bold">Minhas autorizações</h2><div className="mt-5 space-y-4">{data?.prestador?.autorizacoes.length ? data.prestador.autorizacoes.map(statusCard) : <p className="rounded-xl bg-[#f5f7f8] p-4 text-sm text-[#637479]">Nenhuma modalidade solicitada.</p>}</div>{data?.prestador?.autorizacoes.some(item => item.situacao === "APROVADO") && <Link className={`${primary} mt-5 inline-block`} to={data.prestador.tipo === "AUTONOMO" ? "/motorista" : "/prestador"}>{data.prestador.tipo === "AUTONOMO" ? "Acessar como motorista" : "Acessar como prestador"}</Link>}<div className="mt-4 rounded-xl bg-[#e1f1ec] p-4 text-sm"><strong className="text-[#155c50]">Sem duplicar cadastros</strong><p className="mt-1">A autorização adiciona permissões à sua conta atual. Não é necessário criar outra senha.</p></div></section>
-        </div>
-      </div>
-    </main>}
-    <footer className="auth-footer">MUV</footer>
-  </div>;
+  return <section id="area-do-prestador" className="mt-2 space-y-3 rounded-lg bg-[#f5f8f7] p-3 sm:p-4">
+    <h3 className="text-sm font-semibold">Autorizações</h3>
+    {profile.autorizacoes.length ? <div className="grid gap-2 sm:grid-cols-2">{profile.autorizacoes.map(statusCard)}</div>
+      : <p className="text-sm text-[#53636A]">Nenhuma modalidade solicitada.</p>}
+    {notice && <p role="status" className="text-sm text-[#155c50]">{notice}</p>}
+    <button type="button" className="min-h-11 cursor-pointer text-sm font-semibold text-[#1D695B] hover:underline"
+      aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      {canRequest ? "Solicitar autorização" : "Editar regiões atendidas"}
+    </button>
+    <div id={id} hidden={!open}>
+      <form className="space-y-3" onSubmit={submit}>
+        <label className="block text-sm font-semibold">Regiões atendidas
+          <input name="regioes" required className={`${input} mt-1 bg-white`} key={profile.regioes.map(r => r.cidade + r.estado).join("|")}
+            defaultValue={profile.regioes.map(r => `${r.cidade}/${r.estado}`).join("; ")} placeholder="Fortaleza/CE; Caucaia/CE" />
+          <span className="mt-1 block text-xs font-normal">Informe Cidade/UF e separe regiões por ponto e vírgula.</span>
+        </label>
+        {canRequest && <fieldset className="flex flex-wrap gap-3 text-sm">
+          <legend className="sr-only">Modalidades</legend>
+          {people && <label><input type="checkbox" name="pessoas" className="mr-2 accent-[#1D695B]" />Frete de pessoas</label>}
+          {packages && <label><input type="checkbox" name="encomendas" className="mr-2 accent-[#1D695B]" />Frete de encomendas</label>}
+        </fieldset>}
+        {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+        <button className={primary} disabled={busy}>{busy ? "Enviando…" : canRequest ? "Enviar solicitação" : "Atualizar regiões"}</button>
+      </form>
+    </div>
+  </section>;
 }
-

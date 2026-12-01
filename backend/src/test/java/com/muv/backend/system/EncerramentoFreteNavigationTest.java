@@ -173,8 +173,15 @@ class EncerramentoFreteNavigationTest extends NavegacaoExecucaoFixture {
                 """).param("frete", frete).query(Long.class).single()).isEqualTo(encerramentos);
         assertThat(db.sql("SELECT count(*) FROM rf010_recibo_encerramento WHERE frete_id = :frete")
                 .param("frete", frete).query(Long.class).single()).isEqualTo(encerramentos);
-        assertThat(db.sql("SELECT count(*) FROM notificacao WHERE frete_id = :frete")
-                .param("frete", frete).query(Long.class).single()).isZero();
+        var destinatarios = db.sql("""
+                SELECT usuario_destino_id FROM notificacao WHERE frete_id = :frete
+                  AND titulo = 'Frete encerrado sem conclusão'
+                """).param("frete", frete).query(Long.class).list();
+        if (encerramentos == 0) {
+            assertThat(destinatarios).isEmpty();
+        } else {
+            assertThat(destinatarios).containsExactlyInAnyOrder(910001L, 910002L);
+        }
     }
 
     private long contarEventos(long frete) {

@@ -40,7 +40,7 @@ export async function authPost(path: string, data?: object | URLSearchParams) {
   }
 }
 
-export type Session = { id: number; nome: string; email: string; podeAtivarAutonomo: boolean; prestador: boolean; motorista: boolean; passageiro: boolean; empresa: boolean };
+export type Session = { id: number; nome: string; email: string; podeAtivarAutonomo: boolean; prestador: boolean; motorista: boolean; passageiro: boolean; empresa: boolean; administrador: boolean };
 
 export async function getSession(signal: AbortSignal): Promise<Session | null> {
   const revision = sessionRevision;

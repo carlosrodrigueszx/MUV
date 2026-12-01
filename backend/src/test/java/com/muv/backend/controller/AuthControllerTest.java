@@ -16,7 +16,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {"muv.abuse.register-origin=100", "muv.abuse.login-origin=100"})
+@SpringBootTest(properties = {
+        "muv.registration.experimental=true",
+        "muv.abuse.register-origin=100",
+        "muv.abuse.login-origin=100"
+})
 @AutoConfigureMockMvc(print = org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint.NONE)
 @ActiveProfiles("rf001-local")
 @Transactional
@@ -217,7 +221,7 @@ class AuthControllerTest {
                 .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         db.sql("""
                 INSERT INTO token_recuperacao (token, expira_em, id_usuario)
-                SELECT :digest, LOCALTIMESTAMP + (:seconds * INTERVAL '1 second'), id
+                SELECT :digest, (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + (:seconds * INTERVAL '1 second'), id
                 FROM usuario WHERE email = :email
                 """).param("digest", digest).param("seconds", expired ? -60 : 300).param("email", EMAIL).update();
         return token;
