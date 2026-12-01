@@ -42,6 +42,7 @@ public class VehicleService {
     @Transactional
     public VehicleResponse create(String email, VehicleRequest request) {
         long providerId = providerId(email);
+        validatePricing(request);
         VehicleValues values = values(request);
         Photo photo = decodePhoto(request.photo());
         try {
@@ -56,6 +57,7 @@ public class VehicleService {
     @Transactional
     public VehicleResponse update(String email, long id, VehicleRequest request) {
         long providerId = providerId(email);
+        validatePricing(request);
         VehicleValues values = values(request);
         Photo photo = decodePhoto(request.photo());
         String currentModality = vehicles.findModalityByIdAndProvider(id, providerId)
@@ -98,6 +100,20 @@ public class VehicleService {
             }
         }
         return new VehicleValues(plate, "ENCOMENDA", 0, request.capacity());
+    }
+
+    private static void validatePricing(VehicleRequest request) {
+        String fuelType = request.fuelType();
+        boolean requiresMinimum = "electric".equals(fuelType) || "hybrid".equals(fuelType);
+        if (requiresMinimum && request.minTripValue() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Informe o valor mÃ­nimo por viagem para este combustÃ­vel.");
+        }
+        if (!requiresMinimum && (request.averageConsumptionKmPerLiter() == null
+                || request.averageConsumptionKmPerLiter().signum() <= 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Informe um consumo mÃ©dio vÃ¡lido para este combustÃ­vel.");
+        }
     }
 
     private static ResponseStatusException notFound() {

@@ -1,323 +1,43 @@
+import { useMemo, useState, type FormEvent } from "react";
+import { LuChevronDown, LuInfo, LuSave, LuX } from "react-icons/lu";
+import type { FuelType, NewVehiclePayload, Vehicle } from "../types";
+import { vehicleCatalog, vehicleColors } from "../vehicleCatalog";
 
-import { useState, type ChangeEvent, type FormEvent } from "react";
-import type { FuelType, Vehicle, NewVehiclePayload } from "../types";
+interface VehicleFormProps { vehicle: Vehicle | null; onSubmit: (payload: NewVehiclePayload) => Promise<void>; onClose: () => void; }
+const currentYear = new Date().getFullYear();
+const emptyForm: NewVehiclePayload = { type: "passageiros", brand: "Chevrolet", model: "Spin Premier 1.8", year: currentYear, plate: "", color: "Cinza", capacity: 6, averageConsumptionKmPerLiter: 8.5, description: "", photo: null, fuelType: "gasolina", luggage: "4 malas médias", minTripValue: null };
+function formatPlate(value: string) { const clean = value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 7); return clean.length <= 3 ? clean : `${clean.slice(0, 3)}-${clean.slice(3)}`; }
+function validPlate(value: string) { return /^[A-Z]{3}-?[0-9][A-Z0-9][0-9]{2}$/.test(value); }
+function Field({ label, htmlFor, children, helper }: { label: string; htmlFor: string; children: React.ReactNode; helper?: string }) { return <label htmlFor={htmlFor} className="min-w-0 text-[12px] font-medium text-[#52656a]"><span className="mb-1.5 block">{label}</span>{children}{helper && <span className="mt-1 block text-[11px] font-normal text-[#829094]">{helper}</span>}</label>; }
+const controlClass = "h-10 w-full rounded-[7px] border border-[#dfe6e7] bg-white px-3 text-[13px] text-[#314349] outline-none transition focus:border-[#17695b] focus:ring-2 focus:ring-[#17695b]/10 disabled:bg-[#f5f7f8] disabled:text-[#9aa7aa]";
 
-interface VehicleFormProps {
-  vehicle: Vehicle | null;
-  onSubmit: (payload: NewVehiclePayload) => Promise<void>;
-  onClose: () => void;
-}
-
-const emptyForm: NewVehiclePayload = {
-  type: "passageiros",
-  brand: "",
-  model: "",
-  year: new Date().getFullYear(),
-  plate: "",
-  color: "",
-  capacity: 1,
-  averageConsumptionKmPerLiter: 0,
-  description: "",
-  photo: null,
-};
-
-export function VehicleForm({
-  vehicle,
-  onSubmit,
-  onClose,
-}: VehicleFormProps) {
-  const [form, setForm] = useState<NewVehiclePayload>(() => vehicle
-    ? {
-        type: vehicle.type,
-        brand: vehicle.brand,
-        model: vehicle.model,
-        year: vehicle.year,
-        plate: vehicle.plate,
-        color: vehicle.color,
-        capacity: vehicle.capacity,
-        fuelType: vehicle.fuelType,
-        averageConsumptionKmPerLiter: vehicle.averageConsumptionKmPerLiter ?? 0,
-        description: vehicle.description,
-        photo: null,
-      }
-    : { ...emptyForm });
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(vehicle?.photo ?? null);
-
-  function handleChange(
-    event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
-  ) {
-    const { name, value } = event.target;
-
-    setForm(current => ({
-      ...current,
-      [name]: name === "year" || name === "capacity" || name === "averageConsumptionKmPerLiter" ? Number(value) : value,
-    }));
-  }
-
-  function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 1_048_576) {
-      setError("A foto deve ter no máximo 1 MB.");
-      event.target.value = "";
-      return;
-    }
-    if (!["image/png", "image/jpeg", "image/gif"].includes(file.type)) {
-      setError("Selecione uma foto PNG, JPEG ou GIF.");
-      event.target.value = "";
-      return;
-    }
-
-    setError("");
-    setForm(current => ({ ...current, photo: file }));
-    const reader = new FileReader();
-    reader.onload = () => setPhotoPreview(String(reader.result));
-    reader.onerror = () => setError("Não foi possível ler a foto selecionada.");
-    reader.readAsDataURL(file);
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-
-    if (form.capacity <= 0 || form.year <= 0 || form.averageConsumptionKmPerLiter <= 0) {
-      setError("Informe um ano, uma capacidade e um consumo médio válidos.");
-      return;
-    }
-
-    try {
-      setSaving(true);
-      await onSubmit({
-        ...form,
-        plate: form.plate.trim().toUpperCase(),
-      });
-      onClose();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Não foi possível salvar o veículo.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-5 rounded-xl border border-[#e1e8e9] bg-white p-6 shadow-sm"
-    >
-      <div>
-        <h2 className="text-xl font-bold text-[#1d2d32]">
-          {vehicle ? "Editar veículo" : "Cadastrar veículo"}
-        </h2>
-        <p className="mt-1 text-sm text-[#637479]">
-          Preencha as informações do veículo.
-        </p>
-      </div>
-
-      <div>
-        <label htmlFor="vehicle-type" className="mb-2 block text-sm font-semibold">Tipo de veículo</label>
-        <select
-          id="vehicle-type"
-          name="type"
-          value={form.type}
-          onChange={handleChange}
-          className="w-full rounded-lg border border-[#cbd5d7] p-3 text-sm"
-        >
-          <option value="passageiros">Transporte de passageiros</option>
-          <option value="carga">Transporte de carga</option>
-        </select>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-            <label htmlFor="vehicle-brand" className="mb-2 block text-sm font-semibold">Marca</label>
-          <input
-              id="vehicle-brand"
-            name="brand"
-            value={form.brand}
-            onChange={handleChange}
-            required
-              maxLength={64}
-            placeholder="Ex.: Mercedes-Benz"
-            className="w-full rounded-lg border border-[#cbd5d7] p-3 text-sm"
-          />
-        </div>
-
-        <div>
-            <label htmlFor="vehicle-model" className="mb-2 block text-sm font-semibold">Modelo</label>
-          <input
-              id="vehicle-model"
-            name="model"
-            value={form.model}
-            onChange={handleChange}
-            required
-              maxLength={32}
-            placeholder="Ex.: Sprinter"
-            className="w-full rounded-lg border border-[#cbd5d7] p-3 text-sm"
-          />
-        </div>
-
-        <div>
-            <label htmlFor="vehicle-year" className="mb-2 block text-sm font-semibold">Ano</label>
-          <input
-              id="vehicle-year"
-            name="year"
-            type="number"
-            min="1900"
-            max={new Date().getFullYear() + 1}
-            value={form.year}
-            onChange={handleChange}
-            required
-            className="w-full rounded-lg border border-[#cbd5d7] p-3 text-sm"
-          />
-        </div>
-
-        <div>
-            <label htmlFor="vehicle-plate" className="mb-2 block text-sm font-semibold">Placa</label>
-          <input
-              id="vehicle-plate"
-            name="plate"
-            value={form.plate}
-            onChange={handleChange}
-            required
-              maxLength={8}
-            placeholder="ABC1D23"
-            className="w-full rounded-lg border border-[#cbd5d7] p-3 text-sm uppercase"
-          />
-        </div>
-
-        <div>
-            <label htmlFor="vehicle-color" className="mb-2 block text-sm font-semibold">Cor</label>
-          <input
-              id="vehicle-color"
-            name="color"
-            value={form.color}
-            onChange={handleChange}
-            required
-              maxLength={32}
-            placeholder="Ex.: Branco"
-            className="w-full rounded-lg border border-[#cbd5d7] p-3 text-sm"
-          />
-        </div>
-
-        <div>
-            <label htmlFor="vehicle-capacity" className="mb-2 block text-sm font-semibold">
-            Capacidade ({form.type === "passageiros" ? "pessoas" : "kg"})
-          </label>
-          <input
-              id="vehicle-capacity"
-            name="capacity"
-            type="number"
-            min="1"
-            step={form.type === "passageiros" ? "1" : "0.01"}
-            value={form.capacity}
-            onChange={handleChange}
-            required
-            className="w-full rounded-lg border border-[#cbd5d7] p-3 text-sm"
-          />
-        </div>
-      </div>
-
-      <div>
-        <label htmlFor="vehicle-average-consumption" className="mb-2 block text-sm font-semibold">
-          Consumo médio (km/L)
-        </label>
-        <input
-          id="vehicle-average-consumption"
-          name="averageConsumptionKmPerLiter"
-          type="number"
-          min="0.01"
-          step="0.01"
-          value={form.averageConsumptionKmPerLiter || ""}
-          onChange={handleChange}
-          required
-          placeholder="Ex.: 8,5"
-          className="w-full rounded-lg border border-[#cbd5d7] p-3 text-sm"
-        />
-      </div>
-
-      <div>
-        <label htmlFor="vehicle-photo" className="mb-2 block text-sm font-semibold">
-          Foto do veículo (opcional)
-        </label>
-        <div className="flex flex-wrap items-center gap-4">
-          {photoPreview && (
-            <img
-              src={photoPreview}
-              alt={`Foto do veículo ${form.brand} ${form.model}`.trim()}
-              className="h-24 w-36 rounded-lg border border-[#cbd5d7] object-cover"
-            />
-          )}
-          <input
-            id="vehicle-photo"
-            name="photo"
-            type="file"
-            accept="image/png,image/jpeg,image/gif"
-            onChange={handlePhotoChange}
-            className="block w-full max-w-sm text-sm text-[#637479] file:mr-3 file:rounded-lg file:border-0 file:bg-[#e5f2ee] file:px-4 file:py-2.5 file:font-semibold file:text-[#17695b]"
-          />
-        </div>
-        <p className="mt-1 text-xs text-[#637479]">PNG, JPEG ou GIF; até 1 MB.</p>
-      </div>
-
-      <label className="grid gap-2 text-sm font-semibold">
-        Combustível usado (opcional)
-        <select
-          className="w-full rounded-lg border border-[#cbd5d7] p-3"
-          value={form.fuelType ?? ""}
-          onChange={event => {
-            const fuelType = event.currentTarget.value as FuelType | "";
-            setForm(current => ({ ...current, fuelType: fuelType || null }));
-          }}
-        >
-          <option value="">Não informado</option>
-          <option value="gasolina">Gasolina</option>
-          <option value="diesel">Diesel</option>
-        </select>
-      </label>
-
-      <div>
-        <label htmlFor="vehicle-description" className="mb-2 block text-sm font-semibold">
-          Características adicionais
-        </label>
-        <textarea
-          id="vehicle-description"
-          name="description"
-          value={form.description}
-          onChange={handleChange}
-          maxLength={255}
-          rows={3}
-          placeholder="Descreva outras características do veículo..."
-          className="w-full rounded-lg border border-[#cbd5d7] p-3 text-sm"
-        />
-      </div>
-
-      {error && (
-        <p role="alert" className="text-sm text-red-600">{error}</p>
-      )}
-
-      <div className="flex flex-wrap justify-end gap-3">
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={saving}
-          className="rounded-lg border border-[#cbd5d7] px-5 py-2.5 text-sm font-semibold"
-        >
-          Cancelar
-        </button>
-
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-lg bg-[#17695b] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#125448] disabled:opacity-50"
-        >
-          {saving ? "Salvando..." : vehicle ? "Salvar alterações" : "Cadastrar veículo"}
-        </button>
-      </div>
-    </form>
-  );
+export function VehicleForm({ vehicle, onSubmit, onClose }: VehicleFormProps) {
+  const [form, setForm] = useState<NewVehiclePayload>(() => vehicle ? { type: vehicle.type, brand: vehicle.brand, model: vehicle.model, year: vehicle.year, plate: vehicle.plate, color: vehicle.color, capacity: vehicle.capacity, averageConsumptionKmPerLiter: vehicle.averageConsumptionKmPerLiter ?? 0, description: vehicle.description, photo: null, fuelType: vehicle.fuelType, luggage: vehicle.luggage ?? "", minTripValue: vehicle.minTripValue ?? null } : { ...emptyForm });
+  const [customColor, setCustomColor] = useState(""); const [minTripValue, setMinTripValue] = useState(() => vehicle?.minTripValue == null ? "" : String(vehicle.minTripValue)); const [error, setError] = useState(""); const [saving, setSaving] = useState(false);
+  const models = useMemo(() => vehicleCatalog.find(item => item.name === form.brand)?.models ?? [], [form.brand]);
+  const years = useMemo(() => Array.from({ length: currentYear + 1 - 1995 }, (_, index) => currentYear + 1 - index), []);
+  const requiresMinimum = form.fuelType === "electric" || form.fuelType === "hybrid";
+  function setField<K extends keyof NewVehiclePayload>(name: K, value: NewVehiclePayload[K]) { setForm(current => ({ ...current, [name]: value })); }
+  function handleBrandChange(brand: string) { setForm(current => ({ ...current, brand, model: "", capacity: 1 })); }
+  function handleModelChange(model: string) { const metadata = models.find(item => item.name === model); setForm(current => ({ ...current, model, capacity: metadata?.defaultSeats ?? current.capacity })); }
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setError(""); if (!form.brand || !form.model) return setError("Selecione a marca e o modelo do veículo."); if (!validPlate(form.plate)) return setError("Informe uma placa válida no padrão AAA-0000 ou AAA0A00."); if (form.capacity < 1) return setError("A quantidade de assentos deve ser de no mínimo 1."); if (form.color === "Cor personalizada" && !customColor.trim()) return setError("Informe a cor personalizada."); const parsedMinTripValue = minTripValue.trim() ? Number(minTripValue.replace(/[^0-9,.-]/g, "").replace(",", ".")) : null; if (parsedMinTripValue !== null && (!Number.isFinite(parsedMinTripValue) || parsedMinTripValue <= 0)) return setError("Informe um valor mínimo válido."); if (requiresMinimum && parsedMinTripValue === null) return setError("Informe o valor mínimo para veículos elétricos ou híbridos."); try { setSaving(true); await onSubmit({ ...form, color: form.color === "Cor personalizada" ? customColor.trim() : form.color, plate: form.plate.replace(/-/g, "").toUpperCase(), luggage: form.luggage?.trim() || null, minTripValue: parsedMinTripValue }); onClose(); } catch (submitError) { setError(submitError instanceof Error ? submitError.message : "Não foi possível salvar o veículo."); } finally { setSaving(false); } }
+  return <form onSubmit={handleSubmit} className="space-y-4">
+    <section className="rounded-2xl border border-[#dfe6e7] bg-white p-4 shadow-[0_3px_12px_rgba(35,61,53,0.06)] sm:p-6"><h2 className="mb-5 text-[16px] font-bold text-[#26383d]">Informações do veículo</h2><div className="grid gap-4 sm:grid-cols-2">
+      <Field label="Marca" htmlFor="vehicle-brand"><div className="relative"><input id="vehicle-brand" list="vehicle-brands" className={controlClass} value={form.brand} onChange={event => handleBrandChange(event.target.value)} placeholder="Selecione a marca" required /><datalist id="vehicle-brands">{vehicleCatalog.map(item => <option key={item.name} value={item.name} />)}</datalist><LuChevronDown className="pointer-events-none absolute right-3 top-3 text-[#829094]" size={15} /></div></Field>
+      <Field label="Modelo / versão" htmlFor="vehicle-model"><div className="relative"><input id="vehicle-model" list="vehicle-models" className={controlClass} value={form.model} onChange={event => handleModelChange(event.target.value)} placeholder="Selecione o modelo" disabled={!form.brand} required /><datalist id="vehicle-models">{models.map(item => <option key={item.name} value={item.name} />)}</datalist><LuChevronDown className="pointer-events-none absolute right-3 top-3 text-[#829094]" size={15} /></div></Field>
+      <Field label="Ano" htmlFor="vehicle-year"><div className="relative"><select id="vehicle-year" className={`${controlClass} appearance-none`} value={form.year} onChange={event => setField("year", Number(event.target.value))}>{years.map(year => <option key={year} value={year}>{year}</option>)}</select><LuChevronDown className="pointer-events-none absolute right-3 top-3 text-[#829094]" size={15} /></div></Field>
+      <Field label="Cor" htmlFor="vehicle-color"><div className="relative"><select id="vehicle-color" className={`${controlClass} appearance-none`} value={form.color} onChange={event => setField("color", event.target.value)}>{vehicleColors.map(color => <option key={color}>{color}</option>)}<option>Cor personalizada</option></select><LuChevronDown className="pointer-events-none absolute right-3 top-3 text-[#829094]" size={15} /></div></Field>
+      {form.color === "Cor personalizada" && <Field label="Qual é a cor?" htmlFor="custom-color"><input id="custom-color" className={controlClass} value={customColor} onChange={event => setCustomColor(event.target.value)} placeholder="Ex.: Azul Metálico" /></Field>}
+      <Field label="Placa" htmlFor="vehicle-plate"><input id="vehicle-plate" className={`${controlClass} uppercase`} value={form.plate} onChange={event => setField("plate", formatPlate(event.target.value))} maxLength={8} placeholder="Ex: ABC-1234 ou ABC1D23" required /></Field>
+      <Field label="Assentos para passageiros" htmlFor="vehicle-capacity" helper="Não inclua o assento do motorista."><input id="vehicle-capacity" className={controlClass} type="number" min="1" value={form.capacity} onChange={event => setField("capacity", Number(event.target.value))} required /></Field>
+      <Field label="Bagagem" htmlFor="vehicle-luggage"><input id="vehicle-luggage" className={controlClass} value={form.luggage ?? ""} onChange={event => setField("luggage", event.target.value)} placeholder="Ex: 2 malas grandes e 2 de mão (470L)" /></Field>
+    </div></section>
+    <section className="rounded-2xl border border-[#dfe6e7] bg-white p-4 shadow-[0_3px_12px_rgba(35,61,53,0.06)] sm:p-6"><div className="mb-4 flex items-center justify-between"><h2 className="text-[16px] font-bold text-[#26383d]">Sua matriz de preços</h2><LuInfo size={16} className="text-[#637479]" /></div><p className="mb-4 text-[11px] text-[#829094]">O sistema usa estas tarifas para estimar as viagens. Você pode ajustar cada solicitação antes de aceitar.</p><div className="grid gap-4 sm:grid-cols-3">
+      <Field label="Combustível" htmlFor="vehicle-fuel"><select id="vehicle-fuel" className={controlClass} value={form.fuelType ?? "gasolina"} onChange={event => setField("fuelType", event.target.value as FuelType)}><option value="flex">Flex (Gasolina / Etanol)</option><option value="gasolina">Gasolina</option><option value="etanol">Etanol</option><option value="diesel">Diesel</option><option value="hybrid">Híbrido</option><option value="electric">Elétrico</option><option value="gnv">GNV</option></select></Field>
+      <Field label="Consumo de combustível" htmlFor="vehicle-consumption"><input id="vehicle-consumption" className={controlClass} type="number" min="0.01" step="0.01" value={form.averageConsumptionKmPerLiter || ""} onChange={event => setField("averageConsumptionKmPerLiter", Number(event.target.value))} placeholder={requiresMinimum ? "Não aplicável" : "Ex.: 8,5 km/L"} required={!requiresMinimum} /></Field>
+      <Field label="Valor mínimo por viagem" htmlFor="vehicle-min-trip" helper={requiresMinimum ? "Obrigatório para veículos elétricos e híbridos." : "Opcional. Se vazio, a plataforma calcula o valor padrão."}><input id="vehicle-min-trip" className={controlClass} value={minTripValue} onChange={event => setMinTripValue(event.target.value)} placeholder={requiresMinimum ? "Ex: R$ 180,00" : "Ex: R$ 180,00 (Opcional)"} inputMode="decimal" required={requiresMinimum} /></Field>
+    </div></section>
+    {error && <p role="alert" className="rounded-lg bg-[#fff1f0] px-3 py-2 text-sm text-[#b42318]">{error}</p>}
+    <div className="flex justify-end gap-3 rounded-xl bg-white p-4 shadow-sm"><button type="button" onClick={onClose} disabled={saving} className="rounded-lg px-4 py-2.5 text-sm font-semibold text-[#637479] hover:bg-[#f5f7f8]"><LuX className="mr-1 inline" size={15} />Descartar</button><button type="submit" disabled={saving} className="rounded-lg bg-[#17695b] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#125448] disabled:opacity-50"><LuSave className="mr-1 inline" size={15} />{saving ? "Salvando..." : "Salvar alterações"}</button></div>
+  </form>;
 }
