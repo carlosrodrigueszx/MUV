@@ -9,7 +9,7 @@ import santos from "../assets/viagens/santos.webp";
 import serra from "../assets/viagens/serra.webp";
 import { getSession, readRecentSession, type Session } from "../features/auth/api";
 
-import { tripDetails, validateTrip, validarPlanejamentoEncomenda, type PlanejamentoEncomenda, type TripCriteria, type TripNavigationState } from "../features/trip-planning/criteria";
+import { MAX_PARADAS, tripDetails, validateTrip, validarPlanejamentoEncomenda, type PlanejamentoEncomenda, type TripCriteria, type TripNavigationState } from "../features/trip-planning/criteria";
 
 import { CampoOperacional, CamposEncomenda, CamposHorarioColeta } from "../features/trip-planning/CamposFrete";
 import { PontoRoteiro } from "../features/trip-planning/PontoRoteiro";
@@ -25,8 +25,8 @@ const modalidades = [
   { valor: "PESSOA", texto: "Passageiros" },
 ] as const;
 
-const dataFortaleza = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: "America/Fortaleza", year: "numeric", month: "2-digit", day: "2-digit",
+const dataBrasilia = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
 });
 
 const routes = [
@@ -88,7 +88,7 @@ function TripPlanner({ session, sessionError, trip, encomenda, prestadorId }: {
   const abas = useId();
   const adicionarParada = useRef<HTMLButtonElement>(null);
   const [anuncio, setAnuncio] = useState({ texto: "", versao: 0 });
-  const hoje = dataFortaleza.format(new Date());
+  const hoje = dataBrasilia.format(new Date());
 
   function anunciar(texto: string) {
     setAnuncio(atual => ({ texto, versao: atual.versao + 1 }));
@@ -171,7 +171,7 @@ function TripPlanner({ session, sessionError, trip, encomenda, prestadorId }: {
           const result = pessoa ? validateTrip(data, roundTrip) : validarPlanejamentoEncomenda(data);
           if (result.error) {
             setFormError(result.error);
-            const campo = form.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${result.field}"]`);
+            const campo = form.querySelector<HTMLElement>(`[name="${result.field}"]`);
             focarCampo(campo);
             return;
           }
@@ -231,9 +231,10 @@ function TripPlanner({ session, sessionError, trip, encomenda, prestadorId }: {
                     }} />
                 </li>)}
               </ul>}
-              <button ref={adicionarParada} type="button" disabled={stops.length >= 50}
-                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-[#046A52] hover:bg-[#e2f1ed] focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"
+              <button ref={adicionarParada} type="button" name="adicionarParada" aria-disabled={stops.length >= MAX_PARADAS}
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-[#046A52] hover:bg-[#e2f1ed] focus-visible:outline-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                 onClick={() => {
+                  if (stops.length >= MAX_PARADAS) return;
                   const prefix = `parada-${proximaParada.current++}`;
                   setStops(atual => [...atual, { prefix }]);
                   setPontoAtivo(prefix);
@@ -253,14 +254,14 @@ function TripPlanner({ session, sessionError, trip, encomenda, prestadorId }: {
             <div className="grid min-w-0 items-start gap-3 min-[720px]:grid-cols-3">
               <CampoOperacional rotulo="Data de ida" type="date" name="dataIda" ajuda="Formato dd/mm/aaaa."
                 min={hoje} value={departure} onChange={event => setDeparture(event.target.value)} />
-              <CampoOperacional rotulo="Horário de ida" type="time" name="horaIda" ajuda="Horário de Fortaleza (hh:mm)."
+              <CampoOperacional rotulo="Horário de ida" type="time" name="horaIda"
                 defaultValue={trip?.departure.split("T")[1]} />
               <Passageiros inicial={trip?.passengers} anunciar={anunciar} />
             </div>
             {roundTrip && <div className="grid min-w-0 items-start gap-3 min-[720px]:grid-cols-3">
               <CampoOperacional rotulo="Data de retorno" type="date" name="dataRetorno" ajuda="Formato dd/mm/aaaa."
                 value={returnDate} onChange={event => setReturnDate(event.target.value)} min={departure || hoje} />
-              <CampoOperacional rotulo="Horário de retorno" type="time" name="horaRetorno" ajuda="Horário de Fortaleza (hh:mm)."
+              <CampoOperacional rotulo="Horário de retorno" type="time" name="horaRetorno"
                 value={returnTime} onChange={event => setReturnTime(event.target.value)} />
             </div>}
             <label htmlFor="condicoes-viagem" className={label}>
@@ -277,7 +278,7 @@ function TripPlanner({ session, sessionError, trip, encomenda, prestadorId }: {
           </>}
           {formError && <p role="alert" className="text-sm text-red-700">{formError}</p>}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {pessoa && <p className={helper}>Adicione até 50 paradas. Você define a ordem e o destino final.</p>}
+            {pessoa && <p className={helper}>Até {MAX_PARADAS} paradas.</p>}
             <button className={`${primary} ml-auto`}><LuSearch aria-hidden="true" /> {pessoa ? "Encontrar meu motorista" : "Encontrar prestadores"}</button>
           </div>
         </div>

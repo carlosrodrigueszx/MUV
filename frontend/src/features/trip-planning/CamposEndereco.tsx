@@ -7,11 +7,10 @@ import { campoEnderecoInvalido, formatarResumoEndereco, lerEndereco, ufsBrasil, 
 const campo = "min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-600";
 const falha = "Não foi possível buscar sugestões agora";
 const ajudaRua = "Digite ao menos 3 letras; escolha uma sugestão para preencher CEP e bairro.";
-const cidadePadrao = { cidade: "Fortaleza", uf: "CE" };
 const nada = () => {};
 
 export function CamposEndereco({
-  prefix, titulo, inicial, disabled, onChange, anunciar = nada, confirmar, cidadeInicial = cidadePadrao,
+  prefix, titulo, inicial, disabled, onChange, anunciar = nada, confirmar,
 }: {
   prefix: string;
   titulo: string;
@@ -20,14 +19,13 @@ export function CamposEndereco({
   onChange?: () => void;
   anunciar?: (mensagem: string) => void;
   confirmar?: { rotulo: string; onConfirmar: (endereco: Endereco) => void };
-  cidadeInicial?: Pick<Endereco, "cidade" | "uf">;
 }) {
   const uid = useId();
   const id = (key: keyof Endereco) => `${prefix}-${uid}-${key}`;
   const nome = (key: keyof Endereco) => `${prefix}.${key}`;
   const [endereco, setEndereco] = useState<Endereco>(() => inicial
     ? { ...inicial, cep: formatarCep(inicial.cep), uf: inicial.uf.toUpperCase() }
-    : { ...cidadeInicial, cep: "", numero: "", logradouro: "", bairro: "", complemento: "" });
+    : { cidade: "", uf: "", cep: "", numero: "", logradouro: "", bairro: "", complemento: "" });
   const [semNumero, setSemNumero] = useState(inicial?.numero === "S/N");
   const [erros, setErros] = useState<Partial<Record<keyof Endereco, string>>>({});
   const [erroCep, setErroCep] = useState("");
@@ -216,7 +214,7 @@ export function CamposEndereco({
     <legend className="px-1 text-sm font-semibold">{titulo}</legend>
     <div className="grid gap-3 min-[720px]:grid-cols-[2fr_1fr]">
       {grupo("cidade", "Cidade", <ComboboxEndereco {...atributos("cidade")} required maxLength={128}
-        value={endereco.cidade} placeholder="Ex.: Fortaleza" opcoes={cidades} fechar={fecharCidades}
+        value={endereco.cidade} opcoes={cidades} fechar={fecharCidades}
         apresentar={item => `${item["municipio-nome"]}/${item["UF-sigla"]}`}
         onChange={event => {
           cancelarCep();

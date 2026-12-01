@@ -65,7 +65,8 @@ test("renderiza cada endereço com rótulos próprios e propriedades de preenchi
     assert.match(html, /<legend[^>]*>Endereço de destino<\/legend>/);
     assert.equal((html.match(/role="combobox"/g) ?? []).length, 4);
     assert.equal((html.match(/autoComplete="postal-code"/g) ?? []).length, 2);
-    assert.equal((html.match(/value="Fortaleza"/g) ?? []).length, 2);
+    assert.equal((html.match(/name="(?:origem|destino)\.cidade"[^>]* value=""/g) ?? []).length, 2);
+    assert.equal((html.match(/<option value="" selected="">Selecione<\/option>/g) ?? []).length, 2);
     const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(match => match[1]);
     assert.equal(new Set(ids).size, ids.length);
     for (const [, para] of html.matchAll(/ for="([^"]+)"/g)) assert.ok(ids.includes(para));
@@ -83,6 +84,7 @@ test("renderiza os botões do stepper vinculados ao input e desabilitados no lim
       const html = renderToStaticMarkup(createElement(Passageiros, { inicial, anunciar() {} }));
       const id = html.match(/<input id="([^"]+)"/)?.[1];
       assert.ok(id);
+      assert.match(html, /Quantas pessoas vão na viagem\?/);
       assert.equal((html.match(/aria-controls="/g) ?? []).length, 2);
       assert.equal(html.split(`aria-controls="${id}"`).length, 3);
       assert.match(html, new RegExp(`aria-label="${rotulo}"[^>]* disabled=""`));

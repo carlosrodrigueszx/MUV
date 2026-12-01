@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { tripDetails, validateTrip, validarPlanejamentoEncomenda } from "../src/features/trip-planning/criteria.ts";
+import { MAX_PARADAS, tripDetails, validateTrip, validarPlanejamentoEncomenda } from "../src/features/trip-planning/criteria.ts";
 
 import { enderecoApi, formatarResumoEndereco } from "../src/features/trip-planning/endereco.ts";
 import { encomendaApi } from "../src/features/trip-planning/encomenda.ts";
@@ -154,4 +154,12 @@ test("resume endereços completos e parciais sem separadores soltos", () => {
   assert.equal(formatarResumoEndereco(origin), "Rua das Flores, 123 · Fortaleza");
   assert.equal(formatarResumoEndereco({ ...origin, logradouro: "", numero: "" }), "Fortaleza · Centro");
   assert.equal(formatarResumoEndereco(undefined), "");
+});
+
+test("aceita 10 paradas e orienta a remover as excedentes", () => {
+  const form = tripForm();
+  for (let index = 1; index <= MAX_PARADAS; index++) form.append("parada", `Parada ${index}`);
+  assert.equal(validateTrip(form, false, now).trip?.stops.length, 10);
+  form.append("parada", "Parada excedente");
+  assertInvalid(form, "adicionarParada");
 });

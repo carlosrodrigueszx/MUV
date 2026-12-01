@@ -2,6 +2,8 @@ import { MAX_PASSAGEIROS, MIN_PASSAGEIROS } from "./passageirosLimites.ts";
 import { campoEnderecoInvalido, lerEndereco, type Endereco } from "./endereco.ts";
 import { campoEncomendaInvalido, lerEncomenda, lerHorarioColeta, type DadosEncomenda } from "./encomenda.ts";
 
+export const MAX_PARADAS = 10;
+
 export interface TripCriteria {
   origin: Endereco | string;
   destination: Endereco | string;
@@ -48,6 +50,9 @@ export function validateTrip(form: FormData, roundTrip: boolean, now = new Date(
   if (!destination) return { error: "Informe o destino.", field: "destino" } as const;
   const erroEndereco = validarEnderecos(origin, destination);
   if (erroEndereco) return erroEndereco;
+  if (stops.length > MAX_PARADAS) {
+    return { error: `O roteiro pode ter até ${MAX_PARADAS} paradas. Remova as paradas excedentes.`, field: "adicionarParada" } as const;
+  }
   for (const [index, prefix] of prefixosParadas.entries()) {
     const campo = campoEnderecoInvalido(lerEndereco(form, prefix));
     if (campo) return { error: `Confira o campo ${campo.label} da parada ${index + 1}.`, field: `${prefix}.${campo.key}` } as const;

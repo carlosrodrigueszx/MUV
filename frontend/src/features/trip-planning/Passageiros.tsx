@@ -32,7 +32,7 @@ export function Passageiros({ inicial = MIN_PASSAGEIROS, anunciar }: {
         disabled={quantidade >= MAX_PASSAGEIROS} onClick={() => ajustar(1)}>+</button>
     </div>
     <p id={`${id}-ajuda`} className="text-xs text-slate-600">
-      De {MIN_PASSAGEIROS} a {MAX_PASSAGEIROS.toLocaleString("pt-BR")} passageiros.
+      Quantas pessoas vão na viagem?
     </p>
   </div>;
 }

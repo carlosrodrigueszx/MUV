@@ -15,19 +15,20 @@ export function CampoOperacional({ rotulo: titulo, type, ajuda, ...props }: Comp
   ajuda?: string;
 }) {
   const id = useId();
+  const orientacao = ajuda ?? (type === "time" ? "Horário de Brasília. Clique no relógio para escolher o horário." : undefined);
   const estilo = `${campo} block h-[var(--altura-campo,44px)]`;
   return <div className={rotulo}>
     <label htmlFor={id}>{titulo}</label>
-    <DateTimeInput {...props} id={id} type={type} orientacaoTexto={ajuda} data-slot="input" required className={estilo} />
+    <DateTimeInput {...props} id={id} type={type} orientacaoTexto={orientacao} data-slot="input" required className={estilo} />
   </div>;
 }
 
 export function CamposHorarioColeta({ inicial, disabled }: { inicial?: string; disabled?: boolean }) {
   const [data, hora] = inicial?.split("T") ?? [];
   return <fieldset disabled={disabled} className={`${bloco} grid gap-3 min-[720px]:grid-cols-2`}>
-    <legend className="px-1 text-sm font-semibold">Agendamento da coleta (horário de Brasília)</legend>
+    <legend className="px-1 text-sm font-semibold">Agendamento da coleta</legend>
     <CampoOperacional name="partida" type="date" rotulo="Data da coleta" ajuda="Formato dd/mm/aaaa." defaultValue={data} />
-    <CampoOperacional name="horaColeta" type="time" rotulo="Horário da coleta" ajuda="Horário de Brasília (hh:mm)." defaultValue={hora} />
+    <CampoOperacional name="horaColeta" type="time" rotulo="Horário da coleta" defaultValue={hora} />
   </fieldset>;
 }
 
