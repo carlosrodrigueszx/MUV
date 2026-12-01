@@ -33,7 +33,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest
+@SpringBootTest(properties = "muv.abuse.login-origin=500")
 @AutoConfigureMockMvc
 @ActiveProfiles("rf010-test")
 @Sql(scripts = "/db/rf010-consulta.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
@@ -973,7 +973,9 @@ class TransicaoFreteIntegrationTest {
                 .param("senha", senhas.encode("Teste_RF010#")).param("email", email).update();
         var csrf = csrf(null);
         var login = mvc.perform(post("/api/auth/login").session(csrf.session())
-                        .header(csrf.cabecalho(), csrf.token()).param("email", email).param("senha", "Teste_RF010#"))
+                        .header(csrf.cabecalho(), csrf.token())
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("email", email).param("senha", "Teste_RF010#"))
                 .andExpect(status().isNoContent()).andReturn();
         return csrf((MockHttpSession) login.getRequest().getSession(false));
     }

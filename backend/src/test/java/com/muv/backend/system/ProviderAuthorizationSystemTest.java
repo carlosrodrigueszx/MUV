@@ -3,6 +3,9 @@ package com.muv.backend.system;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,7 +46,18 @@ class ProviderAuthorizationSystemTest {
         db.sql("INSERT INTO passageiro(id,cpf) VALUES (902502,'123.456.789-09')").update();
         ChromeOptions options = new ChromeOptions();
         options.addArguments("--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--window-size=1440,1000");
-        driver = new ChromeDriver(options);
+        var chrome = new ChromeDriver(options);
+        driver = chrome;
+        chrome.executeCdpCommand("Page.addScriptToEvaluateOnNewDocument", Map.of("source", """
+                const fetchOriginal = window.fetch.bind(window);
+                window.fetch = (url, options) => url ===
+                    'https://servicodados.ibge.gov.br/api/v1/localidades/municipios?view=nivelado'
+                    ? Promise.resolve(Response.json([
+                        {"municipio-nome": "Fortaleza", "UF-sigla": "CE"},
+                        {"municipio-nome": "Caucaia", "UF-sigla": "CE"}
+                    ]))
+                    : fetchOriginal(url, options);
+                """));
         wait = new WebDriverWait(driver, Duration.ofSeconds(15));
     }
 
@@ -65,14 +79,24 @@ class ProviderAuthorizationSystemTest {
     void clientRequestsAndAdminDecidesModalitiesThroughRealBrowser() {
         login("cliente-selenium-rf002@example.test");
         driver.get(BASE + "/conta");
-        wait.until(ExpectedConditions.textToBePresentInElementLocated(By.tagName("h1"), "Sua conta, seus perfis"));
-        driver.findElement(By.name("cpf")).sendKeys("123.456.789-09");
-        driver.findElement(By.name("cnh")).sendKeys("12345678901");
-        new Select(driver.findElement(By.name("categoriaCnh"))).selectByVisibleText("D");
-        driver.findElement(By.name("regioes")).sendKeys("Fortaleza/CE; Caucaia/CE");
+        wait.until(ExpectedConditions.textToBePresentInElementLocated(By.tagName("h1"), "Minha conta"));
+        clickButton("Adicionar perfil profissional");
+        clickButton("Cadastrar prestador autônomo");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("cnh"))).sendKeys("12345678901");
+        new Select(driver.findElement(By.name("categoria"))).selectByVisibleText("D");
+        driver.findElement(By.name("validade")).sendKeys(LocalDate.now().plusYears(1)
+                .format(DateTimeFormatter.ofPattern("dd/MM/uuuu")));
+        driver.findElement(By.xpath("//label[normalize-space()='Sim']/input[@name='ear']")).click();
+        driver.findElement(By.name("senhaAtual")).sendKeys(PASSWORD);
+        clickButton("Salvar alterações");
+        clickButton("Solicitar autorização");
+        addRegion("Fortaleza");
+        addRegion("Caucaia");
+        assertThat(driver.findElement(By.name("regioes")).getDomProperty("value"))
+                .isEqualTo("Fortaleza/CE; Caucaia/CE");
         driver.findElement(By.name("pessoas")).click();
         driver.findElement(By.name("encomendas")).click();
-        driver.findElement(By.cssSelector("form button[type='submit'], form button:not([type])")).click();
+        clickButton("Enviar solicitação");
         wait.until(ExpectedConditions.textToBePresentInElementLocated(By.tagName("body"), "Solicitação enviada para análise."));
         assertThat(driver.findElement(By.tagName("body")).getText()).contains("Pessoas · Em análise", "Encomendas · Em análise");
 
@@ -92,10 +116,22 @@ class ProviderAuthorizationSystemTest {
 
         driver.manage().window().setSize(new Dimension(390, 844));
         driver.navigate().refresh();
-        wait.until(ExpectedConditions.textToBePresentInElementLocated(By.tagName("h1"), "Sua conta, seus perfis"));
+        wait.until(ExpectedConditions.textToBePresentInElementLocated(By.tagName("h1"), "Minha conta"));
         Number overflow = (Number) ((JavascriptExecutor) driver).executeScript(
                 "return Math.max(0, document.documentElement.scrollWidth - window.innerWidth)");
         assertThat(overflow.intValue()).isZero();
+    }
+
+    private void addRegion(String city) {
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='combobox']")))
+                .sendKeys(city);
+        wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//*[@role='option' and normalize-space(.)='" + city + "/CE']"))).click();
+    }
+
+    private void clickButton(String label) {
+        wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[normalize-space(.)='" + label + "']"))).click();
     }
 
     private void decide(String modality, String action, String reason) {
@@ -117,6 +153,6 @@ class ProviderAuthorizationSystemTest {
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("email"))).sendKeys(email);
         driver.findElement(By.name("senha")).sendKeys(PASSWORD);
         driver.findElement(By.cssSelector("form button[type='submit'], form button:not([type])")).click();
-        wait.until(ExpectedConditions.urlContains("/cliente/planejar-viagem"));
+        wait.until(ExpectedConditions.not(ExpectedConditions.urlContains("/entrar")));
     }
 }

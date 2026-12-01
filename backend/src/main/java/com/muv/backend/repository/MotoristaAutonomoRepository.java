@@ -32,12 +32,16 @@ public class MotoristaAutonomoRepository {
     }
 
     public long inserirMotorista(Cadastro cadastro, String cnh, String categoria) {
+        return inserirMotorista(cadastro.id(), cadastro.nome(), cadastro.telefone(), cnh, categoria);
+    }
+
+    public long inserirMotorista(long usuarioId, String nome, String telefone, String cnh, String categoria) {
         return db.sql("""
                 INSERT INTO motorista(nome, telefone, cnh, categoria_cnh, usuario_id)
                 VALUES (:nome, :telefone, :cnh, :categoria, :id)
                 RETURNING id
-                """).param("nome", cadastro.nome()).param("telefone", cadastro.telefone())
-                .param("cnh", cnh).param("categoria", categoria).param("id", cadastro.id())
+                """).param("nome", nome).param("telefone", telefone)
+                .param("cnh", cnh).param("categoria", categoria).param("id", usuarioId)
                 .query(Long.class).single();
     }
 

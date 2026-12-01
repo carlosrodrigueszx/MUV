@@ -73,6 +73,7 @@ class FluxoDemonstracaoIntegrationTest {
         var token = csrf(antesDoLogin);
         var login = mvc.perform(post("/api/auth/login").session(antesDoLogin)
                         .header(token.get("headerName").stringValue(), token.get("token").stringValue())
+                        .contentType("application/x-www-form-urlencoded")
                         .param("email", "empresa909@example.test").param("senha", "SenhaTeste#2026"))
                 .andExpect(status().isNoContent()).andReturn();
         var sessao = (MockHttpSession) login.getRequest().getSession(false);

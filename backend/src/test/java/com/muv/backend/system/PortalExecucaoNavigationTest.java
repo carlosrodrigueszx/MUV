@@ -90,6 +90,6 @@ class PortalExecucaoNavigationTest extends NavegacaoExecucaoFixture {
     }
 
     private static String rota(long id) {
-        return "/fretes/" + id + "/execucao";
+        return "/motorista/fretes/" + id + "/execucao";
     }
 }

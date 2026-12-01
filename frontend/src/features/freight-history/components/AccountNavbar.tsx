@@ -1,3 +1,4 @@
+import { usePortalHome } from "../../auth/session";
 import { AccountMenu } from "../../auth/AccountMenu";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -5,17 +6,15 @@ import bellIcon from "../../../assets/figma/bell.svg";
 import routeIcon from "../../../assets/figma/route.svg";
 import { getSession, readRecentSession, type Session } from "../../auth/api";
 
-export function AccountNavbar({ currentSession, fixed = true }: {
+export function AccountNavbar({ currentSession, fixed = true, showDriverSignup = false }: {
   currentSession?: Session;
   fixed?: boolean;
+  showDriverSignup?: boolean;
 }) {
   const { pathname, search } = useLocation();
   const [loadedSession, setLoadedSession] = useState<Session | null | undefined>(readRecentSession);
   const session = currentSession ?? loadedSession;
-  const portalHome = session === null ? "/"
-    : session?.passageiro || session === undefined ? "/cliente/planejar-viagem"
-    : session.empresa ? "/prestador"
-    : session.motorista || session.prestador ? "/motorista" : "/conta";
+  const portalHome = usePortalHome();
   const notificationsPath = pathname.startsWith("/prestador/")
     ? "/prestador/notificacoes"
     : pathname.startsWith("/motorista/") || session?.motorista
@@ -55,7 +54,7 @@ export function AccountNavbar({ currentSession, fixed = true }: {
           })}
         </div>
         <div className="col-start-2 row-start-1 flex items-center justify-self-end gap-3 sm:gap-5 lg:col-start-3">
-          {session?.podeAtivarAutonomo && pathname !== "/conta" && (
+          {session?.podeAtivarAutonomo && (pathname !== "/conta" || showDriverSignup) && (
             <Link to="/conta#seja-motorista"
               className="cursor-pointer whitespace-nowrap text-xs font-medium text-[#5c717a] hover:text-[#005d50]">
               Seja motorista

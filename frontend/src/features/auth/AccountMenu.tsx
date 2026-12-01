@@ -4,7 +4,8 @@ import { LuLogOut } from "react-icons/lu";
 import chevronDownIcon from "../../assets/figma/chevron-down.svg";
 import { useDismissDetails } from "../../components/ui/useDismissDetails";
 import { Avatar } from "../../components/ui/Avatar";
-import { authPost, type Session } from "./api";
+import type { Session } from "./api";
+import { useSession } from "./session";
 
 export function AccountMenu({ session, menuRef, avatarUrl, showProfessionalPortal = false }: {
   session: Session | null | undefined;
@@ -13,6 +14,7 @@ export function AccountMenu({ session, menuRef, avatarUrl, showProfessionalPorta
   showProfessionalPortal?: boolean;
 }) {
   const navigate = useNavigate();
+  const { logout: endSession } = useSession();
   const detailsRef = useDismissDetails();
   const hasSession = Boolean(session);
   useImperativeHandle<HTMLDetailsElement | null, HTMLDetailsElement | null>(
@@ -25,7 +27,7 @@ export function AccountMenu({ session, menuRef, avatarUrl, showProfessionalPorta
     setLoggingOut(true);
     setLogoutError("");
     try {
-      await authPost("logout");
+      await endSession();
       navigate("/entrar", { replace: true });
     } catch {
       setLogoutError("Não foi possível sair. Tente novamente.");
@@ -56,16 +58,16 @@ export function AccountMenu({ session, menuRef, avatarUrl, showProfessionalPorta
         <div className="p-1.5">
           <Link to="/conta" onClick={event => event.currentTarget.closest("details")?.removeAttribute("open")}
             className="flex min-h-11 items-center rounded-lg px-2.5 text-sm font-semibold text-[#005d50] hover:bg-[#edf6f2]">
-            Meu perfil
+            Minha conta
           </Link>
           {showProfessionalPortal && session.passageiro && (session.motorista || (session.prestador && !session.empresa)) && (
-            <Link to="/motorista"
+            <Link to="/motorista" onClick={event => event.currentTarget.closest("details")?.removeAttribute("open")}
               className="flex min-h-11 items-center rounded-lg px-2.5 text-sm font-semibold text-[#005d50] hover:bg-[#edf6f2]">
               Ir para o portal do motorista
             </Link>
           )}
           {showProfessionalPortal && session.passageiro && session.empresa && (
-            <Link to="/prestador"
+            <Link to="/prestador" onClick={event => event.currentTarget.closest("details")?.removeAttribute("open")}
               className="flex min-h-11 items-center rounded-lg px-2.5 text-sm font-semibold text-[#005d50] hover:bg-[#edf6f2]">
               Ir para o portal da empresa
             </Link>

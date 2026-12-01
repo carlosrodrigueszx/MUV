@@ -301,7 +301,8 @@ class FreightCancellationIntegrationTest {
                 .param("password", passwords.encode("TesteRF011!42")).param("email", email).update();
         var csrf = csrf(new MockHttpSession());
         var result = mvc.perform(post("/api/auth/login").session(csrf.session()).header(csrf.header(), csrf.token())
-                .param("email", email).param("senha", "TesteRF011!42"))
+                .contentType("application/x-www-form-urlencoded")
+                        .param("email", email).param("senha", "TesteRF011!42"))
                 .andExpect(status().isNoContent()).andReturn();
         return (MockHttpSession) result.getRequest().getSession(false);
     }

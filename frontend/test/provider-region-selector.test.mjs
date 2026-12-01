@@ -12,5 +12,6 @@ test("cadastro de prestador escolhe municípios e preserva múltiplas regiões",
   assert.match(selector, /type="hidden" name=\{name\}/);
   assert.match(selector, /Remover \$\{region\.cidade\}/);
   assert.doesNotMatch(profiles, /Informe Cidade\/UF e separe regiões por ponto e vírgula/);
-  assert.equal((profiles.match(/<RegionSelector name="regioes"/g) ?? []).length, 2);
+  assert.match(profiles, /<RegionSelector name="regioes" initialRegions=\{profile\.regioes\}/);
+  assert.match(profiles, /if \(canRequest\) \{[\s\S]*requestAuthorization\(\{ tipo: profile\.tipo, regioes, modalidades \}\)[\s\S]*updateRegions\(regioes\)/);
 });

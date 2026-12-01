@@ -8,8 +8,8 @@ import java.security.Principal;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -19,46 +19,47 @@ import org.springframework.web.server.ResponseStatusException;
 public class AuthController {
     private final AuthService auth;
     private final AuthRepository accounts;
+    private final boolean experimental;
 
-    public AuthController(AuthService auth, AuthRepository accounts) {
+    public AuthController(AuthService auth, AuthRepository accounts,
+                          @org.springframework.beans.factory.annotation.Value("${muv.registration.experimental:false}") boolean experimental) {
         this.auth = auth;
         this.accounts = accounts;
+        this.experimental = experimental;
     }
 
-    public record Csrf(String headerName, String token) {}
     public record Session(long id, String nome, String email, boolean podeAtivarAutonomo,
-                          boolean prestador, boolean motorista, boolean passageiro, boolean empresa) {}
-
-    @GetMapping("/csrf")
-    public Csrf csrf(CsrfToken csrf) {
-        return new Csrf(csrf.getHeaderName(), csrf.getToken());
-    }
-
-    @PostMapping("/cadastro")
-    @ResponseStatus(HttpStatus.CREATED)
-    public void register(@RequestBody @Valid Registration data) {
-        auth.register(data);
-    }
+                          boolean prestador, boolean motorista, boolean passageiro, boolean empresa,
+                          boolean administrador) {}
 
     @PostMapping("/cadastro/empresa")
     @ResponseStatus(HttpStatus.CREATED)
     public void registerCompany(@RequestBody @Valid CompanyRegistration data) {
+        requireLegacyTestEnvironment();
         auth.registerCompany(data);
     }
 
     @PostMapping("/cadastro/autonomo")
     @ResponseStatus(HttpStatus.CREATED)
     public void registerIndependent(@RequestBody @Valid IndependentRegistration data) {
+        requireLegacyTestEnvironment();
         auth.registerIndependent(data);
     }
 
+    private void requireLegacyTestEnvironment() {
+        if (!experimental) {
+            throw new ResponseStatusException(HttpStatus.GONE, "Use o cadastro oficial do MUV.");
+        }
+    }
+
     @GetMapping("/sessao")
-    public Session session(Principal principal) {
+    public Session session(Authentication principal) {
         return accounts.findAccount(principal.getName())
                 .map(a -> {
                     var profiles = accounts.profiles(a.id());
                     return new Session(a.id(), a.nome(), a.email(), profiles.podeAtivarAutonomo(),
-                            profiles.prestador(), profiles.motorista(), profiles.passageiro(), profiles.empresa());
+                            profiles.prestador(), profiles.motorista(), profiles.passageiro(), profiles.empresa(),
+                            principal.getAuthorities().stream().anyMatch(role -> "ROLE_ADMIN".equals(role.getAuthority())));
                 })
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
@@ -67,18 +68,6 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void activateIndependent(@RequestBody @Valid IndependentActivation data, Principal principal) {
         auth.activateIndependent(principal.getName(), data);
-    }
-
-    @PostMapping("/recuperacao")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    public void recovery(@RequestBody @Valid Recovery data) {
-        auth.requestPasswordReset(data.email());
-    }
-
-    @PostMapping("/redefinicao")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void reset(@RequestBody @Valid Reset data) {
-        auth.resetPassword(data);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

@@ -55,9 +55,10 @@ class FreightCancellationNavigationTest {
             assertThat(driver.findElement(By.cssSelector("[aria-label='Minha conta']")).getDomAttribute("href"))
                     .isEqualTo("/conta");
             driver.findElement(By.cssSelector("[aria-label='Notificações']")).click();
-            wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
-                    "//*[@role='status' and contains(.,'central de notificações ainda não está disponível')]")));
-            driver.findElement(By.cssSelector("[aria-label='Fechar aviso']")).click();
+            wait.until(ExpectedConditions.urlToBe(base + "/cliente/notificacoes"));
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("notifications-title")));
+            driver.navigate().back();
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("justificativa")));
             var submit = driver.findElement(By.xpath("//button[normalize-space()='Confirmar cancelamento']"));
             var reason = driver.findElement(By.id("justificativa"));
             int initialHeight = reason.getRect().height;
@@ -99,12 +100,11 @@ class FreightCancellationNavigationTest {
             screenshot(driver, "rf011-success.png");
             driver.findElement(By.linkText("Voltar para meus fretes")).click();
             wait.until(ExpectedConditions.urlContains("frete=11010&periodo=2026-10"));
-            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("freight-details")));
-            wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
-                    "//*[@id='freight-details']//*[normalize-space()='Frete cancelado']")));
+            var details = By.cssSelector("dialog[open]");
+            wait.until(ExpectedConditions.textToBePresentInElementLocated(details, "Frete cancelado"));
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
                     "//main//*[normalize-space()='Cancelado']")));
-            assertThat(driver.findElement(By.id("freight-details")).getText()).contains("O envio foi adiado");
+            assertThat(driver.findElement(details).getText()).contains("O envio foi adiado");
             driver.get(base + "/cliente/fretes/11010");
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//p[normalize-space()='Cancelado']")));
             assertThat(driver.findElements(By.linkText("Cancelar frete"))).isEmpty();
@@ -156,7 +156,12 @@ class FreightCancellationNavigationTest {
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("email"))).sendKeys(email);
             driver.findElement(By.name("senha")).sendKeys("TesteRF011!42");
             driver.findElement(By.cssSelector("form button:not([type='button'])")).click();
-            wait.until(ExpectedConditions.urlContains("prestador".equals(profile) ? "/prestador" : "/cliente/planejar-viagem"));
+            String destination = switch (profile) {
+                case "prestador" -> "/motorista";
+                case "cliente" -> "/cliente/planejar-viagem";
+                default -> "/conta";
+            };
+            wait.until(ExpectedConditions.urlToBe(base + destination));
             return driver;
         } catch (RuntimeException error) { driver.quit(); throw error; }
     }

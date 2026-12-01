@@ -1,6 +1,7 @@
 package com.muv.backend.model;
 
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import java.time.LocalDateTime;
 
@@ -23,6 +24,7 @@ public class Usuario {
     private String email;
 
     @Column(nullable = false)
+    @JsonIgnore
     private String senha; // Hash da senha (RF001 / RNF003)[cite: 23, 41]
 
     @Column(name = "foto_url", length = 512)
@@ -33,4 +35,7 @@ public class Usuario {
 
     @Column(name = "criado_em", nullable = false, insertable = false, updatable = false)
     private LocalDateTime criadoEm;
+    @JsonIgnore
+    @Column(name = "credential_version", nullable = false)
+    private long credentialVersion;
 }

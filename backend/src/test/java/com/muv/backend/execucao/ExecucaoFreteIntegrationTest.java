@@ -232,6 +232,7 @@ class ExecucaoFreteIntegrationTest {
         var session = (MockHttpSession) csrf.getRequest().getSession(false);
         var autenticado = mvc.perform(post("/api/auth/login").session(session)
                         .header(token.get("headerName").asString(), token.get("token").asString())
+                        .contentType("application/x-www-form-urlencoded")
                         .param("email", email).param("senha", "Teste_RF010#"))
                 .andExpect(status().isNoContent()).andReturn();
         return (MockHttpSession) autenticado.getRequest().getSession(false);

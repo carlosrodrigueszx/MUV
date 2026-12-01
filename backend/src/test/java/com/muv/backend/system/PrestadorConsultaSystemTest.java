@@ -20,6 +20,7 @@ import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.chromium.ChromiumDriver;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.Select;
 import org.openqa.selenium.support.ui.WebDriverWait;
@@ -48,6 +49,11 @@ class PrestadorConsultaSystemTest {
     void setUp() {
         PrestadorConsultaFixtures.seed(jdbc);
         driver = drivers.getObject();
+        if (driver instanceof ChromiumDriver navegador) {
+            navegador.executeCdpCommand("Network.enable", Map.of());
+            navegador.executeCdpCommand("Network.setBlockedURLs", Map.of(
+                    "urls", List.of("https://viacep.com.br/*", "https://servicodados.ibge.gov.br/*")));
+        }
         driver.manage().window().setSize(new Dimension(1365, 1020));
         driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(30));
         wait = new WebDriverWait(driver, Duration.ofSeconds(15));
@@ -205,10 +211,14 @@ class PrestadorConsultaSystemTest {
     }
 
     private void preencherEndereco(String prefixo, String cidade, String estado) {
-        Map.of("logradouro", "Rua Teste", "numero", "10", "bairro", "Centro",
-                "cidade", cidade, "cep", "60000000").forEach((campo, valor) ->
+        driver.findElement(By.name(prefixo + ".cep"))
+                .sendKeys("PE".equals(estado) ? "50000000" : "60000000");
+        var municipio = driver.findElement(By.name(prefixo + ".cidade"));
+        municipio.clear();
+        municipio.sendKeys(cidade);
+        Map.of("logradouro", "Rua Teste", "numero", "10", "bairro", "Centro").forEach((campo, valor) ->
                 driver.findElement(By.name(prefixo + "." + campo)).sendKeys(valor));
-        new Select(driver.findElement(By.name(prefixo + ".uf"))).selectByValue(estado);
+        new Select(driver.findElement(By.name(prefixo + ".uf"))).selectByVisibleText(estado);
     }
 
     private void preencherHorario(String data, String hora) {

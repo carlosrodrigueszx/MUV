@@ -1,0 +1,174 @@
+@font-face {
+  font-family: Inter;
+  src: url('../../assets/fonts/inter-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.auth-layout {
+  --auth-primary: #1d695b;
+  --auth-heading: #174f45;
+  --auth-input: #f3f6f5;
+  --auth-outline: #53636a;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #fff;
+  color: #202f34;
+  font: 1rem/1.5 Inter, sans-serif;
+}
+.auth-layout *, .auth-layout *::before, .auth-layout *::after { box-sizing: border-box; }
+.auth-mobile { display: none; }
+.auth-institution {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  background: var(--auth-primary);
+  color: #fff;
+  padding: min(5vw, 4.5rem);
+  display: flex;
+  align-items: center;
+}
+.auth-institution::before, .auth-institution::after {
+  content: '';
+  position: absolute;
+  width: 18.75rem;
+  aspect-ratio: 1;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 50%;
+  right: -5.875rem;
+  top: 18%;
+  pointer-events: none;
+}
+.auth-institution::after { right: -1.375rem; top: 28%; }
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  color: #fff;
+  text-decoration: none;
+  font-size: 2.25rem;
+  font-weight: 750;
+  line-height: 1;
+}
+.auth-institution > .auth-brand { position: absolute; top: min(5vw, 4.5rem); left: min(5vw, 4.5rem); z-index: 1; }
+.auth-brand-mark {
+  width: 3rem;
+  height: 3rem;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  border-radius: .875rem;
+}
+.auth-brand-mark img {
+  width: 1.8rem;
+  height: 1.8rem;
+  filter: brightness(0) saturate(100%) invert(33%) sepia(21%) saturate(1511%) hue-rotate(118deg) brightness(94%) contrast(89%);
+}
+.auth-institution-copy { z-index: 1; }
+.auth-institution-copy p {
+  font-size: clamp(2.875rem, 4.18vw, 3.75rem);
+  line-height: 1.06;
+  letter-spacing: -.045em;
+  font-weight: 770;
+  margin: 0 0 1rem;
+}
+.auth-institution-copy span { font-size: 1.125rem; line-height: 1.55; }
+.auth-side { min-width: 0; display: grid; grid-template-rows: 1fr auto; }
+.auth-main { display: grid; place-items: center; padding: 4rem 2rem 1rem; }
+.auth-content { width: 100%; max-width: 34rem; min-width: 0; }
+.auth-content h1 {
+  color: var(--auth-heading);
+  font-weight: 760;
+  font-size: 2.875rem;
+  line-height: 1.08;
+  letter-spacing: -.045em;
+  margin: 0 0 .75rem;
+}
+.auth-intro { margin: 0 0 1.25rem; color: var(--auth-outline); }
+.auth-footer { color: var(--auth-outline); text-align: center; padding: .75rem 1rem 1rem; font-size: .8125rem; }
+.auth-form { display: grid; gap: 1rem; }
+.auth-field { display: grid; gap: .4375rem; min-width: 0; }
+.auth-field label { font-size: .875rem; font-weight: 550; }
+.auth-required, .auth-field-error { color: #a12525; }
+.auth-input-wrap { position: relative; }
+.auth-field input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.875rem;
+  padding: .5em .75em;
+  border: 1px solid var(--auth-outline);
+  border-radius: .5rem;
+  background: var(--auth-input);
+  color: #202f34;
+}
+.auth-field input::placeholder { color: var(--auth-outline); opacity: 1; }
+.auth-field input[aria-invalid=true] { border-color: #a12525; }
+.auth-password input { padding-inline-end: 2.875rem; }
+.auth-eye {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 2.75rem;
+  border-radius: .5rem;
+  color: var(--auth-primary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.auth-hint, .auth-field-error { margin: 0; font-size: .8125rem; }
+.auth-hint { color: var(--auth-outline); }
+.auth-button {
+  min-height: 2.75rem;
+  width: 100%;
+  padding: .4em .75em;
+  border: 1px solid var(--auth-primary);
+  border-radius: .5rem;
+  background: var(--auth-primary);
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+.auth-button:hover:not(:disabled) { background: var(--auth-heading); color: #fff; }
+.auth-button:disabled { opacity: .65; cursor: not-allowed; }
+.auth-secondary { background: #fff; color: var(--auth-primary); font-size: .8125rem; }
+.auth-signup-button:disabled { opacity: 1; }
+.auth-link { color: var(--auth-primary); width: fit-content; font-size: .875rem; font-weight: 720; }
+.auth-link:hover, .auth-notice a:hover { text-decoration: underline; }
+.auth-layout :focus-visible { outline: 2px solid var(--auth-primary); outline-offset: 2px; }
+.auth-brand:focus-visible { outline-color: #fff; }
+.auth-signup { text-align: center; margin-top: 1.125rem; }
+.auth-signup p { margin-bottom: .625rem; font-size: .8125rem; color: var(--auth-outline); }
+.auth-back { display: inline-block; margin-top: 1.125rem; }
+.auth-notice { margin: 0 0 .75rem; border-radius: .5rem; padding: .75em; background: #e2f0ec; color: var(--auth-heading); }
+.auth-form .auth-notice { margin: 0; }
+.auth-notice-error { background: #fff0ee; color: #802222; }
+.auth-notice a { text-decoration: underline; }
+
+@media (max-width: 760px) {
+  .auth-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .auth-institution { display: none; }
+  .auth-mobile { display: block; padding: .875rem 1rem; background: var(--auth-primary); }
+  .auth-brand { font-size: 1.5rem; }
+  .auth-brand-mark { width: 2rem; height: 2rem; border-radius: .5625rem; }
+  .auth-brand-mark img { width: 1.18rem; height: 1.18rem; }
+  .auth-main { display: block; padding: 1.5rem 1.25rem 1.25rem; }
+  .auth-content { margin-inline: auto; }
+  .auth-content h1 { font-size: 1.875rem; margin-bottom: .625rem; }
+  .auth-intro { margin-bottom: 1.125rem; }
+  .auth-form { gap: 1.125rem; }
+  .auth-compact, .auth-reset { gap: 1.1875rem; }
+  .auth-footer { padding-inline: 1.25rem; }
+}
+@media (max-width: 350px) {
+  .auth-main { padding-inline: 1rem; }
+  .auth-content h1 { font-size: 1.5rem; }
+  .auth-form { gap: 1rem; }
+  .auth-form .auth-button { min-height: 44px; padding-block: .125em; }
+  .auth-signup .auth-button { min-height: 2.25rem; }
+  .auth-link { display: inline-flex; align-items: center; min-height: 24px; }
+}
+
+a.auth-button { display: grid; place-items: center; }

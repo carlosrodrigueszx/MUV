@@ -181,8 +181,14 @@ class SubstituicaoIntegrationTest {
                 WHERE frete_id=909066 AND tipo_evento='SUBSTITUICAO_COM_ACORDO'
                   AND motorista_id=909013
                 """, Integer.class)).isOne();
-        assertThat(jdbc.queryForObject("""
-                SELECT COUNT(*) FROM notificacao WHERE frete_id=909066
-                """, Integer.class)).isEqualTo(2);
+        assertThat(jdbc.query("""
+                SELECT usuario_destino_id, titulo FROM notificacao WHERE frete_id=909066
+                """, (row, index) -> new NotificacaoEsperada(row.getLong(1), row.getString(2))))
+                .containsExactlyInAnyOrder(
+                        new NotificacaoEsperada(909001L, "Designação confirmada"),
+                        new NotificacaoEsperada(909001L, "Nova proposta de alteração do frete"),
+                        new NotificacaoEsperada(909008L, "Alteração aceita"));
     }
+
+    private record NotificacaoEsperada(long destinatario, String titulo) {}
 }

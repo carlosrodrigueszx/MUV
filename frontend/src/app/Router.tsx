@@ -1,14 +1,12 @@
 import React from "react";
 import PortalOverview from "../pages/PortalOverview";
 import DriverAgendaPage from "../pages/DriverAgendaPage";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
-import {
-  AccountPage,
-  LoginPage,
-  RecoveryPage,
-  RegisterPage,
-  ResetPage,
-} from "../features/auth/AuthPages";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { ForgotPage, LoginPage, ResetPage } from "../features/auth/pages";
+import { SessionProvider } from "../features/auth/SessionProvider";
+import { GuestOnly } from "../features/auth/GuestOnly";
+import { AdminOnly } from "../features/auth/AdminOnly";
+import { RegistrationFlow } from "../features/registration/RegistrationFlow";
 import { AccountProfilesPage } from "../features/provider-authorization/AccountProfilesPage";
 import { AdminProviderAuthorizationPage } from "../features/provider-authorization/AdminProviderAuthorizationPage";
 import AcompanhamentoExecucaoPage from "../features/execucao/AcompanhamentoExecucaoPage";
@@ -29,27 +27,28 @@ import {
 import { AchadosPerdidosPage, RegistrarAchadoPage } from "../features/achados-perdidos/AchadosPerdidosPages";
 import NotificacoesPage from "../features/notificacoes/NotificacoesPage";
 
-function AccountRoute() {
-  const { hash } = useLocation();
-  return hash === "#seja-motorista" ? <AccountPage /> : <AccountProfilesPage />;
-}
-
 export const Router: React.FC = () => {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route element={<SessionProvider />}>
+        <Route element={<GuestOnly />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/entrar" element={<LoginPage />} />
+          <Route path="/cadastro/profissional" element={<Navigate replace to="/cadastro" />} />
+          <Route path="/cadastro/*" element={<RegistrationFlow />} />
+        </Route>
         <Route path="/cliente/prestadores" element={<ProviderSearchEntry />} />
         <Route path="/cliente/planejar-viagem" element={<PlanejarViagem />} />
-        <Route path="/entrar" element={<LoginPage />} />
-        <Route path="/cadastro" element={<RegisterPage />} />
-        <Route path="/recuperar-senha" element={<RecoveryPage />} />
+        <Route path="/recuperar-senha" element={<ForgotPage />} />
         <Route path="/redefinir-senha" element={<ResetPage />} />
         <Route path="/fretes/:freteId/execucao" element={<AcompanhamentoExecucaoPage />} />
         <Route path="/fretes/:freteId/cancelar" element={<FreightCancellationPage />} />
-        <Route path="/conta" element={<AccountRoute />} />
-        <Route path="/conta/acessos" element={<AccountPage />} />
-        <Route path="/admin/prestadores" element={<AdminProviderAuthorizationPage />} />
+        <Route path="/conta" element={<AccountProfilesPage />} />
+        <Route path="/conta/acessos" element={<Navigate replace to="/conta#credenciais" />} />
+        <Route element={<AdminOnly />}>
+          <Route path="/admin/prestadores" element={<AdminProviderAuthorizationPage />} />
+        </Route>
         <Route path="/prestador/solicitacoes/:id/avaliacao" element={<PaginaAvaliacao />} />
         <Route path="/prestador" element={<PortalOverview />} />
         <Route path="/motorista" element={<PortalOverview driver />} />
@@ -79,6 +78,7 @@ export const Router: React.FC = () => {
         <Route path="/cliente/notificacoes" element={<NotificacoesPage />} />
         <Route path="/prestador/notificacoes" element={<NotificacoesPage />} />
         <Route path="/motorista/notificacoes" element={<NotificacoesPage />} />
+        </Route>
       </Routes>
     </BrowserRouter>
   );

@@ -1,6 +1,5 @@
 package com.muv.backend.repository;
 
-import java.time.LocalDateTime;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -106,39 +105,5 @@ public class AuthRepository {
     public void lockAccount(long id) {
         db.sql("SELECT id FROM usuario WHERE id = :id FOR UPDATE")
                 .param("id", id).query(Long.class).single();
-    }
-
-    public boolean hasActiveResetExpiringAfter(long id, LocalDateTime threshold) {
-        return db.sql("""
-                SELECT EXISTS (SELECT 1 FROM token_recuperacao
-                    WHERE id_usuario = :id AND usado_em IS NULL AND expira_em > :threshold)
-                """).param("id", id).param("threshold", threshold).query(Boolean.class).single();
-    }
-
-    public void insertReset(long id, String digest, LocalDateTime expiry) {
-        db.sql("INSERT INTO token_recuperacao (token, expira_em, id_usuario) VALUES (:token, :expira, :id)")
-                .param("token", digest).param("expira", expiry).param("id", id).update();
-    }
-
-    public Optional<Long> resetOwner(String digest) {
-        return db.sql("SELECT id_usuario FROM token_recuperacao WHERE token = :token")
-                .param("token", digest).query(Long.class).optional();
-    }
-
-    public boolean consumeReset(String digest, LocalDateTime now) {
-        return db.sql("""
-                UPDATE token_recuperacao SET usado_em = :now
-                WHERE token = :token AND usado_em IS NULL AND expira_em > :now
-                """).param("token", digest).param("now", now).update() == 1;
-    }
-
-    public void invalidateResets(long id, LocalDateTime now) {
-        db.sql("UPDATE token_recuperacao SET usado_em = :now WHERE id_usuario = :id AND usado_em IS NULL")
-                .param("id", id).param("now", now).update();
-    }
-
-    public void replacePassword(long id, String hash) {
-        db.sql("UPDATE usuario SET senha = :hash WHERE id = :id")
-                .param("id", id).param("hash", hash).update();
     }
 }
