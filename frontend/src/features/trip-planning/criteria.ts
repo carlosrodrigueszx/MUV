@@ -1,3 +1,4 @@
+import { MAX_PASSAGEIROS, MIN_PASSAGEIROS } from "./passageirosLimites.ts";
 import { campoEnderecoInvalido, lerEndereco, type Endereco } from "./endereco.ts";
 import { campoEncomendaInvalido, lerEncomenda, lerHorarioColeta, type DadosEncomenda } from "./encomenda.ts";
 
@@ -59,7 +60,7 @@ export function validateTrip(form: FormData, roundTrip: boolean, now = new Date(
   if (returnAt && !(new Date(returnAt).getTime() > departureTime)) {
     return { error: "O retorno deve ocorrer depois da partida.", field: "dataRetorno" } as const;
   }
-  if (!Number.isInteger(passengers) || passengers < 1 || passengers > 2147483647) {
+  if (!Number.isInteger(passengers) || passengers < MIN_PASSAGEIROS || passengers > MAX_PASSAGEIROS) {
     return { error: "Informe uma quantidade inteira e positiva de passageiros.", field: "passageiros" } as const;
   }
   if (details.length > 4000) {

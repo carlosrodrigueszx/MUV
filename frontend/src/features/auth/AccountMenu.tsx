@@ -41,8 +41,9 @@ export function AccountMenu({ session, menuRef, avatarUrl, showProfessionalPorta
         event.currentTarget.querySelector("summary")?.focus();
       }
     }}>
-      <summary aria-label="Menu da conta" title={session.nome}
+      <summary title={session.nome}
         className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-full pr-1.5 hover:bg-[#f0f7f4] focus-visible:outline-2 focus-visible:outline-[#005d50] [&::-webkit-details-marker]:hidden">
+        <span className="sr-only">Menu da conta</span>
         <Avatar src={avatarUrl} name={session.nome} size={36} />
         <img src={chevronDownIcon} alt="" width={12} height={12} className="shrink-0 transition-transform group-open/account:rotate-180" />
       </summary>

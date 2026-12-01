@@ -36,8 +36,9 @@ export function lerEndereco(data: FormData, prefix: string): Endereco {
   };
 }
 
-export function campoEnderecoInvalido(endereco: Endereco) {
+export function campoEnderecoInvalido(endereco: Endereco, chave?: keyof Endereco) {
   return camposEndereco.find(field => {
+    if (chave && field.key !== chave) return false;
     const value = endereco[field.key];
     return (field.key !== "complemento" && !value) || value.length > field.maxLength
       || (field.key === "uf" && !ufsBrasil.includes(value.toUpperCase()))
