@@ -39,7 +39,7 @@ export const driverNavItems: ProviderNavItem[] = [
   { key: "agenda", label: "Agenda", to: "/motorista/agenda", icon: LuCalendarDays },
   { key: "freights", label: "Fretes designados", to: "/motorista#fretes-designados", icon: LuCalendarCheck },
   { key: "history", label: "Histórico", to: "/motorista/historico", icon: LuHistory },
-  { key: "vehicles", label: "Veículos e tarifas", icon: LuCarFront },
+  { key: "vehicles", label: "Veículos e tarifas", to: "/motorista/veiculos", icon: LuCarFront },
   { key: "packages", label: "Meus pacotes", icon: LuPackage },
   { key: "finance", label: "Financeiro", icon: LuWallet },
   { key: "lost-found", label: "Achados e perdidos", to: "/motorista/achados-perdidos", icon: LuArchive },

@@ -1,5 +1,5 @@
 
-export type FuelType = "gasolina" | "diesel";
+export type FuelType = "flex" | "gasolina" | "etanol" | "diesel" | "hybrid" | "electric" | "gnv";
 
 export type VehicleType = "passageiros" | "carga";
 
