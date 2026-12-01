@@ -12,6 +12,7 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.Dimension;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.logging.LogEntry;
 import org.openqa.selenium.logging.LogType;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
@@ -52,7 +53,11 @@ class ContratacaoSystemTest {
         driver.findElement(By.cssSelector("form button:not([type='button'])")).click();
         wait.until(ExpectedConditions.not(ExpectedConditions.urlContains("/entrar")));
         // A consulta de sessão do visitante retorna 401 antes do login.
-        driver.manage().logs().get(LogType.BROWSER);
+        var errosNoLogin = driver.manage().logs().get(LogType.BROWSER).getAll().stream()
+                .filter(ContratacaoSystemTest::erroGrave)
+                .filter(entry -> !consultaAnonimaDeSessao(entry))
+                .toList();
+        assertTrue(errosNoLogin.isEmpty(), errosNoLogin::toString);
     }
 
     @AfterEach
@@ -94,10 +99,19 @@ class ContratacaoSystemTest {
         wait.until(ExpectedConditions.elementToBeClickable(By.linkText("Ver frete contratado"))).click();
         conferirFrete();
         var errosNoConsole = driver.manage().logs().get(LogType.BROWSER).getAll().stream()
-                .filter(entry -> entry.getLevel() == java.util.logging.Level.SEVERE
-                        && !entry.getMessage().contains("favicon"))
+                .filter(ContratacaoSystemTest::erroGrave)
                 .toList();
         assertTrue(errosNoConsole.isEmpty(), errosNoConsole::toString);
+    }
+
+    private static boolean erroGrave(LogEntry entry) {
+        return entry.getLevel() == java.util.logging.Level.SEVERE
+                && !entry.getMessage().contains("favicon");
+    }
+
+    private boolean consultaAnonimaDeSessao(LogEntry entry) {
+        return entry.getMessage().startsWith(base + "/api/auth/sessao ")
+                && entry.getMessage().endsWith("the server responded with a status of 401 (Unauthorized)");
     }
 
     private void conferirFrete() {

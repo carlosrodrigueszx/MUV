@@ -4,6 +4,7 @@ import { LuArrowRight, LuPlus, LuShieldCheck } from "react-icons/lu";
 import type { Session } from "../auth/api";
 import { ProviderLayout } from "../../components/layout/ProviderLayout";
 import { AccountNavbar } from "../freight-history/components/AccountNavbar";
+import { RegionSelector } from "./RegionSelector";
 import { AdminLayout } from "./AdminLayout";
 import { getProfiles, getAccountDetails, getProfessionalData, requestAuthorization, updateRegions } from "./api";
 import type { AccountProfiles, Authorization, Region } from "./types";
@@ -13,7 +14,6 @@ import { Credentials, PersonalDetails, ProfessionalDetails } from "./AccountDeta
 import { profiles, type Profile } from "../registration/data";
 import "../registration/registration.css";
 
-const input = "w-full rounded-lg border border-[#d8e2e5] bg-[#f5f7f8] px-3 py-3 text-sm outline-none focus:border-[#17695b]";
 const primary = "cursor-pointer rounded-lg bg-[#17695b] px-4 py-3 text-sm font-semibold text-white hover:bg-[#115448] disabled:cursor-not-allowed disabled:opacity-60";
 const secondary = "cursor-pointer rounded-lg border border-[#d8e2e5] bg-white px-4 py-3 text-sm font-semibold text-[#17695b] hover:bg-[#f5f7f8]";
 
@@ -372,11 +372,8 @@ function ProfileAuthorizations({ profile, update, openInitially }: {
     </button>
     <div id={id} hidden={!open}>
       <form className="space-y-3" onSubmit={submit}>
-        <label className="block text-sm font-semibold">Regiões atendidas
-          <input name="regioes" required className={`${input} mt-1 bg-white`} key={profile.regioes.map(r => r.cidade + r.estado).join("|")}
-            defaultValue={profile.regioes.map(r => `${r.cidade}/${r.estado}`).join("; ")} placeholder="Fortaleza/CE; Caucaia/CE" />
-          <span className="mt-1 block text-xs font-normal">Informe Cidade/UF e separe regiões por ponto e vírgula.</span>
-        </label>
+        <RegionSelector name="regioes" initialRegions={profile.regioes}
+          key={JSON.stringify(profile.regioes)} />
         {canRequest && <fieldset className="flex flex-wrap gap-3 text-sm">
           <legend className="sr-only">Modalidades</legend>
           {people && <label><input type="checkbox" name="pessoas" className="mr-2 accent-[#1D695B]" />Frete de pessoas</label>}

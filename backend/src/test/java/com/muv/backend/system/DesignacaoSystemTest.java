@@ -127,11 +127,11 @@ class DesignacaoSystemTest {
                 WHERE frete_id = 909060
                   AND tipo_evento IN ('DESIGNACAO', 'SUBSTITUICAO_SEM_ALTERACAO')
                 """, Integer.class)).isEqualTo(2);
-        assertThat(jdbc.queryForObject("""
-                SELECT count(*) FROM notificacao
+        assertThat(jdbc.queryForList("""
+                SELECT titulo FROM notificacao
                 WHERE frete_id = 909060 AND usuario_destino_id = 909001
-                  AND titulo = 'Recursos do frete atualizados'
-                """, Integer.class)).isEqualTo(1);
+                """, String.class)).containsExactlyInAnyOrder(
+                        "Designação confirmada", "Recursos do frete atualizados");
     }
 
     @Test

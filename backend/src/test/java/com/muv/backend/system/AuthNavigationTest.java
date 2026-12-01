@@ -50,7 +50,9 @@ class AuthNavigationTest {
             wait.until(ExpectedConditions.elementToBeClickable(
                     By.cssSelector("details a[href='/conta']"))).click();
             wait.until(ExpectedConditions.elementToBeClickable(
-                    By.xpath("//button[normalize-space()='Cadastrar motorista vinculado']"))).click();
+                    By.xpath("//button[normalize-space(.)='Adicionar perfil profissional']"))).click();
+            wait.until(ExpectedConditions.elementToBeClickable(
+                    By.xpath("//button[normalize-space(.)='Cadastrar motorista vinculado']"))).click();
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.name("cnh")));
             wait.until(ExpectedConditions.elementToBeClickable(
                     By.xpath("//button[normalize-space()='Cancelar']"))).click();
