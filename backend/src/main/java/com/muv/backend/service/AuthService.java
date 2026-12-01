@@ -4,20 +4,11 @@ import com.muv.backend.dto.AuthRequests.CompanyRegistration;
 import com.muv.backend.dto.AuthRequests.IndependentActivation;
 import com.muv.backend.dto.AuthRequests.IndependentRegistration;
 import com.muv.backend.dto.AuthRequests.Registration;
-import com.muv.backend.dto.AuthRequests.Reset;
 import com.muv.backend.repository.AuthRepository;
 import com.muv.backend.security.PassengerPrivacy;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.HexFormat;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -28,35 +19,21 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AuthService {
-    private static final Duration RESET_VALIDITY = Duration.ofMinutes(30);
-    private static final Duration RESET_RESEND_INTERVAL = Duration.ofMinutes(1);
 
     private final AuthRepository accounts;
     private final PassengerPrivacy privacy;
     private final PasswordEncoder passwords;
-    private final ApplicationEventPublisher events;
-    private final Clock clock;
     private final MotoristaAutonomoService motoristaAutonomo;
-    private final SecureRandom random = new SecureRandom();
+    @org.springframework.beans.factory.annotation.Value("${muv.registration.experimental:false}")
+    private boolean experimentalRegistration;
+
 
     public AuthService(AuthRepository accounts, @Lazy PassengerPrivacy privacy, PasswordEncoder passwords,
-                       ApplicationEventPublisher events, Clock clock,
                        MotoristaAutonomoService motoristaAutonomo) {
         this.accounts = accounts;
         this.privacy = privacy;
         this.passwords = passwords;
-        this.events = events;
-        this.clock = clock;
         this.motoristaAutonomo = motoristaAutonomo;
-    }
-
-    public record RecoveryMail(String email, String token) {
-        @Override public String toString() { return "RecoveryMail[redacted]"; }
-    }
-
-    @Transactional
-    public void register(Registration request) {
-        insertPassengerAccount(request);
     }
 
     @Transactional
@@ -67,6 +44,9 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um CNPJ válido.");
         }
         String email = normalizeEmail(request.email());
+        if (experimentalRegistration && !email.endsWith(".invalid")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um e-mail com domínio terminado em .invalid.");
+        }
         if (accounts.findAccount(email).isPresent() || accounts.hasCompanyDocument(cnpj)) {
             throw duplicateCompany();
         }
@@ -74,7 +54,6 @@ public class AuthService {
         try {
             long id = accounts.insertAccount(request.razaoSocial().trim(), normalizePhone(request.telefone()),
                     email, passwords.encode(request.senha()));
-            accounts.recordTermsAcceptance(id);
             accounts.insertProvider(id);
             accounts.insertCompany(id, cnpj, request.razaoSocial().trim(), request.nomeFantasia().trim());
         } catch (DuplicateKeyException exception) {
@@ -104,11 +83,12 @@ public class AuthService {
         addIndependentProfile(id, request.cnh(), request.categoriaCnh());
     }
 
-    private void addIndependentProfile(long id, String license, String category) {
+    @Transactional
+    public long addIndependentProfile(long id, String license, String category) {
         String encryptedLicense = privacy.encrypt(license + "\n" + category, id);
         accounts.insertProvider(id);
         accounts.insertIndependent(id, encryptedLicense);
-        motoristaAutonomo.criarParaNovoCadastro(id, license, category);
+        return motoristaAutonomo.criarParaNovoCadastro(id, license, category);
     }
 
     private long insertPassengerAccount(Registration request) {
@@ -119,6 +99,9 @@ public class AuthService {
         }
         String telefone = normalizePhone(request.telefone());
         String email = normalizeEmail(request.email());
+        if (experimentalRegistration && !email.endsWith(".invalid")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um e-mail com domínio terminado em .invalid.");
+        }
         String index = privacy.cpfIndex(cpf);
         if (accounts.findAccount(email).isPresent() || accounts.hasCpf(cpf, index)) {
             throw duplicateRegistration();
@@ -127,45 +110,12 @@ public class AuthService {
         try {
             long id = accounts.insertAccount(request.nome().trim(), telefone, email,
                     passwords.encode(request.senha()));
-            accounts.recordTermsAcceptance(id);
             String personalData = cpf + "\n" + request.nascimento() + "\n" + request.genero().trim();
             accounts.insertPassenger(id, index, privacy.encrypt(personalData, id));
             return id;
         } catch (DuplicateKeyException exception) {
             throw duplicateRegistration();
         }
-    }
-
-    @Transactional
-    public void requestPasswordReset(String email) {
-        accounts.findAccount(normalizeEmail(email)).ifPresent(account -> {
-            accounts.lockAccount(account.id());
-            LocalDateTime now = LocalDateTime.now(clock);
-            // Recent links remain valid when a repeat request arrives within the resend interval.
-            if (accounts.hasActiveResetExpiringAfter(account.id(), now.plus(RESET_VALIDITY).minus(RESET_RESEND_INTERVAL))) {
-                return;
-            }
-            accounts.invalidateResets(account.id(), now);
-            byte[] bytes = new byte[32];
-            random.nextBytes(bytes);
-            String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-            accounts.insertReset(account.id(), digest(token), now.plus(RESET_VALIDITY));
-            events.publishEvent(new RecoveryMail(account.email(), token));
-        });
-    }
-
-    @Transactional
-    public void resetPassword(Reset request) {
-        checkPassword(request.senha(), request.confirmarSenha());
-        String digest = digest(request.token());
-        long id = accounts.resetOwner(digest).orElseThrow(AuthService::invalidReset);
-        accounts.lockAccount(id);
-        LocalDateTime now = LocalDateTime.now(clock);
-        if (!accounts.consumeReset(digest, now)) {
-            throw invalidReset();
-        }
-        accounts.replacePassword(id, passwords.encode(request.senha()));
-        accounts.invalidateResets(id, now);
     }
 
     public static String normalizeEmail(String email) {
@@ -180,7 +130,7 @@ public class AuthService {
         return digits;
     }
 
-    static boolean isValidCnpj(String cnpj) {
+    public static boolean isValidCnpj(String cnpj) {
         if (!cnpj.matches("[0-9]{14}") || cnpj.chars().distinct().count() == 1) return false;
         for (int length = 12; length <= 13; length++) {
             int sum = 0;
@@ -208,14 +158,6 @@ public class AuthService {
         return true;
     }
 
-    private static String digest(String token) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(token.getBytes(StandardCharsets.US_ASCII)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-    }
 
     private static void checkPassword(String password, String confirmation) {
         if (!password.equals(confirmation)) {
@@ -230,7 +172,4 @@ public class AuthService {
         return new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma conta com esse e-mail ou CPF.");
     }
 
-    private static ResponseStatusException invalidReset() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Link inválido ou expirado. Solicite outro.");
-    }
 }

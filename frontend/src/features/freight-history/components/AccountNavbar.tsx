@@ -1,3 +1,4 @@
+import { usePortalHome } from "../../auth/session";
 import { AccountMenu } from "../../auth/AccountMenu";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -12,10 +13,7 @@ export function AccountNavbar({ currentSession, fixed = true }: {
   const { pathname, search } = useLocation();
   const [loadedSession, setLoadedSession] = useState<Session | null | undefined>(readRecentSession);
   const session = currentSession ?? loadedSession;
-  const portalHome = session === null ? "/"
-    : session?.passageiro || session === undefined ? "/cliente/planejar-viagem"
-    : session.empresa ? "/prestador"
-    : session.motorista || session.prestador ? "/motorista" : "/conta";
+  const portalHome = usePortalHome();
   const notificationsPath = pathname.startsWith("/prestador/")
     ? "/prestador/notificacoes"
     : pathname.startsWith("/motorista/") || session?.motorista

@@ -39,11 +39,4 @@ public final class AuthRequests {
             @NotBlank @Pattern(regexp = "[0-9]{11}") String cnh,
             @NotBlank @Pattern(regexp = "A|B|C|D|E|AB|AC|AD|AE") String categoriaCnh,
             @AssertTrue @NotNull Boolean declarouConformidade) {}
-
-    public record Recovery(@NotBlank @Email @Size(max = 255) String email) {}
-
-    public record Reset(
-            @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{43}") String token,
-            @NotBlank @Size(min = 8, max = 72) String senha,
-            @NotBlank @Size(max = 72) String confirmarSenha) {}
 }

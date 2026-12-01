@@ -45,3 +45,13 @@ export type History = {
 export type AdminDetail = { autorizacao: AdminItem; historico: History[] };
 export type Page<T> = { itens: T[]; pagina: number; tamanho: number; total: number };
 
+
+export type ProfessionalData = {
+  habilitacao: { cnh: string; categoria: string; validade: string; ear: boolean } | null;
+  empresa: {
+    cnpj: string; razaoSocial: string; nomeFantasia?: string; telefone: string; email: string; cep: string;
+    logradouro: string; numero: string; complemento?: string; bairro: string; municipio: string; uf: string;
+    declarouResponsabilidade: boolean;
+  } | null;
+  modalidades?: Array<"PESSOAS" | "ENCOMENDAS">;
+};

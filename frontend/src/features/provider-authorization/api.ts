@@ -1,4 +1,5 @@
-import type { AccountProfiles, AdminDetail, AdminItem, Page, Region } from "./types";
+import type { AccountDetails } from "./AccountDetails";
+import type { AccountProfiles, AdminDetail, AdminItem, Page, Region, ProfessionalData } from "./types";
 
 async function errorMessage(response: Response) {
   const body = await response.json().catch(() => null) as { detail?: string; message?: string } | null;
@@ -22,6 +23,13 @@ async function mutable<T>(url: string, method: "POST" | "PUT", body: object): Pr
   });
 }
 
+export async function getProfessionalData(): Promise<ProfessionalData | null> {
+  const response = await fetch("/api/auth/register/professional", { cache: "no-store" });
+  if (response.status === 204) return null;
+  if (!response.ok) throw new Error("Não foi possível carregar seus dados profissionais.");
+  return await response.json() as ProfessionalData;
+}
+export function getAccountDetails() { return request<AccountDetails>("/api/auth/account"); }
 export function getProfiles() { return request<AccountProfiles>("/api/conta/perfis"); }
 export function requestAuthorization(body: object) {
   return mutable<AccountProfiles>("/api/conta/prestador/solicitacoes", "POST", body);

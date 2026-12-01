@@ -1,50 +1,106 @@
-const base = "/api/auth";
-let sessionRevision = 0;
-let cachedSession: { account: Session; expiresAt: number } | undefined;
+import { invalidateSessionProjection } from './moduleSession'
+export { authPost, getSession, readRecentSession } from './moduleSession'
+export type { Session } from './moduleSession'
+export class AuthError extends Error {
+  readonly status: number
+  readonly code?: string
+  readonly fields?: Record<string, string>
 
-export function readRecentSession(): Session | undefined {
-  return cachedSession && cachedSession.expiresAt > Date.now()
-    ? cachedSession.account : undefined;
-}
-
-async function ensureOk(response: Response, fallback: string) {
-  if (response.ok) return;
-  const error = await response.json().catch(() => null) as { detail?: string } | null;
-  throw new Error(error?.detail ?? fallback);
-}
-
-export async function authPost(path: string, data?: object | URLSearchParams) {
-  const csrfResponse = await fetch(`${base}/csrf`, { cache: "no-store" });
-  await ensureOk(csrfResponse, "Não foi possível iniciar a operação. Tente novamente.");
-  const { headerName, token } = await csrfResponse.json() as { headerName: string; token: string };
-  const form = data instanceof URLSearchParams;
-  const response = await fetch(`${base}/${path}`, {
-    method: "POST",
-    headers: {
-      [headerName]: token,
-      ...(data && { "Content-Type": form ? "application/x-www-form-urlencoded" : "application/json" }),
-    },
-    body: form ? data : data ? JSON.stringify(data) : undefined,
-  });
-  await ensureOk(response, path === "login" && response.status === 401
-    ? "E-mail ou senha inválidos."
-    : "Não foi possível concluir. Tente novamente.");
-  if (path === "login" || path === "logout" || path === "perfil/autonomo") {
-    sessionRevision += 1;
-    cachedSession = undefined;
+  constructor(status: number, code?: string, fields?: Record<string, string>) {
+    super('Falha na operação de autenticação')
+    this.status = status
+    this.code = code
+    this.fields = fields
   }
 }
 
-export type Session = { id: number; nome: string; email: string; podeAtivarAutonomo: boolean; prestador: boolean; motorista: boolean; passageiro: boolean; empresa: boolean };
-
-export async function getSession(signal: AbortSignal): Promise<Session | null> {
-  const revision = sessionRevision;
-  const verificationSignal = AbortSignal.any([signal, AbortSignal.timeout(10_000)]);
-  const response = await fetch(`${base}/sessao`, { signal: verificationSignal, cache: "no-store" });
-  if (response.status !== 401) await ensureOk(response, "Não foi possível verificar sua sessão.");
-  const account = response.status === 401 ? null : await response.json() as Session;
-  verificationSignal.throwIfAborted();
-  if (revision !== sessionRevision) return getSession(signal);
-  cachedSession = account ? { account, expiresAt: Date.now() + 60_000 } : undefined;
-  return account;
+interface Csrf {
+  cabecalho: string
+  token: string
 }
+
+let csrf: Promise<Csrf> | undefined
+
+export function clearCsrf() {
+  csrf = undefined
+}
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch('/api/auth/' + path, { credentials: 'same-origin', ...options })
+  } catch {
+    throw new AuthError(0)
+  }
+  const json = response.headers.get('content-type')?.includes('json')
+  if (!response.ok) {
+    const body = json ? await response.json().catch(() => null) : null
+    throw new AuthError(response.status, body?.codigo, body?.campos)
+  }
+  if (response.status === 204) return undefined as T
+  if (!json) throw new AuthError(500)
+  return response.json().catch(() => { throw new AuthError(500) })
+}
+
+export function refreshCsrf() {
+  if (!csrf) {
+    const pending = request<Csrf>('csrf').catch((error: unknown) => {
+      if (csrf === pending) clearCsrf()
+      throw error
+    })
+    csrf = pending
+  }
+  return csrf
+}
+
+export async function write<T = void>(path: string, body?: Record<string, unknown>): Promise<T> {
+  const send = async () => {
+    const { cabecalho, token } = await refreshCsrf()
+    const result = await request<T>(path, {
+      method: 'POST',
+      headers: { [cabecalho]: token, ...(body && { 'Content-Type': 'application/json' }) },
+      ...(body && { body: JSON.stringify(body) }),
+    })
+    if (path === 'login' || path === 'logout' || path === 'reset-password') invalidateSessionProjection()
+    return result
+  }
+  try {
+    return await send()
+  } catch (error) {
+    if (!(error instanceof AuthError)) throw error
+    const rejectedByFilter = error.status === 403 || (error.status === 401 && !error.code)
+    if (!rejectedByFilter) throw error
+    // Uma sessão inválida também pode ser rejeitada pelo filtro com 401 sem código.
+    clearCsrf()
+    return send()
+  }
+}
+
+export function errorMessage(error: unknown) {
+  if (error instanceof AuthError) {
+    if (error.status === 0) return 'Não foi possível conectar ao MUV. Verifique sua conexão e tente novamente.'
+    if (error.status === 403) return 'Não foi possível verificar a segurança da solicitação. Tente novamente.'
+    if (error.status === 429) return 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.'
+    if (error.status === 413) return 'Os dados excedem o tamanho permitido.'
+    if (error.status === 409) return 'Os dados entram em conflito com um registro existente.'
+    if (error.status === 400) return 'Confira os dados informados e tente novamente.'
+  }
+  return 'O MUV não conseguiu concluir a solicitação. Tente novamente.'
+}
+
+export interface RegistrationReference {
+  hoje: string
+  dataNascimentoLimite: string
+}
+
+export const getRegistrationReference = () => request<RegistrationReference>('register/reference', { cache: 'no-store' })
+
+
+export interface RegistrationTerms {
+  experimental: boolean
+  disponivel: boolean
+  versao: string
+  url: string
+}
+
+export const getRegistrationTerms = () => request<RegistrationTerms>('register/terms', { cache: 'no-store' })
