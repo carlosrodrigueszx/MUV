@@ -68,6 +68,9 @@ async function responseError(response: Response): Promise<Error> {
   }
 
   if (detail) return new Error(detail);
+  if (response.status !== 401 && response.status !== 403) {
+    return new Error(`HTTP ${response.status}: operação não concluída.`);
+  }
   if (response.status === 401) return new Error("Sessão expirada (HTTP 401). Entre novamente.");
   if (response.status === 403) {
     return new Error("A API recusou a operação (HTTP 403). Entre novamente e tente cadastrar.");
