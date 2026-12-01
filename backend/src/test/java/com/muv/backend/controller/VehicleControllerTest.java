@@ -80,6 +80,33 @@ class VehicleControllerTest {
     }
 
     @Test
+    void acceptsElectricVehicleWithMinimumTripValue() throws Exception {
+        when(service.create(org.mockito.ArgumentMatchers.eq("provider@example.test"),
+                org.mockito.ArgumentMatchers.any())).thenReturn(vehicle());
+
+        mvc.perform(post("/api/veiculos").principal(() -> "provider@example.test")
+                        .contentType("application/json")
+                        .content("""
+                                {"brand":"BYD","model":"Dolphin GS","year":2026,"plate":"ABC1D23",
+                                 "color":"Branco","type":"passageiros","capacity":5,
+                                 "fuelType":"electric","luggage":"2 malas mÃ©dias","minTripValue":180}
+                                """))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void rejectsElectricVehicleWithoutMinimumTripValue() throws Exception {
+        mvc.perform(post("/api/veiculos").principal(() -> "provider@example.test")
+                        .contentType("application/json")
+                        .content("""
+                                {"brand":"BYD","model":"Dolphin GS","year":2026,"plate":"ABC1D23",
+                                 "color":"Branco","type":"passageiros","capacity":5,
+                                 "fuelType":"electric"}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void updatesVehicle() throws Exception {
         when(service.update(org.mockito.ArgumentMatchers.eq("provider@example.test"),
                 org.mockito.ArgumentMatchers.eq(42L), org.mockito.ArgumentMatchers.any())).thenReturn(vehicle());

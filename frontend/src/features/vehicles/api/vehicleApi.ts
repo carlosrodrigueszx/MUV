@@ -29,6 +29,8 @@ async function vehiclePayload(payload: NewVehiclePayload) {
     color: payload.color,
     capacity: payload.capacity,
     fuelType: payload.fuelType ?? null,
+    luggage: payload.luggage?.trim() || null,
+    minTripValue: payload.minTripValue ?? null,
     averageConsumptionKmPerLiter: payload.averageConsumptionKmPerLiter,
     photo: payload.photo ? await readPhoto(payload.photo) : null,
     description: payload.description,

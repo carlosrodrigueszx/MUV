@@ -78,6 +78,32 @@ class VehicleServiceIntegrationTest {
     }
 
     @Test
+    void persistsLuggageAndMinimumTripValueForElectricVehicle() {
+        VehicleRequest request = new VehicleRequest("BYD", "Dolphin GS", 2026, "ABC1D23", "Branco",
+                "passageiros", new BigDecimal("5"), null, null, "VeÃ­culo elÃ©trico", "electric",
+                "2 malas mÃ©dias", new BigDecimal("180.00"));
+
+        VehicleResponse saved = service.create(email, request);
+
+        assertThat(saved.fuelType()).isEqualTo("electric");
+        assertThat(saved.luggage()).isEqualTo("2 malas mÃ©dias");
+        assertThat(saved.minTripValue()).isEqualByComparingTo("180.00");
+        assertThat(jdbc.queryForObject("SELECT bagagem FROM veiculo WHERE id = ?", String.class, saved.id()))
+                .isEqualTo("2 malas mÃ©dias");
+    }
+
+    @Test
+    void rejectsElectricVehicleWithoutMinimumTripValue() {
+        VehicleRequest request = new VehicleRequest("BYD", "Dolphin GS", 2026, "ABC1D23", "Branco",
+                "passageiros", new BigDecimal("5"), null, null, "VeÃ­culo elÃ©trico", "electric",
+                "2 malas mÃ©dias", null);
+
+        assertThatThrownBy(() -> service.create(email, request))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("mÃ­nimo");
+    }
+
+    @Test
     void persistsAndKeepsVehiclePhotoWhenUpdatingOtherDetails() throws IOException {
         String photo = samplePhoto();
         VehicleResponse saved = service.create(email,

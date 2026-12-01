@@ -2,6 +2,7 @@ package com.muv.backend.dto;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -18,9 +19,25 @@ public record VehicleRequest(
         @NotBlank @Size(max = 32) String color,
         @NotBlank @Pattern(regexp = "passageiros|carga") String type,
         @NotNull @DecimalMin("1.0") @Digits(integer = 8, fraction = 2) BigDecimal capacity,
-        @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal averageConsumptionKmPerLiter,
+        @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal averageConsumptionKmPerLiter,
         @Size(max = 1400000) String photo,
         @Size(max = 255) String description,
-        @Pattern(regexp = "gasolina|diesel") String fuelType) {
+        @Pattern(regexp = "flex|gasolina|etanol|diesel|hybrid|electric|gnv") String fuelType,
+        @Size(max = 255) String luggage,
+        @DecimalMin("0.01") @Digits(integer = 11, fraction = 2) BigDecimal minTripValue) {
+    public VehicleRequest(String brand, String model, int year, String plate, String color, String type,
+            BigDecimal capacity, BigDecimal averageConsumptionKmPerLiter, String photo,
+            String description, String fuelType) {
+        this(brand, model, year, plate, color, type, capacity, averageConsumptionKmPerLiter,
+                photo, description, fuelType, null, null);
+    }
+
+    @AssertTrue(message = "Informe consumo mÃ©dio ou valor mÃ­nimo para o combustÃ­vel selecionado.")
+    public boolean hasValidPricing() {
+        boolean requiresMinimum = "electric".equals(fuelType) || "hybrid".equals(fuelType);
+        return requiresMinimum ? minTripValue != null : averageConsumptionKmPerLiter != null
+                && averageConsumptionKmPerLiter.signum() > 0;
+    }
+
     @Override public String toString() { return "VehicleRequest[redacted]"; }
 }

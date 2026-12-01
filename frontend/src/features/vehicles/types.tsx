@@ -14,6 +14,8 @@ export interface Vehicle {
   capacity: number;
   averageConsumptionKmPerLiter: number | null;
   fuelType?: FuelType | null;
+  luggage?: string | null;
+  minTripValue?: number | null;
   description: string;
   status: "ativo" | "inativo";
   photo?: string | null;
@@ -29,6 +31,8 @@ export interface NewVehiclePayload {
   capacity: number;
   averageConsumptionKmPerLiter: number;
   fuelType?: FuelType | null;
+  luggage?: string | null;
+  minTripValue?: number | null;
   description: string;
   photo: File | null;
 }
