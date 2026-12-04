@@ -137,3 +137,28 @@
 @media(max-width:600px) {
   .reg-prof-row,.reg-steps-prof { grid-template-columns:minmax(0,1fr); }
 }
+
+.reg-steps {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.reg-steps-prof {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.reg-steps li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.reg-steps li:has(> span > svg) > span {
+  background: #e2f0ec;
+  color: #174f45;
+}
+
+@media (max-width: 600px) {
+  .reg-steps,
+  .reg-steps-prof {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

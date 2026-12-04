@@ -13,12 +13,42 @@ import { professionalPayload, validateProfessionalDate } from './professionalDat
 import type { ProfessionalDraft } from './professionalData'
 import './registration.css'
 
-function Steps({ second, professional, third }: { second?: boolean; professional?: boolean; third?: boolean }) {
-  return <ol className={'reg-steps' + (professional ? ' reg-steps-prof' : second ? ' reg-steps-second' : '')} aria-label="Etapas do cadastro">
-    <li aria-current={!second && !third ? 'step' : undefined}><span aria-hidden="true">{second || third ? <LuCheck /> : '1'}</span> Seus dados</li>
-    <li aria-current={second ? 'step' : undefined}><span aria-hidden="true">{third ? <LuCheck /> : '2'}</span> Perfil inicial</li>
-    {professional && <li aria-current={third ? 'step' : undefined}><span aria-hidden="true">3</span> Dados profissionais</li>}
-  </ol>
+function Steps({
+  second,
+  professional,
+  third,
+}: {
+  second?: boolean;
+  professional?: boolean;
+  third?: boolean;
+}) {
+  return (
+    <ol
+      className={`reg-steps${professional ? ' reg-steps-prof' : ''}`}
+      aria-label="Etapas do cadastro"
+    >
+      <li aria-current={!second && !third ? 'step' : undefined}>
+        <span aria-hidden="true">
+          {second || third ? <LuCheck /> : '1'}
+        </span>
+        Seus dados
+      </li>
+
+      <li aria-current={second ? 'step' : undefined}>
+        <span aria-hidden="true">
+          {third ? <LuCheck /> : '2'}
+        </span>
+        Perfil inicial
+      </li>
+
+      {professional && (
+        <li aria-current={third ? 'step' : undefined}>
+          <span aria-hidden="true">3</span>
+          Dados profissionais
+        </li>
+      )}
+    </ol>
+  )
 }
 
 function CompactLayout({ children, confirmation, professional }: { children: ReactNode; confirmation?: boolean; professional?: Profile }) {
