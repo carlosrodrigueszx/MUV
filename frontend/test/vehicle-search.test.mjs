@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bestForGroup, filterResults, sortResults, vehicleResults } from "../src/features/vehicle-search/results.ts";
+import { ConsultaItinerarioHttpAdapter } from "../src/features/vehicle-search/itinerary.ts";
+import { bestForGroup, filterResults, prepararResultadosVeiculos, sortResults, vehicleResults } from "../src/features/vehicle-search/results.ts";
 
 const trip = { origin: " Boa Viágem - ce ", destination: "Fortaleza/CE", stops: [], passengers: 6 };
 const municipalities = [
@@ -72,4 +73,52 @@ test("filtra pelo raio de embarque e mantém a capacidade mínima do roteiro", (
   assert.deepEqual(keys(filterResults(results, { features: [], maxDistance: 10 })), ["3-3"]);
   assert.deepEqual(keys(filterResults(results, { features: [], maxDistance: 50 })), ["2-2", "3-3"]);
   assert.deepEqual(keys(filterResults(results, { features: [] })), ["1-1", "2-2", "3-3", "4-4"]);
+});
+
+test("prepara a página filtrada e mantém o detalhe selecionado na lista completa", () => {
+  const consulta = prepararResultadosVeiculos({
+    providers: [provider(1, "Fortaleza", 14, 5), provider(2, "Madalena", 10, 4.9, 8, ["ar"]),
+      provider(3, "Boa Viagem", 8.75, 4.8, 6, ["ar"])],
+    municipalities, trip, itinerary, filters: { features: ["ar"] },
+    sort: "distance", visibleCount: 1, selectedId: "1-1",
+  });
+
+  assert.deepEqual(keys(consulta.results), ["1-1", "2-2", "3-3"]);
+  assert.deepEqual(keys(consulta.visible), ["3-3"]);
+  assert.equal(consulta.filteredCount, 2);
+  assert.equal(consulta.best, "2-2");
+  assert.equal(consulta.selected.id, "1-1");
+});
+
+test("desempata custos iguais pela recomendação sem alterar a lista original", () => {
+  const tied = eligible.slice(0, 2).map(result => ({ ...result, price: 700 }));
+  assert.deepEqual(keys(sortResults(tied, "price")), ["2-2", "1-1"]);
+  assert.deepEqual(keys(tied), ["1-1", "2-2"]);
+});
+
+test("adapta os endereços para a API e encaminha CSRF e sinal de cancelamento", async t => {
+  const address = { cep: "60000000", numero: "10", logradouro: "Rua A", bairro: "Centro" };
+  const origin = { ...address, cidade: "Madalena", uf: "CE", complemento: "Sala 1" };
+  const stops = [{ ...origin, cidade: "Boa Viagem" }];
+  const destination = { ...origin, cidade: "Fortaleza" };
+  const fetchMock = t.mock.method(globalThis, "fetch", async url =>
+    Response.json(url === "/api/auth/csrf" ? { headerName: "X-CSRF-TOKEN", token: "teste" } : itinerary));
+  const { signal } = new AbortController();
+  const adapter = new ConsultaItinerarioHttpAdapter();
+
+  assert.deepEqual(await adapter.consultar({ ...trip, origin, stops, destination }, signal), itinerary);
+  assert.deepEqual(fetchMock.mock.calls[0].arguments, ["/api/auth/csrf", { cache: "no-store", signal }]);
+  const [url, request] = fetchMock.mock.calls[1].arguments;
+  assert.equal(url, "/api/cliente/solicitacoes?estimativa&percurso");
+  assert.equal(request.method, "POST");
+  assert.equal(request.signal, signal);
+  assert.equal(request.headers["X-CSRF-TOKEN"], "teste");
+  assert.deepEqual(JSON.parse(request.body), {
+    origem: { ...address, cidade: "Madalena", estado: "CE" },
+    destino: { ...address, cidade: "Fortaleza", estado: "CE" },
+    paradas: [{ ...address, cidade: "Boa Viagem", estado: "CE" }],
+  });
+
+  assert.equal(await adapter.consultar(trip, signal), undefined);
+  assert.equal(fetchMock.mock.callCount(), 2);
 });

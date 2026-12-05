@@ -124,15 +124,44 @@ export function filterResults(results: VehicleResult[], filters: Filters) {
     && filters.features.every(feature => vehicle.comodidades?.includes(feature)));
 }
 
+type ComparadorVeiculo = (a: VehicleResult, b: VehicleResult) => number;
+
+const comparadores: Record<Sort, ComparadorVeiculo> = {
+  recommended,
+  distance: (a, b) => ascending(a.location?.distance, b.location?.distance) || recommended(a, b),
+  price: (a, b) => ascending(a.price, b.price) || recommended(a, b),
+  rating: (a, b) => ratingOrder(a.rating, b.rating) || recommended(a, b),
+};
+
 export function sortResults(results: VehicleResult[], sort: Sort) {
-  return [...results].sort((a, b) => {
-    const order = sort === "distance" ? ascending(a.location?.distance, b.location?.distance)
-      : sort === "price" ? ascending(a.price, b.price)
-      : sort === "rating" ? ratingOrder(a.rating, b.rating) : 0;
-    return order || recommended(a, b);
-  });
+  return [...results].sort(comparadores[sort]);
 }
 
 export function bestForGroup(results: VehicleResult[]) {
   return sortResults(results.filter(result => result.price != null), "price")[0]?.id;
+}
+
+interface ConsultaResultadosVeiculos {
+  providers: ProviderSearchResult[];
+  municipalities: Municipality[];
+  trip: TripCriteria;
+  itinerary?: Itinerary;
+  filters: Filters;
+  sort: Sort;
+  visibleCount: number;
+  selectedId: string | null;
+}
+
+export function prepararResultadosVeiculos({
+  providers, municipalities, trip, itinerary, filters, sort, visibleCount, selectedId,
+}: ConsultaResultadosVeiculos) {
+  const results = vehicleResults(providers, municipalities, trip, itinerary);
+  const filtered = filterResults(results, filters);
+  return {
+    results,
+    filteredCount: filtered.length,
+    best: bestForGroup(filtered),
+    visible: sortResults(filtered, sort).slice(0, visibleCount),
+    selected: results.find(result => result.id === selectedId),
+  };
 }

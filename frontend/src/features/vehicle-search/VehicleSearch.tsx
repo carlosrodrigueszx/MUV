@@ -12,11 +12,12 @@ import { readTripDraft } from "../trip-planning/draft";
 import { formatarEndereco } from "../trip-planning/endereco";
 import type { TripCriteria, TripNavigationState } from "../trip-planning/criteria";
 import ClientePrestadores from "../../pages/ClientePrestadores";
-import { loadItinerary, type Itinerary } from "./itinerary";
-import { bestForGroup, features, filterResults, sortResults, vehicleResults, type Feature, type Filters,
+import { ConsultaItinerarioHttpAdapter, type ConsultaItinerario, type Itinerary } from "./itinerary";
+import { features, prepararResultadosVeiculos, type Feature, type Filters,
   type Sort, type VehicleResult } from "./results";
 
 const Percurso = lazy(() => import("../propostas/Percurso").then(module => ({ default: module.Percurso })));
+const consultaItinerario: ConsultaItinerario = new ConsultaItinerarioHttpAdapter();
 
 const batchSize = 8;
 const ratingOptions = [5, 4.8, 4.5, 4, 3, undefined];
@@ -112,7 +113,7 @@ function VehicleSearch({ trip, accountId, providerId }: { trip: TripCriteria; ac
     loadMunicipalities(signal).then(items => {
       if (!signal.aborted) setMunicipalities(items);
     }).catch(() => { /* A busca continua com as cidades das regiões cadastradas. */ });
-    loadItinerary(trip, signal).then(result => {
+    consultaItinerario.consultar(trip, signal).then(result => {
       if (!signal.aborted) setItinerary(result);
     }).catch((error: unknown) => {
       if (!signal.aborted && error instanceof Error) setRouteError(error.message);
@@ -125,11 +126,9 @@ function VehicleSearch({ trip, accountId, providerId }: { trip: TripCriteria; ac
   useEffect(() => { window.scrollTo(0, 0); }, [selectedId]);
 
   const state = { trip, prestadorId: providerId };
-  const results = vehicleResults(providers ?? [], municipalities, trip, itinerary);
-  const filtered = filterResults(results, filters);
-  const best = bestForGroup(filtered);
-  const visible = sortResults(filtered, sort).slice(0, visibleCount);
-  const selected = results.find(result => result.id === selectedId);
+  const { results, filteredCount, best, visible, selected } = prepararResultadosVeiculos({
+    providers: providers ?? [], municipalities, trip, itinerary, filters, sort, visibleCount, selectedId,
+  });
   const retry = () => { setSearchError(""); setAttempt(current => current + 1); };
   const status = searchError ? <div role="alert">{searchError}{" "}
     <button className={button} type="button" onClick={retry}>Tentar novamente</button></div>
@@ -159,7 +158,7 @@ function VehicleSearch({ trip, accountId, providerId }: { trip: TripCriteria; ac
       <section className="grid min-w-0 gap-4" aria-label="Veículos disponíveis">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold" aria-live="polite">{providers
-            ? `Exibindo ${visible.length} de ${filtered.length} ${filtered.length === 1 ? "veículo disponível" : "veículos disponíveis"}`
+            ? `Exibindo ${visible.length} de ${filteredCount} ${filteredCount === 1 ? "veículo disponível" : "veículos disponíveis"}`
             : "Veículos disponíveis"}</h2>
           <details ref={sortMenuRef} className="relative text-xs" onKeyDown={event => {
             if (event.key === "Escape" && event.currentTarget.open) {
@@ -191,7 +190,7 @@ function VehicleSearch({ trip, accountId, providerId }: { trip: TripCriteria; ac
         {status ?? (visible.length ? <>
           {visible.map(result =>
             <ResultCard key={result.id} result={result} best={best === result.id} state={state} routeLoading={routeLoading} />)}
-          {visible.length < filtered.length && <button type="button" className={`${button} justify-self-center`}
+          {visible.length < filteredCount && <button type="button" className={`${button} justify-self-center`}
             onClick={() => setVisibleCount(count => count + batchSize)}>Carregar mais</button>}
         </> : <p className={`${card} p-5`}>Nenhum veículo encontrado para os filtros selecionados.</p>)}
       </section>
