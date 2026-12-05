@@ -1,0 +1,54 @@
+---
+title: "Strategy · Ordenação de veículos"
+config:
+  class:
+    defaultRenderer: dagre-wrapper
+  state:
+    nodeSpacing: 24
+    rankSpacing: 30
+---
+classDiagram
+    direction TB
+
+    class Results["results.ts"] {
+        <<module>>
+        -Record~Sort, ComparadorVeiculo~ comparadores
+        +sortResults(results: VehicleResult[], sort: Sort) VehicleResult[]
+    }
+    class Sort {
+        <<union>>
+        recommended
+        distance
+        price
+        rating
+    }
+    class ComparadorVeiculo {
+        <<function type>>
+    }
+    class Recommended["recommended"] {
+        <<function>>
+    }
+    class Distance["comparadores.distance"] {
+        <<function>>
+    }
+    class Price["comparadores.price"] {
+        <<function>>
+    }
+    class Rating["comparadores.rating"] {
+        <<function>>
+    }
+    class VehicleResult {
+        <<type>>
+    }
+
+    Results ..> Sort : seleciona pela chave
+    Results ..> ComparadorVeiculo : passa à ordenação da cópia
+    note for ComparadorVeiculo "(a: VehicleResult, b: VehicleResult) => number"
+    ComparadorVeiculo ..> VehicleResult : compara dois resultados
+    Recommended ..|> ComparadorVeiculo
+    Distance ..|> ComparadorVeiculo
+    Price ..|> ComparadorVeiculo
+    Rating ..|> ComparadorVeiculo
+    Distance ..> Recommended : desempata
+    Price ..> Recommended : desempata
+    Rating ..> Recommended : desempata

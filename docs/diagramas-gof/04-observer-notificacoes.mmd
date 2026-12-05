@@ -1,0 +1,57 @@
+---
+title: "Observer · Contratação e notificações"
+config:
+  class:
+    defaultRenderer: dagre-wrapper
+  state:
+    nodeSpacing: 24
+    rankSpacing: 30
+---
+classDiagram
+    direction TB
+
+    class ContratacaoService {
+        +aceitar(long id, long propostaId, long cliente) Aceite
+    }
+    class ApplicationEventPublisher {
+        <<interface>>
+        +publishEvent(Object event) void
+    }
+    class ContratacaoConfirmada["ContratacaoService.ContratacaoConfirmada"] {
+        <<record>>
+        long prestador
+        long solicitacao
+        long frete
+    }
+    class NotificacaoContratacao {
+        ~registrar(ContratacaoConfirmada evento) void
+    }
+    class NotificacaoInternaService {
+        +notificar(long destinatarioId, String titulo, String mensagem, Long freteId, Long solicitacaoId) void
+        +notificar(long destinatarioId, String titulo, String mensagem, Long freteId, Long solicitacaoId, LocalDateTime criadoEm) void
+    }
+    class NotificacaoInternaSolicitada {
+        <<record>>
+        long destinatarioId
+        String titulo
+        String mensagem
+        Long freteId
+        Long solicitacaoId
+        LocalDateTime criadoEm
+    }
+    class ObservadorNotificacaoInterna {
+        +registrar(NotificacaoInternaSolicitada evento) void
+    }
+    class NotificacaoRepository {
+        +registrar(long destinatarioId, String titulo, String mensagem, Long freteId, Long solicitacaoId) void
+        +registrar(long destinatarioId, String titulo, String mensagem, Long freteId, Long solicitacaoId, LocalDateTime criadoEm) void
+    }
+
+    ContratacaoService --> ApplicationEventPublisher : eventos
+    ContratacaoService ..> ContratacaoConfirmada : publica
+    NotificacaoContratacao ..> ContratacaoConfirmada : recebe via @EventListener
+    NotificacaoContratacao --> NotificacaoInternaService : aciona notificar
+    NotificacaoInternaService --> ApplicationEventPublisher : eventos
+    NotificacaoInternaService ..> NotificacaoInternaSolicitada : publica
+    ObservadorNotificacaoInterna ..> NotificacaoInternaSolicitada : recebe via @EventListener
+    ObservadorNotificacaoInterna --> NotificacaoRepository : persiste a notificação

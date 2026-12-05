@@ -1,0 +1,54 @@
+---
+title: "Adapter · Consulta de itinerário"
+config:
+  class:
+    defaultRenderer: dagre-wrapper
+  state:
+    nodeSpacing: 24
+    rankSpacing: 30
+---
+classDiagram
+    direction TB
+
+    class VehicleSearch {
+        <<React component>>
+    }
+    class ConsultaItinerario {
+        <<interface>>
+        +consultar(trip: TripCriteria, signal: AbortSignal) Promise~Itinerary | undefined~
+    }
+    class ConsultaItinerarioHttpAdapter {
+        +consultar(trip: TripCriteria, signal: AbortSignal) Promise~Itinerary | undefined~
+    }
+    class TripCriteria {
+        <<interface>>
+        origin: Endereco | string
+        destination: Endereco | string
+        stops: Array~Endereco | string~
+    }
+    class EnderecoApi["enderecoApi"] {
+        <<function>>
+    }
+    class Solicitar["solicitarItinerario"] {
+        <<function>>
+        solicitarItinerario(pedido: PedidoItinerario, signal: AbortSignal) Promise~Itinerary~
+    }
+    class PedidoItinerario {
+        <<interface>>
+        origem: EnderecoApi
+        destino: EnderecoApi
+        paradas: EnderecoApi[]
+    }
+    class EnvioSolicitacaoController {
+        +consultarItinerario(ItinerarioEstimativa itinerario, Principal principal) ConsultaItinerario
+    }
+
+    VehicleSearch ..> ConsultaItinerario : usa o contrato
+    VehicleSearch ..> ConsultaItinerarioHttpAdapter : instancia
+    ConsultaItinerarioHttpAdapter ..|> ConsultaItinerario
+    ConsultaItinerario ..> TripCriteria : recebe o roteiro
+    ConsultaItinerarioHttpAdapter ..> EnderecoApi : converte os endereços
+    ConsultaItinerarioHttpAdapter ..> Solicitar : delega com AbortSignal
+    Solicitar ..> PedidoItinerario : serializa
+    Solicitar ..> EnvioSolicitacaoController : POST /api/cliente/solicitacoes?estimativa&percurso
+    note for ConsultaItinerarioHttpAdapter "Retorna undefined se algum endereço do roteiro for uma string."
