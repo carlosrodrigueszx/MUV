@@ -76,7 +76,7 @@ export default function Vehicles() {
             </div>
 
             <button type="button" onClick={handleNewVehicle} disabled={loadingVehicle}
-              className="rounded-lg bg-[#17695b] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#125448] disabled:opacity-50">
+              className="rounded-lg bg-[#17695b] px-5 py-3 text-sm font-semibold text-white transition-colors enabled:hover:cursor-pointer hover:bg-[#125448] disabled:opacity-50">
               + Cadastrar veículo
             </button>
           </div>

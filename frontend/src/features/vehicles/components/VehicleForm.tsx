@@ -313,7 +313,7 @@ export function VehicleForm({ vehicle, onSubmit, onClose }: VehicleFormProps) {
             Descartar
           </button>
           <button type="submit" disabled={busy}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#17695b] px-5 py-3 text-sm font-semibold text-white hover:bg-[#125448] disabled:opacity-50">
+            className="inline-flex items-center gap-2 rounded-lg bg-[#17695b] px-5 py-3 text-sm font-semibold text-white enabled:hover:cursor-pointer hover:bg-[#125448] disabled:opacity-50">
             <LuCheck size={18} aria-hidden />
             {saving ? "Salvando..." : vehicle ? "Salvar alterações" : "Cadastrar veículo"}
           </button>
