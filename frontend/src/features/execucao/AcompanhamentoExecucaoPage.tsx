@@ -28,6 +28,12 @@ const rotulos: Record<AcaoExecucao | "CONCLUSAO", string> = {
   ENCERRAMENTO_SEM_CONCLUSAO: "Encerrado sem conclusão",
 };
 
+const formatoHorario = new Intl.DateTimeFormat("pt-BR", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+
 type Consulta =
   | { tipo: "carregando" }
   | { tipo: "erro"; mensagem: string }
@@ -168,7 +174,8 @@ function ResumoExecucao({ dados, recibo, onAcao, onConcluir, concluidoAgora }: {
       {concluidoAgora && <div tabIndex={-1} ref={focarAoMontar}
         className="mt-4 space-y-2 rounded-lg border border-[#bfd9d1] bg-[#e5f2ee] p-4 text-[#104e43]">
         <p role="status"><strong>Conclusão registrada.</strong> O cliente foi notificado.</p>
-        <a href="#registros-execucao" className="inline-flex min-h-11 items-center font-semibold underline">
+        <a href="#registros-execucao"
+          className="inline-flex min-h-11 items-center rounded-sm font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b]">
           Ver registros de execução
         </a>
       </div>}
@@ -198,18 +205,29 @@ function ResumoExecucao({ dados, recibo, onAcao, onConcluir, concluidoAgora }: {
             </dl>
           ) : <p className="mt-3 text-sm">Motorista e veículo ainda não designados.</p>}
         </section>
-        <section className="rounded-xl border border-[#dfe6e7] bg-white p-5">
-          <h2 id="registros-execucao" tabIndex={-1} className="scroll-mt-6 font-semibold">Registros de execução</h2>
+        <section aria-labelledby="registros-execucao" className="min-w-0 rounded-xl border border-[#dfe6e7] bg-white p-5">
+          <h2 id="registros-execucao" tabIndex={-1}
+            className="scroll-mt-6 rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#17695b]">
+            Registros de execução
+          </h2>
           {dados.eventos.length === 0 ? <p className="mt-3 text-sm">Nenhum registro de execução.</p> : (
-            <ol className="mt-3 divide-y divide-[#dfe6e7] text-sm">
+            <ol role="list" className="mt-4 space-y-4 text-sm">
               {dados.eventos.map((evento) => (
-                <li className="break-words py-3" key={evento.id}>
-                  <p className="font-medium">{rotulos[evento.tipo]}</p>
-                  <p>Por {evento.autor}</p>
-                  {evento.horarioInformado && <p>Horário informado: <time dateTime={evento.horarioInformado}>{
-                    new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" })
-                      .format(new Date(`${evento.horarioInformado}Z`))
-                  }</time></p>}
+                <li className="relative space-y-1 rounded-e-lg border-s border-[#dfe6e7] bg-[#f5f7f8] p-3 [overflow-wrap:anywhere]" key={evento.id}>
+                  <span aria-hidden="true"
+                    className="absolute -start-1 top-[18px] size-2 rounded-full bg-[#17695b]" />
+                  <h3 className="font-semibold">{rotulos[evento.tipo]}</h3>
+                  <p className="text-[#41565c]">Por {evento.autor}</p>
+                  {evento.horarioRegistro && <p className="text-[#104e43]">
+                    Horário de registro (UTC): <time dateTime={evento.horarioRegistro}>{
+                      formatoHorario.format(new Date(evento.horarioRegistro))
+                    }</time>
+                  </p>}
+                  {evento.horarioInformado && <p className="text-[#41565c]">
+                    Horário informado: <time dateTime={evento.horarioInformado}>{
+                      formatoHorario.format(new Date(`${evento.horarioInformado}Z`))
+                    }</time>
+                  </p>}
                   {evento.localOcorrencia && <p>Local da ocorrência: {evento.localOcorrencia}</p>}
                   {evento.situacaoEncomenda && <p>Situação da encomenda: {evento.situacaoEncomenda}</p>}
                   {evento.descricao && <p>{evento.descricao}</p>}
