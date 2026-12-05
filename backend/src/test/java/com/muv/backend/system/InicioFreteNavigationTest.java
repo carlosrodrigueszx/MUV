@@ -2,10 +2,20 @@ package com.muv.backend.system;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.openqa.selenium.By;
+import org.openqa.selenium.Keys;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chromium.ChromiumDriver;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -31,7 +41,7 @@ class InicioFreteNavigationTest extends NavegacaoExecucaoFixture {
     }
 
     @Test
-    void motoristaIniciaFreteDePessoasERegistraOcorrenciaNoMesmoCiclo() {
+    void motoristaIniciaFreteDePessoasERegistraOcorrenciaNoMesmoCiclo() throws IOException {
         WebDriver driver = entrar("atual");
         try {
             driver.get(base + "/fretes/910061/execucao");
@@ -60,14 +70,55 @@ class InicioFreteNavigationTest extends NavegacaoExecucaoFixture {
             esperarTexto(driver, "A confirmação ficou sem resposta");
             clicar(driver, "Tentar novamente");
             esperarTexto(driver, "Execução iniciada.");
+            WebElement inicio = espera(driver).until(d -> d.findElement(
+                    By.cssSelector("section[aria-labelledby='registros-execucao'] li")));
+            assertThat(inicio.getText()).contains("Execução iniciada", "Por Motorista Atual", "Horário de registro (UTC)")
+                    .doesNotContain("Horário informado");
+            assertThat(inicio.findElements(By.tagName("time"))).hasSize(1);
             assertThat(js(driver).executeScript("return inicios.length === 2 && inicios[0] === inicios[1]")).isEqualTo(true);
             clicar(driver, "Registrar ocorrência");
             preencher(driver, "Parada informada aos passageiros");
             clicar(driver, "Registrar ocorrência");
             esperarTexto(driver, "Ocorrência registrada.");
+            ((ChromiumDriver) driver).executeCdpCommand("Emulation.setTimezoneOverride",
+                    Map.of("timezoneId", "America/Los_Angeles"));
             driver.navigate().refresh();
             esperarTexto(driver, "FR-910061 · Em execução");
             esperarTexto(driver, "Parada informada aos passageiros");
+            By eventos = By.cssSelector("section[aria-labelledby='registros-execucao'] ol > li");
+            var historico = driver.findElements(eventos);
+            assertThat(historico).hasSize(2);
+            assertThat(historico.get(0).getText()).contains("Ocorrência registrada", "Por Motorista Atual",
+                    "Horário de registro (UTC)", "Horário informado", "09:55");
+            assertThat(historico.get(0).findElements(By.tagName("time")))
+                    .extracting(horario -> horario.getDomAttribute("datetime"))
+                    .satisfiesExactly(registro -> assertThat(registro).endsWith("Z"),
+                            informado -> assertThat(informado).startsWith("2000-01-02T09:55"));
+            WebElement registro = historico.get(0).findElement(By.tagName("time"));
+            assertThat(registro.getText()).endsWith(registro.getDomAttribute("datetime").substring(11, 16));
+            assertThat(historico.get(1).getText()).contains("Execução iniciada", "Por Motorista Atual");
+            WebElement acaoOcorrencia = driver.findElement(
+                    By.xpath("//button[normalize-space()='Registrar ocorrência']"));
+            js(driver).executeScript("arguments[0].focus()", acaoOcorrencia);
+            acaoOcorrencia.sendKeys(Keys.TAB);
+            assertThat(driver.switchTo().activeElement().getText()).isEqualTo("Registrar interrupção");
+            assertThat(js(driver).executeScript("""
+                    const acao = document.activeElement;
+                    return acao.matches(':focus-visible') && getComputedStyle(acao).outlineStyle !== 'none';
+                    """)).isEqualTo(true);
+            Path capturas = Files.createDirectories(Path.of("target", "rf010-incremento-a"));
+            for (int largura : new int[]{1360, 390, 320}) {
+                ((ChromiumDriver) driver).executeCdpCommand("Emulation.setDeviceMetricsOverride",
+                        Map.of("width", largura, "height", 850, "deviceScaleFactor", 1, "mobile", false));
+                assertThat(js(driver).executeScript("return window.innerWidth")).isEqualTo((long) largura);
+                assertThat(js(driver).executeScript("""
+                        const timeline = document.querySelector("section[aria-labelledby='registros-execucao']");
+                        return timeline.scrollWidth <= timeline.clientWidth;
+                        """)).isEqualTo(true);
+                js(driver).executeScript("document.getElementById('registros-execucao').scrollIntoView()");
+                Files.write(capturas.resolve("linha-do-tempo-" + largura + ".png"),
+                        ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES));
+            }
             assertThat(db.sql("SELECT status FROM frete WHERE id = 910061").query(String.class).single())
                     .isEqualTo("EM_EXECUCAO");
             assertThat(db.sql("""

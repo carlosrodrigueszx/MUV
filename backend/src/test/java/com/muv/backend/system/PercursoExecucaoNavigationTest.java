@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -19,6 +20,7 @@ import org.openqa.selenium.support.ui.Select;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.chromium.ChromiumDriver;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -82,6 +84,22 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
                     clicar(motorista, "Registrar e interromper execução");
                     esperarTexto(motorista, "Interrupção registrada.");
                     empresa.navigate().refresh();
+                    clicar(empresa, "Registrar ocorrência");
+                    esperarTexto(empresa, "O frete permanece interrompido.");
+                    preencher(empresa, "Rascunho descartado");
+                    clicar(empresa, "Voltar sem registrar");
+                    assertThat(db.sql("SELECT count(*) FROM rf010_recibo_ocorrencia WHERE frete_id = :id")
+                            .param("id", id).query(Long.class).single()).isEqualTo(1L);
+                    clicar(empresa, "Registrar ocorrência");
+                    preencher(empresa, "Relato durante a interrupção");
+                    clicar(empresa, "Registrar ocorrência");
+                    esperarTexto(empresa, "Ocorrência registrada.");
+                    esperarTexto(empresa, "FR-" + id + " · Interrompido");
+                    assertThat(db.sql("""
+                            SELECT count(*) FROM rf010_recibo_ocorrencia o JOIN rf010_recibo_interrupcao i
+                            ON i.evento_id = o.interrupcao_id AND i.frete_id = o.frete_id
+                            WHERE o.frete_id = :id AND o.estado_resultante = 'INTERROMPIDO'
+                            """).param("id", id).query(Long.class).single()).isEqualTo(1L);
                     clicar(empresa, retomar ? "Retomar execução" : "Encerrar sem conclusão");
                     if (retomar) {
                         esperarTexto(empresa, "Via bloqueada");
@@ -100,7 +118,7 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
                             SELECT tipo_evento || '/' || usuario_autor_id FROM historico_execucao_frete
                             WHERE frete_id = :id ORDER BY id
                             """).param("id", id).query(String.class).list()).containsExactly(
-                            "DESIGNACAO/910002", "INICIO/910003", "OCORRENCIA/910002", "INTERRUPCAO/910003",
+                            "DESIGNACAO/910002", "INICIO/910003", "OCORRENCIA/910002", "INTERRUPCAO/910003", "OCORRENCIA/910002",
                             (retomar ? "RETOMADA" : "ENCERRAMENTO_SEM_CONCLUSAO") + "/910002");
                     String timeline = (String) js(cliente).executeAsyncScript("""
                             const [id, done] = arguments;
@@ -148,6 +166,10 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
         try {
             String rota = base + "/fretes/910063/execucao";
             driver.get(rota);
+            esperarTexto(driver, "Trânsito lento");
+            var legado = driver.findElement(By.xpath(
+                    "//section[@aria-labelledby='registros-execucao']//li[p='Trânsito lento']"));
+            assertThat(legado.findElements(By.tagName("time"))).isEmpty();
             clicar(driver, "Registrar ocorrência");
             preencher(driver, "Texto do ciclo anterior");
             String ocorrencia = driver.getWindowHandle();
@@ -163,6 +185,30 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
             preencher(driver, "Interrupção de teste");
             clicar(driver, "Registrar e interromper execução");
             esperarTexto(driver, "Interrupção registrada.");
+            String principal = driver.getWindowHandle();
+            driver.switchTo().newWindow(org.openqa.selenium.WindowType.TAB);
+            String ocorrenciaInterrompida = driver.getWindowHandle();
+            driver.get(rota);
+            clicar(driver, "Registrar ocorrência");
+            assertThat(driver.switchTo().activeElement().getTagName()).isEqualTo("h1");
+            preencher(driver, "Ocorrência de interrupção antiga");
+            espera(driver).until(d -> d.findElement(By.name("texto")).isDisplayed());
+            Path capturas = Files.createDirectories(Path.of("target", "rf010-incremento-b"));
+            var navegador = (ChromiumDriver) driver;
+            for (int largura : new int[]{1360, 390, 320}) {
+                navegador.executeCdpCommand("Emulation.setDeviceMetricsOverride",
+                        Map.of("width", largura, "height", 850, "deviceScaleFactor", 1, "mobile", false));
+                assertThat(js(driver).executeScript("return window.innerWidth")).isEqualTo((long) largura);
+                assertThat(js(driver).executeScript("""
+                        const pagina = document.documentElement;
+                        return pagina.scrollWidth <= pagina.clientWidth;
+                        """)).isEqualTo(true);
+                js(driver).executeScript("document.querySelector('main h1').scrollIntoView()");
+                Files.write(capturas.resolve("ocorrencia-interrompida-" + largura + ".png"),
+                        ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES));
+            }
+            navegador.executeCdpCommand("Emulation.clearDeviceMetricsOverride", Map.of());
+            driver.switchTo().window(principal);
             clicar(driver, "Encerrar sem conclusão");
             tecladoECaptura(driver, "encerramento", List.of("data","horario","texto","situacaoEncomenda","confirmou","submit","voltar"));
             clicar(driver, "Voltar e manter interrompido");
@@ -191,6 +237,10 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
             esperarTexto(driver, "FR-910063 · Em execução");
             assertThat(driver.switchTo().activeElement().getText())
                     .isEqualTo("Retomada registrada. Confira o registro no histórico abaixo.");
+            driver.switchTo().window(ocorrenciaInterrompida);
+            clicar(driver, "Registrar ocorrência");
+            esperarTexto(driver, "Atualizar acompanhamento");
+            assertThat(driver.switchTo().activeElement().getDomAttribute("role")).isEqualTo("alert");
             for (String aba : List.of(interrupcao, ocorrencia)) {
                 driver.switchTo().window(aba);
                 boolean registro = aba.equals(ocorrencia);

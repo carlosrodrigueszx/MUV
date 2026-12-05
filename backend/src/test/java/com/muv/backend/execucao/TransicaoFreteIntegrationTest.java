@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -791,6 +792,17 @@ class TransicaoFreteIntegrationTest {
     }
 
     @Test
+    void contasSemDesignacaoOuContratoNaoConfirmamMesmoComCsrfValido() throws Exception {
+        for (String perfil : java.util.List.of("cliente", "colega", "outra", "externo", "autonomo")) {
+            var sessao = entrar(perfil);
+            for (var comando : comandosDoCiclo()) {
+                enviarComando(comando.rota(), sessao, comando.corpo(), 403);
+            }
+        }
+        conferirSemEscrita("EM_EXECUCAO", 2, 0);
+    }
+
+    @Test
     void cadaRecusaPreservaEstadoEventosEAvisos() throws Exception {
         var motorista = entrar("atual");
         for (String estado : java.util.List.of("CANCELADO", "CONCLUIDO", "ENCERRADO_SEM_CONCLUSAO", "AGUARDANDO_DESIGNACAO")) {
@@ -861,6 +873,137 @@ class TransicaoFreteIntegrationTest {
                 conferirSemEscrita("INTERROMPIDO", 5, 6);
             }
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void ocorrenciasIndependentesPreservamInterrupcaoEReciboAposDesfecho(boolean encerrar) throws Exception {
+        var motorista = entrar("atual");
+        var empresa = entrar("empresa");
+        String ocorrencias = ROTA + "/ocorrencias";
+        enviar(motorista, dados(UUID.randomUUID()), 200);
+        String freteAntes = snapshotFreteInterrompido();
+        String primeira = ocorrenciaInterrompida(910075);
+        var resposta = enviarComando(ocorrencias, motorista, primeira, 200).getResponse().getContentAsString();
+        assertThat(json.readTree(resposta).get("autorId").asLong()).isEqualTo(910003);
+        assertThat(json.readTree(resposta).get("estadoResultante").asString()).isEqualTo("INTERROMPIDO");
+        var segunda = enviarComando(ocorrencias, empresa, ocorrenciaInterrompida(910075), 200);
+        assertThat(json.readTree(segunda.getResponse().getContentAsString()).get("autorId").asLong()).isEqualTo(910002);
+        conferirSemEscrita("INTERROMPIDO", 5, 6);
+        assertThat(db.sql("""
+                SELECT interrupcao_id FROM rf010_recibo_ocorrencia WHERE frete_id = 910063 ORDER BY evento_id
+                """).query(Long.class).list()).containsExactly(910075L, 910075L);
+        assertThat(snapshotFreteInterrompido()).isEqualTo(freteAntes);
+        assertThatThrownBy(() -> db.sql("""
+                UPDATE rf010_recibo_ocorrencia SET interrupcao_id = 910072 WHERE evento_id = 910076
+                """).update()).isInstanceOf(DataIntegrityViolationException.class)
+                .hasStackTraceContaining("Referência incompatível");
+        assertThatThrownBy(() -> db.sql("""
+                UPDATE rf010_recibo_ocorrencia SET interrupcao_id = 910073 WHERE evento_id = 910076
+                """).update()).isInstanceOf(DataIntegrityViolationException.class)
+                .hasStackTraceContaining("Referência incompatível");
+        assertThatThrownBy(() -> db.sql("""
+                UPDATE rf010_recibo_ocorrencia SET ciclo_execucao_id = 910073 WHERE evento_id = 910076
+                """).update()).isInstanceOf(DataIntegrityViolationException.class)
+                .hasStackTraceContaining("rf010_recibo_ocorrencia_contexto_check");
+        enviarComando(encerrar ? ENCERRAMENTO : RETOMADA, empresa, encerrar
+                ? dadosEncerramento(UUID.randomUUID(), 910075, true, false)
+                : dadosRetomada(UUID.randomUUID(), 910075, true), 200);
+        assertThat(enviarComando(ocorrencias, motorista, primeira, 200).getResponse().getContentAsString())
+                .isEqualTo(resposta);
+        enviarComando(ocorrencias, motorista, primeira.replace("Relato", "Outro relato"), 409);
+        enviarComando(ocorrencias, motorista, ocorrenciaInterrompida(910075), 409);
+        conferirSemEscrita(encerrar ? "ENCERRADO_SEM_CONCLUSAO" : "EM_EXECUCAO", 6, 8);
+    }
+
+    @Test
+    void recusaOcorrenciaEmContextoDeInterrupcaoInvalido() throws Exception {
+        var motorista = entrar("atual");
+        var empresa = entrar("empresa");
+        String ocorrencias = ROTA + "/ocorrencias";
+        // O estado indica interrupção, mas o legado não tem evento de abertura verificável.
+        db.sql("UPDATE frete SET status = 'INTERROMPIDO' WHERE id = 910063").update();
+        mvc.perform(get(ROTA).session(motorista.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.interrupcaoId").doesNotExist())
+                .andExpect(jsonPath("$.eventos[0].id").value(910074))
+                .andExpect(jsonPath("$.acoesElegiveis").isEmpty());
+        enviarComando(ocorrencias, motorista, ocorrenciaInterrompida(910072), 409);
+        conferirSemEscrita("INTERROMPIDO", 2, 0);
+        db.sql("UPDATE frete SET status = 'EM_EXECUCAO' WHERE id = 910063").update();
+        enviar(motorista, dados(UUID.randomUUID()), 200);
+        enviarComando(ocorrencias, motorista, ocorrenciaInterrompida(910072), 409);
+        enviarComando(ocorrencias, motorista, ocorrenciaInterrompida(910075)
+                .replace("\"interrupcaoId\":", "\"cicloExecucaoId\":910073,\"interrupcaoId\":"), 400);
+        retomar(empresa, dadosRetomada(UUID.randomUUID(), 910075, true), 200);
+        enviar(motorista, dados(UUID.randomUUID(), 910076), 200);
+        enviarComando(ocorrencias, motorista, ocorrenciaInterrompida(910075), 409);
+        db.sql("UPDATE frete SET motorista_atual_id = 910012, revisao_designacao = 2 WHERE id = 910063").update();
+        enviarComando(ocorrencias, motorista, ocorrenciaInterrompida(910077), 403);
+        enviarComando(ocorrencias, empresa, ocorrenciaInterrompida(910077), 409);
+        conferirSemEscrita("INTERROMPIDO", 5, 6);
+    }
+
+    @Test
+    void falhaNoReciboDuranteInterrupcaoReverteEventoEAviso() throws Exception {
+        var motorista = entrar("atual");
+        enviar(motorista, dados(UUID.randomUUID()), 200);
+        String ocorrencia = ocorrenciaInterrompida(910075);
+        db.sql("ALTER TABLE rf010_recibo_ocorrencia ADD CONSTRAINT falha_recibo CHECK (false)").update();
+        try {
+            assertThatThrownBy(() -> enviarComando(ROTA + "/ocorrencias", motorista, ocorrencia, 200))
+                    .hasRootCauseInstanceOf(org.postgresql.util.PSQLException.class)
+                    .hasStackTraceContaining("falha_recibo");
+            conferirSemEscrita("INTERROMPIDO", 3, 2);
+        } finally {
+            db.sql("ALTER TABLE rf010_recibo_ocorrencia DROP CONSTRAINT falha_recibo").update();
+        }
+        enviarComando(ROTA + "/ocorrencias", motorista, ocorrencia, 200);
+        conferirSemEscrita("INTERROMPIDO", 4, 4);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,true", "true,false", "false,true", "false,false"})
+    void ocorrenciaDisputaMesmaInterrupcaoComDesfecho(boolean encerrar, boolean ocorrePrimeiro) throws Exception {
+        var motorista = entrar("atual");
+        var empresa = entrar("empresa");
+        enviar(motorista, dados(UUID.randomUUID()), 200);
+        var ocorrencia = new ComandoTeste(ROTA + "/ocorrencias", ocorrenciaInterrompida(910075));
+        var desfecho = new ComandoTeste(encerrar ? ENCERRAMENTO : RETOMADA, encerrar
+                ? dadosEncerramento(UUID.randomUUID(), 910075, true, false)
+                : dadosRetomada(UUID.randomUUID(), 910075, true));
+        var primeiro = ocorrePrimeiro ? ocorrencia : desfecho;
+        var segundo = ocorrePrimeiro ? desfecho : ocorrencia;
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var fila = new TransactionTemplate(transacoes).execute(ignorado -> {
+                db.sql("SELECT id FROM frete WHERE id = 910063 FOR UPDATE").query(Long.class).single();
+                var concorrente = executor.submit(() -> enviarComando(segundo.rota(), empresa,
+                        segundo.corpo(), ocorrePrimeiro ? 200 : 409));
+                aguardarDisputaNoPostgres();
+                try {
+                    enviarComando(primeiro.rota(), motorista, primeiro.corpo(), 200);
+                } catch (Exception erro) {
+                    throw new AssertionError(erro);
+                }
+                return concorrente;
+            });
+            fila.get(10, TimeUnit.SECONDS);
+        }
+        conferirSemEscrita(encerrar ? "ENCERRADO_SEM_CONCLUSAO" : "EM_EXECUCAO",
+                ocorrePrimeiro ? 5 : 4, ocorrePrimeiro ? 6 : 4);
+        assertThat(db.sql("SELECT count(*) FROM rf010_recibo_ocorrencia WHERE frete_id = 910063")
+                .query(Long.class).single()).isEqualTo(ocorrePrimeiro ? 1L : 0L);
+    }
+
+    private String snapshotFreteInterrompido() {
+        return db.sql("SELECT to_jsonb(f)::text FROM frete f WHERE id = 910063").query(String.class).single();
+    }
+
+    private static String ocorrenciaInterrompida(long interrupcao) {
+        return """
+                {"chaveOperacao":"%s","estadoEsperado":"INTERROMPIDO","revisaoDesignacao":1,
+                 "interrupcaoId":%d,"descricao":"Relato","data":"2000-01-02","horario":"09:40",
+                 "localOcorrencia":"Ponto de parada"}
+                """.formatted(UUID.randomUUID(), interrupcao);
     }
 
     private void aguardarDisputaNoPostgres() {
