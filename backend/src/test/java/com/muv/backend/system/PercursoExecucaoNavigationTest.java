@@ -183,8 +183,10 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
             clicar(driver, "Registrar interrupção");
             tecladoECaptura(driver, "interrupcao", List.of("tipo","data","horario","texto","localOcorrencia","submit","voltar"));
             preencher(driver, "Interrupção de teste");
+            String designacaoVigente = designacaoAtual();
             clicar(driver, "Registrar e interromper execução");
             esperarTexto(driver, "Interrupção registrada.");
+            assertThat(designacaoAtual()).isEqualTo(designacaoVigente);
             String principal = driver.getWindowHandle();
             driver.switchTo().newWindow(org.openqa.selenium.WindowType.TAB);
             String ocorrenciaInterrompida = driver.getWindowHandle();
@@ -259,6 +261,111 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
             assertThat(driver.findElement(By.tagName("main")).getText()).doesNotContain("Texto do ciclo anterior", "Via liberada");
             assertThat(driver.findElements(By.name("texto"))).isEmpty();
         } finally { driver.quit(); }
+    }
+
+    @Test
+    void preencherEVoltarDeOcorrenciaOuInterrupcaoNaoGrava() throws Exception {
+        WebDriver driver = entrar("atual");
+        try {
+            driver.get(base + "/fretes/910063/execucao");
+            esperarTexto(driver, "FR-910063 · Em execução");
+            String antes = snapshotExecucao();
+            for (String acao : List.of("ocorrência", "interrupção")) {
+                clicar(driver, "Registrar " + acao);
+                preencher(driver, "Preenchimento sem confirmação");
+                assertThat(snapshotExecucao()).isEqualTo(antes);
+                if ("interrupção".equals(acao)) {
+                    esperarTexto(driver, "A situação mudará para Interrompido.");
+                    esperarTexto(driver, "O registro preserva autor, data, horário e justificativa");
+                    esperarTexto(driver, "O motorista e o veículo atualmente designados serão mantidos.");
+                    esperarTexto(driver, "A interrupção não cancela nem conclui o frete.");
+                    esperarTexto(driver, "Recursos atuais");
+                    capturarLacuna(driver, "interrupcao-antes-da-confirmacao");
+                }
+                clicar(driver, "Voltar sem registrar");
+                esperarTexto(driver, "FR-910063 · Em execução");
+                assertThat(snapshotExecucao()).isEqualTo(antes);
+            }
+        } finally {
+            driver.quit();
+        }
+    }
+
+    @Test
+    void formularioDeEncerramentoAbertoAntesDaRetomadaExibeOrientacao() throws Exception {
+        WebDriver driver = entrar("atual");
+        try {
+            String rota = base + "/fretes/910062/execucao";
+            var formulariosAntigos = new ArrayList<String>();
+            for (int i = 0; i < 2; i++) {
+                if (i > 0) driver.switchTo().newWindow(org.openqa.selenium.WindowType.TAB);
+                driver.get(rota);
+                clicar(driver, "Encerrar sem conclusão");
+                preencher(driver, "Encerramento de teste");
+                driver.findElement(By.name("confirmou")).click();
+                formulariosAntigos.add(driver.getWindowHandle());
+            }
+
+            driver.switchTo().newWindow(org.openqa.selenium.WindowType.TAB);
+            driver.get(rota);
+            clicar(driver, "Retomar execução");
+            preencher(driver, "Retomada de teste");
+            driver.findElement(By.name("confirmou")).click();
+            clicar(driver, "Confirmar retomada");
+            esperarTexto(driver, "FR-910062 · Em execução");
+
+            for (int i = 0; i < formulariosAntigos.size(); i++) {
+                driver.switchTo().window(formulariosAntigos.get(i));
+                clicar(driver, "Encerrar sem conclusão");
+                esperarTexto(driver, "A operação não foi realizada.");
+                esperarTexto(driver, "Para encerrar o frete sem conclusão, registre primeiro uma interrupção da execução.");
+                assertThat(driver.switchTo().activeElement().getDomAttribute("role")).isEqualTo("alert");
+                assertThat(driver.findElement(By.tagName("main")).getText())
+                        .doesNotContain("FR-910062 · Interrompido", "Voltar e manter interrompido");
+                assertThat(driver.findElement(By.name("texto")).getDomProperty("value")).isEqualTo("Encerramento de teste");
+                if (i == 0) capturarLacuna(driver, "encerramento-recusado");
+                clicar(driver, i == 0 ? "Atualizar acompanhamento" : "Voltar ao acompanhamento");
+                esperarTexto(driver, "FR-910062 · Em execução");
+            }
+            assertThat(db.sql("SELECT count(*) FROM rf010_recibo_encerramento WHERE frete_id = 910062")
+                    .query(Long.class).single()).isZero();
+        } finally {
+            driver.quit();
+        }
+    }
+
+    private String designacaoAtual() {
+        return db.sql("""
+                SELECT json_build_array(motorista_atual_id, veiculo_atual_id, revisao_designacao)::text
+                FROM frete WHERE id = 910063
+                """).query(String.class).single();
+    }
+
+    private String snapshotExecucao() {
+        return db.sql("""
+                SELECT json_build_array(to_jsonb(f),
+                    (SELECT count(*) FROM historico_execucao_frete WHERE frete_id = f.id),
+                    (SELECT count(*) FROM notificacao WHERE frete_id = f.id),
+                    (SELECT count(*) FROM rf010_recibo_ocorrencia WHERE frete_id = f.id),
+                    (SELECT count(*) FROM rf010_recibo_interrupcao WHERE frete_id = f.id))::text
+                FROM frete f WHERE id = 910063
+                """).query(String.class).single();
+    }
+
+    private void capturarLacuna(WebDriver driver, String tela) throws Exception {
+        var navegador = (ChromiumDriver) driver;
+        var pasta = Files.createDirectories(Path.of("target", "rf010-rodada-15", "capturas"));
+        for (int largura : new int[]{320, 390, 768, 1024, 1360}) {
+            navegador.executeCdpCommand("Emulation.setDeviceMetricsOverride",
+                    Map.of("width", largura, "height", 850, "deviceScaleFactor", 1, "mobile", false));
+            assertThat(js(driver).executeScript("return document.documentElement.scrollWidth <= innerWidth"))
+                    .isEqualTo(true);
+            Number altura = (Number) js(driver).executeScript("return document.documentElement.scrollHeight");
+            var captura = navegador.executeCdpCommand("Page.captureScreenshot", Map.of("captureBeyondViewport", true,
+                    "clip", Map.of("x", 0, "y", 0, "width", largura, "height", altura.intValue(), "scale", 1)));
+            Files.write(pasta.resolve(tela + "-" + largura + ".png"),
+                    java.util.Base64.getDecoder().decode((String) captura.get("data")));
+        }
     }
 
     private void tecladoECaptura(WebDriver driver, String tela, List<String> ordem) throws Exception {

@@ -194,6 +194,10 @@ class ExecucaoFreteIntegrationTest {
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
                 .hasMessageContaining("não permite substituição");
 
+        db.sql("""
+                SELECT setval('historico_execucao_frete_id_seq', (SELECT max(id) FROM historico_execucao_frete))
+                """).query(Long.class).single();
+
         var sessao = login("empresa");
         var csrf = mvc.perform(get("/api/auth/csrf").session(sessao)).andExpect(status().isOk()).andReturn();
         var token = json.readTree(csrf.getResponse().getContentAsString());
@@ -218,6 +222,33 @@ class ExecucaoFreteIntegrationTest {
         assertThat(db.sql("""
                 SELECT status='INTERROMPIDO' AND motorista_atual_id=910012
                        AND veiculo_atual_id=910022 AND revisao_designacao=2
+                FROM frete WHERE id=910063
+                """).query(Boolean.class).single()).isTrue();
+
+        var atual = login("colega");
+        var csrfAtual = mvc.perform(get("/api/auth/csrf").session(atual)).andExpect(status().isOk()).andReturn();
+        var tokenAtual = json.readTree(csrfAtual.getResponse().getContentAsString());
+        var consulta = mvc.perform(get(execucao(910063)).session(atual)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.interrupcaoId").isNumber())
+                .andExpect(jsonPath("$.acoesElegiveis[1]").value("RETOMADA")).andReturn();
+        long interrupcao = json.readTree(consulta.getResponse().getContentAsString()).get("interrupcaoId").asLong();
+        mvc.perform(post(execucao(910063) + "/retomadas").session(atual)
+                        .header(tokenAtual.get("headerName").asString(), tokenAtual.get("token").asString())
+                        .contentType("application/json")
+                        .content("""
+                                {"chaveOperacao":"00000000-0000-0000-0000-000000910067",
+                                 "estadoEsperado":"INTERROMPIDO","revisaoDesignacao":2,
+                                 "interrupcaoId":%d,"justificativa":"Recursos substituídos",
+                                 "data":"2026-11-23","horario":"08:30","confirmou":true}
+                                """.formatted(interrupcao)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estadoResultante").value("EM_EXECUCAO"))
+                .andExpect(jsonPath("$.autorId").value(910004));
+        assertThat(db.sql("""
+                SELECT usuario_autor_id FROM historico_execucao_frete WHERE id = :id
+                """).param("id", interrupcao).query(Long.class).single()).isEqualTo(910002L);
+        assertThat(db.sql("""
+                SELECT motorista_atual_id=910012 AND veiculo_atual_id=910022 AND revisao_designacao=2
                 FROM frete WHERE id=910063
                 """).query(Boolean.class).single()).isTrue();
     }

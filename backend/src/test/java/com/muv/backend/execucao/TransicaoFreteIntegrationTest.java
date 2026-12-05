@@ -807,6 +807,20 @@ class TransicaoFreteIntegrationTest {
     }
 
     @Test
+    void encerramentoEmExecucaoOrientaInterromperSemGravar() throws Exception {
+        var motorista = entrar("atual");
+        String antes = snapshotFreteInterrompido();
+        var resposta = enviarComando(ENCERRAMENTO, motorista,
+                dadosEncerramento(UUID.randomUUID(), 910073, true, false), 409);
+        assertThat(json.readTree(resposta.getResponse().getContentAsString()).get("detail").asString())
+                .isEqualTo("Para encerrar o frete sem conclusão, registre primeiro uma interrupção da execução.");
+        assertThat(snapshotFreteInterrompido()).isEqualTo(antes);
+        conferirSemEscrita("EM_EXECUCAO", 2, 0);
+        assertThat(db.sql("SELECT count(*) FROM rf010_recibo_encerramento WHERE frete_id = 910063")
+                .query(Long.class).single()).isZero();
+    }
+
+    @Test
     void cadaRecusaPreservaEstadoEventosEAvisos() throws Exception {
         var motorista = entrar("atual");
         for (String estado : java.util.List.of("CANCELADO", "CONCLUIDO", "ENCERRADO_SEM_CONCLUSAO", "AGUARDANDO_DESIGNACAO")) {
@@ -1008,6 +1022,26 @@ class TransicaoFreteIntegrationTest {
                  "interrupcaoId":%d,"descricao":"Relato","data":"2000-01-02","horario":"09:40",
                  "localOcorrencia":"Ponto de parada"}
                 """.formatted(UUID.randomUUID(), interrupcao);
+    }
+
+    @Test
+    void acordoDeOutroFreteNaoBloqueiaInicioNemRetomada() throws Exception {
+        var motorista = entrar("atual");
+        var empresa = entrar("empresa");
+        var inicio = prepararExecucaoComAcordo(true, motorista);
+        var retomada = prepararExecucaoComAcordo(false, motorista);
+        abrirAcordo(inicio, empresa);
+        conferirElegibilidadeAcordo(inicio, motorista, true, false);
+        conferirElegibilidadeAcordo(retomada, motorista, false, true);
+        enviarComando(retomada.rota(), motorista, retomada.comando(), 200);
+        enviar(motorista, dados(UUID.randomUUID(), 910076), 200);
+        abrirAcordo(retomada, empresa);
+        enviarComando(respostaAcordo(inicio, db.sql("""
+                SELECT id FROM solicitacao_alteracao_acordo WHERE id_frete = 910061
+                """).query(Long.class).single()), entrar("cliente"), "{\"aceitar\":false}", 200);
+        conferirElegibilidadeAcordo(retomada, motorista, true, false);
+        conferirElegibilidadeAcordo(inicio, motorista, false, true);
+        enviarComando(inicio.rota(), motorista, inicio.comando(), 200);
     }
 
     @ParameterizedTest
