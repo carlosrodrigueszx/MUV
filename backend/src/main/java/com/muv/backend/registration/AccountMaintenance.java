@@ -9,7 +9,6 @@ import com.muv.backend.security.PassengerPrivacy;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.LocalDateTime;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -26,19 +25,16 @@ class AccountMaintenance {
     private final DriverPersonalData driverPrivacy;
     private final PasswordEncoder passwords;
     private final ProfessionalRegistrationService professional;
-    private final boolean experimental;
 
     AccountMaintenance(UsuarioRepository users, JdbcClient db, PassengerPrivacy privacy,
                        @Lazy DriverPersonalData driverPrivacy, PasswordEncoder passwords,
-                       ProfessionalRegistrationService professional,
-                       @Value("${muv.registration.experimental:false}") boolean experimental) {
+                       ProfessionalRegistrationService professional) {
         this.users = users;
         this.db = db;
         this.privacy = privacy;
         this.driverPrivacy = driverPrivacy;
         this.passwords = passwords;
         this.professional = professional;
-        this.experimental = experimental;
     }
 
     record Details(String nome, String email, String telefone, String cpf, String perfilInicial,
@@ -85,14 +81,14 @@ class AccountMaintenance {
     @Transactional
     public void updateProfessional(String email, Professional form) {
         Usuario user = verified(email, form.senhaAtual());
-        professional.update(user, form.dadosProfissionais(), experimental);
+        professional.update(user, form.dadosProfissionais());
     }
 
     @Transactional
     public void addProfessional(String email, Professional form) {
         if (form.perfil() == null) throw new RegistrationValidation.Invalid("perfil", "Selecione um perfil.");
         Usuario user = verified(email, form.senhaAtual());
-        professional.add(user, form.perfil(), form.dadosProfissionais(), experimental);
+        professional.add(user, form.perfil(), form.dadosProfissionais());
     }
 
     private Usuario verified(String email, String senha) {

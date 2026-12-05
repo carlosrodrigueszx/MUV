@@ -19,13 +19,10 @@ import org.springframework.web.server.ResponseStatusException;
 public class AuthController {
     private final AuthService auth;
     private final AuthRepository accounts;
-    private final boolean experimental;
 
-    public AuthController(AuthService auth, AuthRepository accounts,
-                          @org.springframework.beans.factory.annotation.Value("${muv.registration.experimental:false}") boolean experimental) {
+    public AuthController(AuthService auth, AuthRepository accounts) {
         this.auth = auth;
         this.accounts = accounts;
-        this.experimental = experimental;
     }
 
     public record Session(long id, String nome, String email, boolean podeAtivarAutonomo,
@@ -35,22 +32,15 @@ public class AuthController {
     @PostMapping("/cadastro/empresa")
     @ResponseStatus(HttpStatus.CREATED)
     public void registerCompany(@RequestBody @Valid CompanyRegistration data) {
-        requireLegacyTestEnvironment();
-        auth.registerCompany(data);
+        throw new ResponseStatusException(HttpStatus.GONE, "Use o cadastro oficial do MUV.");
     }
 
     @PostMapping("/cadastro/autonomo")
     @ResponseStatus(HttpStatus.CREATED)
     public void registerIndependent(@RequestBody @Valid IndependentRegistration data) {
-        requireLegacyTestEnvironment();
-        auth.registerIndependent(data);
+        throw new ResponseStatusException(HttpStatus.GONE, "Use o cadastro oficial do MUV.");
     }
 
-    private void requireLegacyTestEnvironment() {
-        if (!experimental) {
-            throw new ResponseStatusException(HttpStatus.GONE, "Use o cadastro oficial do MUV.");
-        }
-    }
 
     @GetMapping("/sessao")
     public Session session(Authentication principal) {

@@ -4,7 +4,7 @@ import com.muv.backend.model.Passageiro;
 import com.muv.backend.model.Prestador;
 import com.muv.backend.model.VinculoMotorista;
 import com.muv.backend.repository.PassageiroRepository;
-import com.muv.backend.support.ExperimentalDatabaseTest;
+import com.muv.backend.support.IsolatedDatabaseTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -31,7 +31,6 @@ import java.time.Instant;
 import java.time.Clock;
 import java.time.ZoneId;
 import org.springframework.test.context.bean.override.convention.TestBean;
-import java.time.OffsetDateTime;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -44,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE, printOnlyOnFailure = false)
-class RegistrationIntegrationTest extends ExperimentalDatabaseTest {
+class RegistrationIntegrationTest extends IsolatedDatabaseTest {
     private static final String CPF = "52998224725";
     private static final String FIXTURE_PASSWORD = "ExemploFicticio9";
 
@@ -153,7 +152,7 @@ class RegistrationIntegrationTest extends ExperimentalDatabaseTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"nome", "cpf", "telefone", "email", "senha", "confirmacaoSenha", "perfilInicial", "aceiteTermos", "genero", "dataNascimento"})
+    @ValueSource(strings = {"nome", "cpf", "telefone", "email", "senha", "confirmacaoSenha", "perfilInicial", "genero", "dataNascimento"})
     void rejectsMissingRequiredField(String field) throws Exception {
         var body = request(email(), CPF);
         body.remove(field);
@@ -205,7 +204,7 @@ class RegistrationIntegrationTest extends ExperimentalDatabaseTest {
     @ParameterizedTest
     @ValueSource(strings = {"CLIENTE", "AUTONOMO", "EMPRESA", "MOTORISTA_VINCULADO"})
     @Transactional
-    void persistsProfileAndServerAcceptanceWithoutGrantingOperationalAuthorization(String intent) throws Exception {
+    void persistsProfileWithoutGrantingOperationalAuthorization(String intent) throws Exception {
         String email = email();
         var payload = request(email, CPF);
         payload.put("perfilInicial", intent);
@@ -215,19 +214,18 @@ class RegistrationIntegrationTest extends ExperimentalDatabaseTest {
         } else if ("EMPRESA".equals(intent)) {
             payload.put("dadosProfissionais", companyData("11222333000181"));
         }
-        Instant before = Instant.now();
         var result = register(payload).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.perfilInicial").value(intent))
                 .andExpect(jsonPath("$.aceiteDocumentosEm").doesNotExist())
                 .andReturn();
         long id = json.readTree(result.getResponse().getContentAsString()).get("id").asLong();
         assertEquals(intent, jdbc.queryForObject("SELECT perfil_inicial FROM passageiro WHERE id = ?", String.class, id));
-        assertEquals("MUV-ACADEMICO-P012-V1", jdbc.queryForObject(
-                "SELECT aceite_documentos_versao FROM passageiro WHERE id = ?", String.class, id));
-        Instant accepted = jdbc.queryForObject("SELECT aceite_documentos_em FROM passageiro WHERE id = ?",
-                (rs, row) -> rs.getObject(1, OffsetDateTime.class).toInstant(), id);
-        assertFalse(accepted.isBefore(before));
-        assertFalse(accepted.isAfter(Instant.now()));
+        assertEquals(1L, jdbc.queryForObject(
+                "SELECT count(*) FROM passageiro WHERE id = ? AND aceite_documentos_em IS NULL AND aceite_documentos_versao IS NULL",
+                Long.class, id));
+        assertEquals(1L, jdbc.queryForObject(
+                "SELECT count(*) FROM usuario WHERE id = ? AND termos_aceitos_em IS NULL",
+                Long.class, id));
         assertEquals(!"CLIENTE".equals(intent), jdbc.queryForObject(
                 "SELECT dados_profissionais_cifrados IS NOT NULL FROM passageiro WHERE id = ?", Boolean.class, id));
         assertEquals(Set.of("AUTONOMO", "EMPRESA").contains(intent) ? 1L : 0L,
@@ -452,12 +450,9 @@ class RegistrationIntegrationTest extends ExperimentalDatabaseTest {
     }
 
     @Test
-    void rejectsFalseAcceptanceAndInvalidIntent() throws Exception {
+    void rejectsInvalidIntent() throws Exception {
         String email = email();
         var payload = request(email, CPF);
-        payload.put("aceiteTermos", false);
-        register(payload).andExpect(status().isBadRequest()).andExpect(jsonPath("$.campos.aceiteTermos").exists());
-        payload.put("aceiteTermos", true);
         for (Object invalid : new Object[]{"ADMIN", 0}) {
             payload.put("perfilInicial", invalid);
             register(payload).andExpect(status().isBadRequest());
@@ -466,9 +461,11 @@ class RegistrationIntegrationTest extends ExperimentalDatabaseTest {
     }
 
     @Test
-    void rejectsRealEmailDomainsInTheExperimentalFlow() throws Exception {
-        register(request("registro@example.com", CPF)).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.campos.email").exists());
+    @Transactional
+    void acceptsCommonEmailDomainsWithoutDocuments() throws Exception {
+        var payload = request(UUID.randomUUID() + "@example.com", CPF);
+        payload.remove("aceiteTermos");
+        register(payload).andExpect(status().isCreated());
     }
 
     @ParameterizedTest

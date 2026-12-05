@@ -17,7 +17,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
-        "muv.registration.experimental=true",
         "muv.abuse.register-origin=100",
         "muv.abuse.login-origin=100"
 })
@@ -71,46 +70,23 @@ class AuthControllerTest {
     }
 
     @Test
-    void registersCompanyWithoutAuthorizingModalities() throws Exception {
+    void legacyCompanyRegistrationRemainsDisabled() throws Exception {
         String company = """
                 {"razaoSocial":"Empresa de Teste","nomeFantasia":"Empresa",
                  "cnpj":"12.345.678/0001-95","telefone":"85900000000","email":"empresa@example.invalid",
                  "senha":"%s","confirmarSenha":"%s","aceitouTermos":true,"declarouConformidade":true}
                 """.formatted(PASSWORD, PASSWORD);
-        send("cadastro/empresa", company.replace("aceitouTermos", "campoAusente"), 400);
-        send("cadastro/empresa", company, 201);
-        send("cadastro/empresa", company.replace("empresa@example.invalid", "outra@example.invalid")
-                .replace("12.345.678/0001-95", "12345678000195"), 409);
-
-        assertThat(db.sql("""
-                SELECT COUNT(*) FROM usuario u
-                JOIN prestador p ON p.id = u.id JOIN prestador_empresa e ON e.id = u.id
-                WHERE u.email = 'empresa@example.invalid' AND u.termos_aceitos_em IS NULL
-                  AND p.conformidade_declarada_em IS NOT NULL AND NOT u.is_admin
-                  AND NOT EXISTS (SELECT 1 FROM autorizacao_modalidade a WHERE a.id_prestador = p.id)
-                """).query(Long.class).single()).isEqualTo(1L);
+        send("cadastro/empresa", company, 410);
+        assertThat(accounts.findAccount("empresa@example.invalid")).isEmpty();
     }
 
     @Test
-    void registersIndependentWithOneAccountAndEncryptedLicense() throws Exception {
+    void legacyIndependentRegistrationRemainsDisabled() throws Exception {
         String independent = """
                 {"conta":%s,"cnh":"12345678901","categoriaCnh":"D","declarouConformidade":true}
                 """.formatted(PROFESSIONAL_REGISTRATION);
-        send("cadastro/autonomo", independent.replace("declarouConformidade", "campoAusente"), 400);
-        send("cadastro/autonomo", independent, 201);
-        send("register", REGISTRATION, 409);
-        login(PASSWORD, 204);
-
-        assertThat(db.sql("""
-                SELECT a.habilitacao_cifrada FROM usuario u JOIN prestador_autonomo a ON a.id = u.id
-                JOIN passageiro p ON p.id = u.id WHERE u.email = :email
-                """).param("email", EMAIL).query(String.class).single()).doesNotContain("12345678901");
-        assertThat(db.sql("""
-                SELECT COUNT(*) FROM usuario u
-                JOIN motorista m ON m.usuario_id=u.id
-                JOIN vinculo_motorista v ON v.prestador_id=u.id AND v.motorista_id=m.id
-                WHERE u.email=:email AND v.status_verificacao='VERIFICADO'
-                """).param("email", EMAIL).query(Long.class).single()).isOne();
+        send("cadastro/autonomo", independent, 410);
+        assertThat(accounts.findAccount(EMAIL)).isEmpty();
     }
 
     @Test
@@ -155,7 +131,6 @@ class AuthControllerTest {
 
     @Test
     void rejectsInvalidRegistrationAndMissingCsrf() throws Exception {
-        send("register", REGISTRATION.replace("\"aceiteTermos\":true", "\"aceiteTermos\":false"), 400);
         send("register", REGISTRATION.replace(CPF, "111.111.111-11"), 400);
         send("register", REGISTRATION.replace("\"confirmacaoSenha\":\"" + PASSWORD + "\"", "\"confirmacaoSenha\":\"Diferente!42\""), 400);
         send("register", REGISTRATION.replace(EMAIL, "invalido"), 400);
@@ -167,11 +142,6 @@ class AuthControllerTest {
 
     @Test
     void describesInvalidNestedRegistrationFieldsInPortuguese() throws Exception {
-        String independent = """
-                {"conta":%s,"cnh":"123","categoriaCnh":"D","declarouConformidade":true}
-                """.formatted(PROFESSIONAL_REGISTRATION.replace(CPF, "123"));
-        var error = json.readTree(send("cadastro/autonomo", independent, 400)).get("detail").stringValue();
-        assertThat(error).contains("CPF", "CNH").doesNotContain("conta.cpf");
         var malformed = json.readTree(send("register", REGISTRATION.replace("1994-06-18", "18/06/1994"), 400));
         assertThat(malformed.get("campos").get("dataNascimento").stringValue()).contains("data de nascimento");
         assertThat(accounts.findAccount(EMAIL)).isEmpty();
