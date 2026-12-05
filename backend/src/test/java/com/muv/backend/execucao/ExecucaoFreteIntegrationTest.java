@@ -90,8 +90,9 @@ class ExecucaoFreteIntegrationTest {
                 .andExpect(jsonPath("$.interrupcaoId").value(910072))
                 .andExpect(jsonPath("$.eventos[0].justificativa").value("Via bloqueada"))
                 .andExpect(jsonPath("$.eventos[0].autor").value("Empresa Teste"))
-                .andExpect(jsonPath("$.acoesElegiveis[0]").value("RETOMADA"))
-                .andExpect(jsonPath("$.acoesElegiveis[1]").value("ENCERRAMENTO_SEM_CONCLUSAO"));
+                .andExpect(jsonPath("$.acoesElegiveis[0]").value("OCORRENCIA"))
+                .andExpect(jsonPath("$.acoesElegiveis[1]").value("RETOMADA"))
+                .andExpect(jsonPath("$.acoesElegiveis[2]").value("ENCERRAMENTO_SEM_CONCLUSAO"));
         mvc.perform(get(execucao(910063)).session(prestador))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("EM_EXECUCAO"))

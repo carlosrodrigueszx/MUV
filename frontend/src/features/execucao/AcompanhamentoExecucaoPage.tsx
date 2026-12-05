@@ -244,9 +244,10 @@ function ResumoExecucao({ dados, recibo, onAcao, onConcluir, concluidoAgora }: {
 
 function mensagemRecibo(recibo: TransicaoConfirmada) {
   if (recibo.estadoAnterior === "PRONTO_INICIO") return "Execução iniciada.";
+  if (recibo.estadoAnterior === recibo.estadoResultante) return "Ocorrência registrada.";
   switch (recibo.estadoResultante) {
     case "INTERROMPIDO": return "Interrupção registrada.";
-    case "EM_EXECUCAO": return recibo.estadoAnterior === "EM_EXECUCAO" ? "Ocorrência registrada." : "Retomada registrada.";
+    case "EM_EXECUCAO": return "Retomada registrada.";
     case "ENCERRADO_SEM_CONCLUSAO": return "Encerramento sem conclusão registrado.";
   }
 }

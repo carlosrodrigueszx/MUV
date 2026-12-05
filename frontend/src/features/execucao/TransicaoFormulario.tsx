@@ -35,14 +35,17 @@ export function TransicaoFormulario({ contexto, acao, onConfirmada, onVoltar, on
       tentativa.current ??= base();
     } else {
       if (!dados) return;
-      const usaCiclo = selecionada === "INTERRUPCAO" || selecionada === "OCORRENCIA";
+      const usaCiclo = selecionada === "INTERRUPCAO"
+        || (selecionada === "OCORRENCIA" && contexto.estado === "EM_EXECUCAO");
       const referencia = usaCiclo ? contexto.cicloExecucaoId : contexto.interrupcaoId;
       if (referencia == null || exigeAtualizacao) return;
       tentativa.current ??= {
         ...base(),
         ...(usaCiclo
           ? { cicloExecucaoId: referencia, localOcorrencia: dados.localOcorrencia }
-          : { interrupcaoId: referencia, confirmou: dados.confirmou, situacaoEncomenda: dados.situacaoEncomenda }),
+          : selecionada === "OCORRENCIA"
+            ? { interrupcaoId: referencia, localOcorrencia: dados.localOcorrencia }
+            : { interrupcaoId: referencia, confirmou: dados.confirmou, situacaoEncomenda: dados.situacaoEncomenda }),
         ...(selecionada === "OCORRENCIA" ? { descricao: dados.texto } : { justificativa: dados.texto }),
         data: dados.data,
         horario: dados.horario,

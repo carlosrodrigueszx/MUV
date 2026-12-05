@@ -80,7 +80,7 @@ export type ComandoTransicao = ComandoInicio & {
   data: string;
   horario: string;
 } & ({ descricao: string } | { justificativa: string })
-  & ({ cicloExecucaoId: number; localOcorrencia?: string } | { interrupcaoId: number; confirmou: boolean; situacaoEncomenda?: string });
+  & ({ cicloExecucaoId: number; localOcorrencia?: string } | { interrupcaoId: number; confirmou?: boolean; situacaoEncomenda?: string; localOcorrencia?: string });
 
 export type TransicaoConfirmada = {
   eventoId: number;

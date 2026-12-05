@@ -27,12 +27,17 @@ public final class RegrasExecucao {
             this.estadoResultante = estadoResultante;
         }
 
-        boolean usaCicloExecucao() {
+        boolean usaCicloExecucao(String estadoOrigem) {
+            return this == INTERRUPCAO || this == CONCLUSAO
+                    || (this == OCORRENCIA && !"INTERROMPIDO".equals(estadoOrigem));
+        }
+
+        boolean aceitaLocal() {
             return this == OCORRENCIA || this == INTERRUPCAO;
         }
 
-        public String estadoResultante() {
-            return estadoResultante;
+        public String estadoResultante(String estadoOrigem) {
+            return this == OCORRENCIA ? estadoOrigem : estadoResultante;
         }
     }
 
@@ -55,7 +60,8 @@ public final class RegrasExecucao {
         private Long referenciaPara(Acao acao) {
             return switch (acao) {
                 case INICIO -> null;
-                case OCORRENCIA, INTERRUPCAO, CONCLUSAO -> cicloExecucaoId;
+                case OCORRENCIA -> acao.usaCicloExecucao(estado) ? cicloExecucaoId : interrupcaoId;
+                case INTERRUPCAO, CONCLUSAO -> cicloExecucaoId;
                 case RETOMADA, ENCERRAMENTO_SEM_CONCLUSAO -> interrupcaoId;
             };
         }
@@ -70,7 +76,8 @@ public final class RegrasExecucao {
     public static boolean novaConfirmacaoElegivel(
             Acao acao, Vinculos vinculos, Contexto vigente, Contexto informado, boolean recursosValidos) {
         if (!vinculos.podeConfirmar(acao)
-                || !acao.estadoAnterior.equals(vigente.estado())
+                || (!acao.estadoAnterior.equals(vigente.estado())
+                    && !(acao == Acao.OCORRENCIA && "INTERROMPIDO".equals(vigente.estado())))
                 || !vigente.estado().equals(informado.estado())
                 || vigente.revisaoDesignacao() != informado.revisaoDesignacao()) {
             return false;

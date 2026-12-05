@@ -63,6 +63,7 @@ export function FormularioExecucao({
   const envioEmCurso = useRef(false);
   const textos = rotulos[acao];
   const interrompido = acao === "RETOMADA" || acao === "ENCERRAMENTO_SEM_CONCLUSAO";
+  const ocorrenciaEmInterrupcao = acao === "OCORRENCIA" && contexto.estado === "INTERROMPIDO";
   const encerramento = acao === "ENCERRAMENTO_SEM_CONCLUSAO";
   const interrupcao = contexto.eventos.find((evento) => evento.id === contexto.interrupcaoId);
 
@@ -102,7 +103,7 @@ export function FormularioExecucao({
     <>
       <h1 tabIndex={-1} ref={focarAoMontar} className="text-2xl font-bold">{textos.titulo}</h1>
       <p className="mt-2 text-sm text-[#637479]">
-        FR-{contexto.freteId} · {interrompido ? "Interrompido" : "Em execução"}{!interrompido && ` · Usuário autorizado: ${contexto.usuarioAutenticado}`}
+        FR-{contexto.freteId} · {interrompido || ocorrenciaEmInterrupcao ? "Interrompido" : "Em execução"}{!interrompido && ` · Usuário autorizado: ${contexto.usuarioAutenticado}`}
         {encerramento && " · Use esta opção se não for possível retomar o serviço."}
         {acao === "RETOMADA" && interrupcao?.horarioRegistro && ` desde ${new Intl.DateTimeFormat("pt-BR", {
           dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
@@ -111,7 +112,12 @@ export function FormularioExecucao({
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <form ref={formulario} className="min-w-0 space-y-4 rounded-xl border border-[#dfe6e7] bg-white p-5" onSubmit={confirmar}>
           <h2 className="text-lg font-semibold">{encerramento ? "Motivo do encerramento" : interrompido ? "Registro de retomada" : "O que aconteceu?"}</h2>
-          {!interrompido && (
+          {ocorrenciaEmInterrupcao && (
+            <p className="rounded-lg bg-[#e5f2ee] p-3 text-sm text-[#104e43]">
+              <strong>O frete permanece interrompido.</strong>
+            </p>
+          )}
+          {!interrompido && !ocorrenciaEmInterrupcao && (
             <>
             <label className="block text-sm font-medium">
               Tipo de registro *
@@ -159,11 +165,19 @@ export function FormularioExecucao({
             </label>
           )}
           {erro && <p ref={focarAoMontar} tabIndex={-1} role="alert" className="text-sm text-red-700">{erro}</p>}
-          <button type="submit" disabled={enviando || Boolean(onAtualizar)} className={
-            `rounded-lg px-3 py-2 text-sm font-semibold text-white disabled:opacity-60 ${acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "bg-[#a63c3c]" : "bg-[#17695b]"}`
-          }>
-            {enviando ? "Confirmando…" : somenteReenvio ? "Tentar novamente" : textos.confirmar}
-          </button>
+          <div className={ocorrenciaEmInterrupcao ? "flex flex-wrap items-center gap-2" : undefined}>
+            <button type="submit" disabled={enviando || Boolean(onAtualizar)} className={
+              `rounded-lg px-3 py-2 text-sm font-semibold text-white disabled:opacity-60 ${acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "bg-[#a63c3c]" : "bg-[#17695b]"}`
+            }>
+              {enviando ? "Confirmando…" : somenteReenvio ? "Tentar novamente" : textos.confirmar}
+            </button>
+            {ocorrenciaEmInterrupcao && (
+              <button type="button" disabled={enviando} onClick={onVoltar}
+                className="min-h-11 rounded-lg border border-[#dfe6e7] px-3 py-2 text-sm font-semibold text-[#17695b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] disabled:opacity-60">
+                {somenteReenvio ? "Voltar ao acompanhamento" : textos.voltar}
+              </button>
+            )}
+          </div>
         </form>
         <aside className="min-w-0 space-y-3 self-start rounded-xl border border-[#dfe6e7] bg-white p-5 text-sm">
           <h2 className="font-semibold">{
@@ -183,11 +197,13 @@ export function FormularioExecucao({
               <p>Por {interrupcao.autor}</p>
             </div>
           )}
-          <p className={`rounded-lg p-3 ${acao === "INTERRUPCAO" || acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "bg-[#fff2dd]" : "bg-[#e5f2ee]"}`}>
-            <strong className="block">{textos.efeito}</strong>
-            {encerramento && "O histórico registrará o encerramento sem conclusão, com o motivo e o responsável."}
-            {acao === "RETOMADA" && "A retomada e sua justificativa serão adicionadas ao histórico."}
-          </p>
+          {!ocorrenciaEmInterrupcao && (
+            <p className={`rounded-lg p-3 ${acao === "INTERRUPCAO" || acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "bg-[#fff2dd]" : "bg-[#e5f2ee]"}`}>
+              <strong className="block">{textos.efeito}</strong>
+              {encerramento && "O histórico registrará o encerramento sem conclusão, com o motivo e o responsável."}
+              {acao === "RETOMADA" && "A retomada e sua justificativa serão adicionadas ao histórico."}
+            </p>
+          )}
           {!interrompido && <p>O registro preserva autor, data, horário e {acao === "OCORRENCIA" ? "descrição" : "justificativa"} no histórico. O serviço não será marcado como concluído.</p>}
           {encerramento && <p>Nenhuma entrega será registrada como realizada.</p>}
           {acao === "ENCERRAMENTO_SEM_CONCLUSAO" && (
@@ -208,9 +224,11 @@ export function FormularioExecucao({
               Atualizar acompanhamento
             </button>
           )}
-          <button type="button" disabled={enviando} onClick={onVoltar} className="rounded-lg border border-[#dfe6e7] px-3 py-2 font-semibold text-[#17695b] disabled:opacity-60">
-            {somenteReenvio ? "Voltar ao acompanhamento" : textos.voltar}
-          </button>
+          {!ocorrenciaEmInterrupcao && (
+            <button type="button" disabled={enviando} onClick={onVoltar} className="rounded-lg border border-[#dfe6e7] px-3 py-2 font-semibold text-[#17695b] disabled:opacity-60">
+              {somenteReenvio ? "Voltar ao acompanhamento" : textos.voltar}
+            </button>
+          )}
         </aside>
       </div>
     </>

@@ -15,12 +15,13 @@ class RegrasExecucaoTest {
 
     @Test
     void diferenciaOcorrenciaInterrupcaoRetomadaEEncerramento() {
-        assertThat(INICIO.estadoResultante()).isEqualTo("EM_EXECUCAO");
-        assertThat(OCORRENCIA.estadoResultante()).isEqualTo("EM_EXECUCAO");
-        assertThat(INTERRUPCAO.estadoResultante()).isEqualTo("INTERROMPIDO");
-        assertThat(CONCLUSAO.estadoResultante()).isEqualTo("CONCLUIDO");
-        assertThat(RETOMADA.estadoResultante()).isEqualTo("EM_EXECUCAO");
-        assertThat(ENCERRAMENTO_SEM_CONCLUSAO.estadoResultante()).isEqualTo("ENCERRADO_SEM_CONCLUSAO");
+        assertThat(INICIO.estadoResultante("EM_EXECUCAO")).isEqualTo("EM_EXECUCAO");
+        assertThat(OCORRENCIA.estadoResultante("EM_EXECUCAO")).isEqualTo("EM_EXECUCAO");
+        assertThat(OCORRENCIA.estadoResultante("INTERROMPIDO")).isEqualTo("INTERROMPIDO");
+        assertThat(INTERRUPCAO.estadoResultante("EM_EXECUCAO")).isEqualTo("INTERROMPIDO");
+        assertThat(CONCLUSAO.estadoResultante("EM_EXECUCAO")).isEqualTo("CONCLUIDO");
+        assertThat(RETOMADA.estadoResultante("EM_EXECUCAO")).isEqualTo("EM_EXECUCAO");
+        assertThat(ENCERRAMENTO_SEM_CONCLUSAO.estadoResultante("EM_EXECUCAO")).isEqualTo("ENCERRADO_SEM_CONCLUSAO");
     }
 
     @Test
@@ -34,7 +35,8 @@ class RegrasExecucaoTest {
                 ENCERRAMENTO_SEM_CONCLUSAO, new Contexto("INTERROMPIDO", 1, null, 17L));
         for (Acao acao : Acao.values()) {
             for (Contexto contexto : pares.values()) {
-                boolean estadoCorreto = contexto.equals(pares.get(acao));
+                boolean estadoCorreto = contexto.equals(pares.get(acao))
+                        || (acao == OCORRENCIA && "INTERROMPIDO".equals(contexto.estado()));
                 assertThat(novaConfirmacaoElegivel(acao, motorista, contexto, contexto, true))
                         .as("%s em %s para motorista", acao, contexto.estado()).isEqualTo(estadoCorreto);
                 assertThat(novaConfirmacaoElegivel(acao, prestador, contexto, contexto, true))
@@ -66,6 +68,8 @@ class RegrasExecucaoTest {
         var atual = new Contexto("INTERROMPIDO", 1, null, 14L);
         assertThat(novaConfirmacaoElegivel(INTERRUPCAO, prestador, atual, atual, true)).isFalse();
         assertThat(novaConfirmacaoElegivel(RETOMADA, motorista, atual, antigo, true)).isFalse();
+        assertThat(novaConfirmacaoElegivel(OCORRENCIA, motorista, atual, antigo, true)).isFalse();
+        assertThat(novaConfirmacaoElegivel(OCORRENCIA, motorista, atual, atual, true)).isTrue();
         assertThat(novaConfirmacaoElegivel(ENCERRAMENTO_SEM_CONCLUSAO, prestador, atual, antigo, true)).isFalse();
     }
 
@@ -75,7 +79,7 @@ class RegrasExecucaoTest {
         var parado = new Contexto("INTERROMPIDO", 1, null, 15L);
         var legado = new Contexto("EM_EXECUCAO", 1, null, null);
         assertThat(acoesElegiveis(motorista, pronto, false)).isEmpty();
-        assertThat(acoesElegiveis(motorista, parado, false)).containsExactly(ENCERRAMENTO_SEM_CONCLUSAO);
+        assertThat(acoesElegiveis(motorista, parado, false)).containsExactly(OCORRENCIA, ENCERRAMENTO_SEM_CONCLUSAO);
         assertThat(acoesElegiveis(motorista, legado, true)).isEmpty();
     }
 
