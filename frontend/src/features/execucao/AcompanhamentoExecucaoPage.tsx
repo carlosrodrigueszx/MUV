@@ -34,6 +34,8 @@ const formatoHorario = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "UTC",
 });
 
+const painelConsulta = "mx-auto mt-6 max-w-lg space-y-3 rounded-xl border border-[#dfe6e7] bg-white p-5 text-[#172b35] sm:mt-10";
+
 type Consulta =
   | { tipo: "carregando" }
   | { tipo: "erro"; mensagem: string }
@@ -45,7 +47,7 @@ export default function AcompanhamentoExecucaoPage() {
   const portalMotorista = pathname.startsWith("/motorista/");
   const portalPrestador = pathname.startsWith("/prestador/");
   if (!freteId || !/^[1-9]\d*$/.test(freteId)) {
-    return <main className="p-6"><p role="alert">Frete inválido.</p></main>;
+    return <main className="px-4"><p role="alert" className={painelConsulta}>Frete inválido.</p></main>;
   }
   return <AcompanhamentoDoFrete key={freteId} freteId={freteId}
     portalMotorista={portalMotorista} portalPrestador={portalPrestador} />;
@@ -88,15 +90,21 @@ function AcompanhamentoDoFrete({ freteId, portalMotorista, portalPrestador }: {
     return () => controller.abort();
   }, [freteId, tentativa]);
 
-  if (consulta.tipo === "carregando") return <main className="p-6"><p role="status">Carregando frete…</p></main>;
+  if (consulta.tipo === "carregando") return <main className="px-4"><p role="status" className={painelConsulta}>Carregando frete…</p></main>;
   if (consulta.tipo === "erro") {
     return (
-      <main className="space-y-3 p-6">
-        {recibo && <p role="status">{mensagemRecibo(recibo)}</p>}
-        <p tabIndex={-1} ref={focarAoMontar} role="alert">{consulta.mensagem}</p>
-        <button type="button" className="rounded border px-3 py-2" onClick={atualizar}>
-          Tentar novamente
-        </button>
+      <main className="px-4">
+        <div className={painelConsulta}>
+          {recibo && <p role="status">{mensagemRecibo(recibo)}</p>}
+          <p tabIndex={-1} ref={focarAoMontar} role="alert"
+            className="rounded-sm font-semibold text-[#8b3030] focus-visible:outline-2 focus-visible:outline-offset-2">
+            {consulta.mensagem}
+          </p>
+          <button type="button" onClick={atualizar}
+            className="min-h-11 rounded-lg border border-[#17695b] px-3 py-2 font-semibold text-[#17695b] focus-visible:outline-2 focus-visible:outline-offset-2">
+            Tentar novamente
+          </button>
+        </div>
       </main>
     );
   }

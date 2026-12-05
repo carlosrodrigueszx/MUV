@@ -167,7 +167,7 @@ export function FormularioExecucao({
           {erro && <p ref={focarAoMontar} tabIndex={-1} role="alert" className="text-sm text-red-700">{erro}</p>}
           <div className={ocorrenciaEmInterrupcao ? "flex flex-wrap items-center gap-2" : undefined}>
             <button type="submit" disabled={enviando || Boolean(onAtualizar)} className={
-              `rounded-lg px-3 py-2 text-sm font-semibold text-white disabled:opacity-60 ${acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "bg-[#a63c3c]" : "bg-[#17695b]"}`
+              `min-h-11 rounded-lg px-3 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "bg-[#a63c3c] focus-visible:outline-[#a63c3c]" : "bg-[#17695b] focus-visible:outline-[#17695b]"}`
             }>
               {enviando ? "Confirmando…" : somenteReenvio ? "Tentar novamente" : textos.confirmar}
             </button>
@@ -220,12 +220,12 @@ export function FormularioExecucao({
             </div>
           )}
           {onAtualizar && (
-            <button type="button" onClick={() => formulario.current && onAtualizar(dadosDoFormulario(formulario.current))} className="block font-semibold text-[#17695b]">
+            <button type="button" onClick={() => formulario.current && onAtualizar(dadosDoFormulario(formulario.current))} className="block min-h-11 rounded-sm font-semibold text-[#17695b] underline focus-visible:outline-2 focus-visible:outline-offset-2">
               Atualizar acompanhamento
             </button>
           )}
           {!ocorrenciaEmInterrupcao && (
-            <button type="button" disabled={enviando} onClick={onVoltar} className="rounded-lg border border-[#dfe6e7] px-3 py-2 font-semibold text-[#17695b] disabled:opacity-60">
+            <button type="button" disabled={enviando} onClick={onVoltar} className="min-h-11 rounded-lg border border-[#dfe6e7] px-3 py-2 font-semibold text-[#17695b] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60">
               {somenteReenvio ? "Voltar ao acompanhamento" : textos.voltar}
             </button>
           )}
