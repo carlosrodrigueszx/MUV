@@ -1,32 +1,70 @@
-# RF010 - Acompanhamento da execução e registro de ocorrências
+# RF010 — Acompanhamento da execução e registro de ocorrências
+
+Sprint 2 · Gustavo e Walison · referência `838f8d4`
 
 ## Why
 
-Após a designação do RF009, o MUV precisa acompanhar a execução do frete e distinguir uma ocorrência informativa de uma interrupção, retomada ou encerramento sem conclusão. RF010, US-012 e RN015 exigem operações autorizadas e um histórico que preserve os responsáveis, os horários e as justificativas.
+O RF010 e a US-012 exigem acompanhamento autorizado e registro das ações de execução. A RN015 distingue retomada de encerramento sem conclusão. Na revisão de referência, o RF010 já tem consulta operacional, cinco comandos, eventos de auditoria, recibos idempotentes e integração com notificações. O domínio e o recibo ainda restringem ocorrências a `EM_EXECUCAO`. A elegibilidade de início e retomada ainda não verifica acordos pendentes do RF009. A lista operacional omite o horário de auditoria retornado pela API, deixando eventos como o início sem horário visível.
+
+A revisão aprovada especifica essas mudanças, melhora a leitura da linha do tempo e atualiza os contratos documentados. O código de referência continua sendo a base da futura implementação. [Delta da capacidade](specs/acompanhamento-execucao-ocorrencias/spec.md) · [Design técnico](design.md#revisão-aprovada-p01-a-p06)
 
 ## What Changes
 
-- Permitir ao motorista designado iniciar o frete somente com motorista e veículo devidamente designados.
-- Permitir ao prestador responsável ou ao motorista atualmente designado para aquele frete registrar ocorrência sem interromper, interromper a execução, retomar após interrupção ou encerrar sem conclusão.
-- Restringir consulta e comandos ao vínculo com o frete; pertencer à mesma empresa não autoriza outro motorista a registrar ocorrências.
-- Explicitar o estado anterior e o resultante de cada ação, preservando a identidade do autor autenticado, data, horário, descrição ou justificativa no histórico de execução.
-- Usar as três telas fornecidas para registro/interrupção, retomada e encerramento, com efeito da ação visível e retorno sem gravação quando não houver confirmação.
-- Identificar os eventos de execução previstos para integração com o RF013 e proteger as operações contra confirmações antigas, reenvios e disputas com RF009 e RF011.
+- Permitir ocorrência em `EM_EXECUCAO` e `INTERROMPIDO`, mantendo o estado. Durante a interrupção, vincular a ocorrência à interrupção vigente e preservar sua abertura e os recursos.
+- Bloquear início e retomada enquanto houver alteração de acordo pendente aplicável, conforme contrato do RF009. Preservar os sete estados oficiais.
+- Distinguir horário civil informado do instante de auditoria e apresentar o histórico operacional por acréscimo em linha do tempo responsiva, acessível e com ordenação estável.
+- Preservar a matriz de permissões. O início exige motorista vigente. As outras ações do RF010 aceitam o prestador responsável ou o motorista vigente. Manter sessão, CSRF, privacidade, transações, revalidação de contexto e idempotência.
+- Preservar os acessos do motorista pelo portal e do prestador pelo histórico, além dos acessos diretos autorizados com ID real. Registrar que o RF009 já resolve o motorista próprio do autônomo elegível. Verificar o percurso desde cadastro e habilitação profissional até o RF010 em etapa autorizada.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `acompanhamento-execucao-ocorrencias`: acompanhamento autorizado do frete, início, ocorrências sem interrupção, interrupções, retomadas, encerramentos sem conclusão, histórico de execução e fatos para integração com o RF013.
+- `acompanhamento-execucao-ocorrencias`: capacidade ainda descrita como adição no delta OpenSpec desta mudança. A revisão mantém sua consulta, início, ocorrência, interrupção, retomada e encerramento sem conclusão, com as extensões aprovadas.
 
 ### Modified Capabilities
 
-Nenhuma. A mudança consome a contratação do RF008 e a designação do RF009 e respeita o cancelamento pré-execução do RF011, sem alterar seus requisitos.
+A extensão do RF010 permanece no delta da capacidade acima. Os contratos consumidos de RF001, RF008, RF009, RF011, RF012, RF013 e RF014 permanecem sob os respectivos requisitos. A pendência de acordo do RF009 passa a ser consultada para elegibilidade do RF010 após alinhamento do contrato.
 
 ## Impact
 
-Gustavo é o responsável pelo RF010 e Walison participa da revisão. A branch contém consulta operacional, início, ocorrência, interrupção, retomada e encerramento sem conclusão, com interface, API e persistência. O caminho verificado para o acompanhamento é o acesso direto a `/fretes/:freteId/execucao`. A descoberta da tela a partir do fluxo do prestador ou do motorista segue em aberto.
+| Integração | Implementação em `838f8d4` e fronteira da revisão |
+| --- | --- |
+| RF001, RF002 e RF003 | Sessão e identidade de RF001, perfil profissional habilitado e vínculo com o motorista. Preservar integridade da autoria e verificar o percurso do autônomo com dados controlados. |
+| RF008 e RF009 | Contratação fornece o frete. Designação fornece recursos e revisão. RF009 já resolve o motorista próprio quando elegível. Alinhar leitura da pendência aplicável e manter a mesma fronteira de concorrência. |
+| RF011 e RF012 | Preservar cancelamento pré-execução e conclusão efetiva. O encerramento RF010 conserva a distinção desses comandos e dos respectivos eventos e dados de entrega. |
+| RF013 | O RF010 já emite avisos nas cinco ações para cliente e prestador responsável, conforme o caminho vigente. Reenvio recupera o recibo antes de emitir avisos. Mudanças de política e vínculo com evento dependem de alinhamento posterior. |
+| RF014 | A leitura geral já consome os eventos compartilhados e o histórico do prestador contém atalho operacional. Preservar a projeção atual. O Incremento D confirmou em teste isolado a exposição de eventos operacionais a um proponente não contratado no RF014. O tratamento cabe ao RF014 e o encaminhamento foi entregue ao solicitante para repasse. |
 
-A consulta usa a sessão RF001 e os vínculos e recursos de RF003/RF009. O fluxo completo do autônomo depende da associação da conta ao motorista próprio e da designação em RF002/RF009. O RF010 grava os fatos de execução. A política de avisos e a entrega dependem de Rafael (RF013). A leitura geral atual do RF014 já encontra os fatos, e a evolução do contrato compartilhado depende de Josué. As decisões e as pendências constam no [design](design.md#open-questions).
+A futura implementação afeta regras, serviços, DTOs, repositório JDBC, recibos PostgreSQL/Flyway, formulários e linha do tempo React e os testes correspondentes. A evolução de esquema será aditiva, com preservação de recibos, dados históricos e chaves. A aprovação atual cobre os documentos. A implementação requer nova autorização. [Plano de tarefas](tasks.md#revisão-aprovada-p01-a-p06)
 
-Esta revisão atualiza os cinco documentos da mudança OpenSpec. O escopo funcional continua limitado ao RF010. Cancelamento pré-execução, conclusão efetiva, substituição de recursos, novo acordo, central de notificações e operações financeiras pertencem aos respectivos módulos.
+## Decisões humanas desta revisão
+
+Os IDs com zero à esquerda pertencem a esta rodada. Os registros anteriores P1 a P7 continuam no [design](design.md#open-questions).
+
+| ID | Situação | Registro |
+| --- | --- | --- |
+| P01 · DEC-026.2 | Aprovada | Ocorrência em interrupção preserva `INTERROMPIDO` e a interrupção vigente. |
+| P02 · DEC-024.3 | Aprovada | Bloquear início e retomada por alteração de acordo pendente aplicável, segundo o RF009. |
+| P03 · DEC-030.1 | Aprovada | Exibir auditoria e horário civil informado com semânticas distintas. |
+| P04 · DEC-032.2 | Aprovada | Melhorar a linha do tempo operacional. |
+| P05 · DEC-025.2 | Aprovada | Preservar permissões por frete e vínculo vigente. O papel histórico continua pendente no P1 anterior. |
+| P06 | Aprovada | Atualizar contratos, pontos de entrada e situação do autônomo. |
+| P07 | Pendente | Categorias dependem de catálogo aprovado. |
+| P08 | Pendente | Proibição de substituir o profissional autônomo depende de RF009. |
+| P09 | Fora do escopo | Mecanismos de reserva, ocupação ou liberação de recursos. |
+| P10 | Pendente | Mudanças de política de avisos e projeção geral dependem de RF013/RF014. |
+| P11 | Fora do escopo | Unificação das páginas de detalhes de frete. |
+
+Também estão fora do escopo GPS em tempo real, alterações financeiras, refatorações alheias ao RF010 e implementação de funcionalidades de outros requisitos.
+
+## Rastreabilidade da revisão
+
+| Decisão | Requisito e cenário de referência | Seção do design | Tarefas |
+| --- | --- | --- | --- |
+| P01 | Registrar ocorrência sem mudar o estado do frete. Cenários de interrupção vigente, concorrência, reenvio e legado. | Domínio, API e componentes. Recibo e evolução incremental. | R2, R3, R5 a R10 |
+| P02 | Bloquear início e retomada por alteração de acordo pendente aplicável. Cenários de consulta, API, corrida, resolução e reenvio. | Pendência de acordo e fronteira transacional. | R1, R4 a R10 |
+| P03 | Apresentar linha do tempo operacional e horários de auditoria. Cenário de início com horário de auditoria. | Interface, horários e pontos de entrada. | R6, R9, R10 |
+| P04 | Apresentar linha do tempo operacional e horários de auditoria. Cenários de ordem de registro e tela estreita. | Interface, horários e pontos de entrada. | R6, R9, R10 |
+| P05 | Autorizar as ações pelo vínculo atual com o frete. Cenários de autor autorizado, colega, substituído e tentativa de falsificação. | Domínio, API e componentes. | R2, R5, R7 a R10 |
+| P06 | Preservar os pontos de entrada e os contratos entre requisitos. Cenários de atalhos, rota direta e autônomo habilitado. | Interface, horários e pontos de entrada. Integrações, riscos e reversão. | R1, R5, R6, R8 a R10 |

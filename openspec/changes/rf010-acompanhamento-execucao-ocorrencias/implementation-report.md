@@ -353,3 +353,172 @@ Passaram **42 testes** com PostgreSQL de teste. `consultaLegadoEmExecucaoSemEven
 O horário civil informado aparece no acompanhamento do RF010 com rótulo próprio e sem deslocamento pelo fuso do navegador. O instante de auditoria conserva sua semântica de registro em UTC. A V16 acrescenta o local opcional aos recibos de ocorrência e interrupção. O campo entra na verificação de idempotência e aparece, junto da situação opcional da encomenda, apenas no acompanhamento protegido do RF010. O RF014 mantém sua projeção anterior. A asserção do RF014 verifica que o local e a situação da encomenda permanecem fora do histórico geral.
 
 Passaram 47 testes, incluindo 4 de Selenium. Passaram o build e o ESLint da feature. As seis capturas foram renovadas com o novo campo habilitado. Foram encerrados 1.4, 2.4 e 6.2. O checklist chegou a **34 de 39**. As tarefas 2.1/2.3 e 4.5/5.4 aguardam, respectivamente, o contrato compartilhado do histórico e o consumo efetivo pelo RF013. A 8.2 aguarda o vínculo de motorista próprio e a designação suportados por RF002/RF009.
+
+## Incremento A — Linha do tempo operacional (P03 e P04)
+
+Em 5 de dezembro de 2026, a implementação foi verificada na branch local `estudo/sprint-2-rf010-openspec-revisao`, criada a partir de `838f8d4`. O acompanhamento usa os eventos do GET RF010 na ordem recebida. Exibe o tipo, a conta autora, o horário de registro em UTC e o horário civil informado quando disponível. O evento de início exibe a auditoria mesmo sem horário informado. O legado sem horário continua legível. A lista semântica mantém o foco visível, respeita a sequência de leitura e permite quebra de texto em telas estreitas. A mudança de produto ficou restrita a `AcompanhamentoExecucaoPage.tsx`. A consulta geral RF014, os comandos e as permissões mantêm os contratos vigentes.
+
+As referências de interface da entrega original foram preservadas. As capturas novas registram a linha do tempo com dados do fluxo real de testes, em [1360 px](../../../backend/target/rf010-incremento-a/linha-do-tempo-1360.png), [390 px](../../../backend/target/rf010-incremento-a/linha-do-tempo-390.png) e [320 px](../../../backend/target/rf010-incremento-a/linha-do-tempo-320.png). Os PNGs estão no diretório de saída dos testes.
+
+| Comando ou verificação | Resultado |
+| --- | --- |
+| `npm --prefix frontend ci --prefer-offline --fetch-retries=0 --fetch-timeout=12000 --no-audit --no-fund --logs-max=0` | Instalou as 180 dependências fixadas no lockfile após liberação de rede. A tentativa offline encontrou um pacote fora do cache e a primeira tentativa online falhou na resolução DNS. |
+| `npm --prefix frontend run build` | Aprovado. Vite emitiu aviso de bundle maior que 500 kB. |
+| `./node_modules/.bin/eslint src/features/execucao/AcompanhamentoExecucaoPage.tsx` em `frontend` | Aprovado. |
+| `node --test --test-isolation=none frontend/test/*.test.mjs` | 35 aprovados, sem falhas ou casos ignorados. |
+| `mvn -B -ntp -Dtest=RegrasExecucaoTest,ExecucaoFreteIntegrationTest,TransicaoFreteIntegrationTest test` | 48 aprovados, sem falhas ou casos ignorados. Inclui consulta, privacidade, autorização e regressões de transição. |
+| `mvn -B -ntp -Dwebdriver.chrome.driver=<driver de teste> -Dmuv.rf010.e2e=true -Dmuv.rf012.e2e=true -Dselenium.base-url=http://127.0.0.1:5173 -Dtest=InicioFreteNavigationTest,PercursoExecucaoNavigationTest,ConclusaoFreteNavigationTest test` | 8 aprovados, sem falhas ou casos ignorados. Selenium advertiu sobre a versão CDP 131 e concluiu os testes. |
+| `openspec validate rf010-acompanhamento-execucao-ocorrencias --strict` e `git diff --check` | Aprovados. |
+
+A execução de navegador usou o preview local do build, Chrome e ChromeDriver 131 em contêiner descartável, Java 21 e PostgreSQL 16.16 em loopback com esquemas isolados. O teste de início validou a auditoria UTC, os dois horários com o navegador em outro fuso, a autoria, a ordem de eventos, a navegação por teclado, o foco visível e as três larguras. O teste de percurso validou um evento legado sem horários e preservou os cenários existentes. A regressão de conclusão foi executada como consumidora da mesma tela. As capturas foram inspecionadas.
+
+R6.A e R9.A foram verificadas. R1 permanece dependente do aceite RF009, e os incrementos B, C e D ficam para suas etapas próprias.
+
+## Incremento B — Ocorrência durante interrupção (P01)
+
+Implementado na branch local `estudo/sprint-2-rf010-openspec-revisao`, base `838f8d4`, preservando as alterações locais do Incremento A. O POST e a ação de ocorrência existentes agora aceitam o ciclo ativo em `EM_EXECUCAO` ou a interrupção vigente em `INTERROMPIDO`. O resultado mantém o estado de origem. Estado, interrupção, recursos, valor e condições ficam preservados. A autorização é revalidada sob o bloqueio transacional do frete antes da recuperação do recibo. Operações novas revalidam estado, revisão e referência. O reenvio usa o estado de origem do recibo para escolher o campo de referência e devolve o resultado original, inclusive após o desfecho. A política de notificações vigente foi preservada.
+
+A migration `V29__rf010_ocorrencia_em_interrupcao.sql` acrescenta a referência opcional de interrupção, preserva as chaves e FKs existentes e exige exatamente uma referência conforme o par de estados. Um trigger no recibo verifica se a referência pertence ao frete e tem o tipo esperado. O serviço verifica se ela continua vigente no momento da confirmação. Ocorrências independentes podem compartilhar a mesma interrupção. A migration altera o esquema e preserva as linhas históricas. Foi exercitada na criação de esquemas novos e no upgrade V25 → V29 com recibo gravado antes da alteração.
+
+A consulta direta inicial ao GitHub falhou no sandbox por DNS. A consulta autorizada e o fetch somente dos objetos remotos novos recuperaram as pontas de `main` (`c45f60c`) e `fix/CadastrarVeiculo` (`2727bbb`). As pontas remotas visíveis foram comparadas com as árvores locais dos objetos. As novas migrations do RF004 ocupam V26–V28. A V29 estava disponível nesse inventário. O PR #42 continua registrado como risco de integração futura pela colisão V23. Na integração com a base que contém V26–V28, aplicar essas migrations antes da V29. A V29 foi aplicada apenas em banco descartável.
+
+O diff de B abrange `RegrasExecucao.java`, `TransicaoFreteService.java`, `ExecucaoFreteRepository.java`, a V29 e os testes `RegrasExecucaoTest`, `ExecucaoFreteIntegrationTest`, `TransicaoFreteIntegrationTest` e `ReciboOcorrenciaMigrationTest`. A interface usa `FormularioExecucao.tsx`, `TransicaoFormulario.tsx`, `api.ts` e `AcompanhamentoExecucaoPage.tsx`. O teste `PercursoExecucaoNavigationTest` exercita ocorrência interrompida, retorno sem gravação, retomada ou encerramento e recusa de formulário antigo. A linha do tempo e os cenários do Incremento A foram preservados.
+
+| Comando ou verificação | Resultado |
+| --- | --- |
+| `npm --prefix frontend run build` | Aprovado. O Vite manteve o aviso de bundle acima de 500 kB. |
+| `./node_modules/.bin/eslint src/features/execucao/{AcompanhamentoExecucaoPage,FormularioExecucao,TransicaoFormulario}.tsx src/features/execucao/api.ts` em `frontend` | Aprovado. |
+| `node --test --test-isolation=none frontend/test/*.test.mjs` | 35 aprovados. |
+| `mvn -o -B -ntp -Dtest=RegrasExecucaoTest,ReciboOcorrenciaMigrationTest,ExecucaoFreteIntegrationTest,TransicaoFreteIntegrationTest test` | 57 aprovados, sem falhas ou casos ignorados, incluindo 1 teste de upgrade com recibo legado e os esquemas novos da integração. |
+| `mvn -B -ntp -Dserver.port=18080 -Dwebdriver.chrome.driver=<driver isolado> -Dmuv.rf010.e2e=true -Dmuv.rf012.e2e=true -Dselenium.base-url=http://127.0.0.1:15173 -Dtest=InicioFreteNavigationTest,PercursoExecucaoNavigationTest,ConclusaoFreteNavigationTest surefire:test` | 8 aprovados, sem falhas ou casos ignorados, incluindo pessoas, encomendas e as regressões do Incremento A. O aviso sobre CDP 131 não impediu a execução. |
+| `openspec validate rf010-acompanhamento-execucao-ocorrencias --strict` e `git diff --check` | Aprovados. |
+
+As suítes usaram Java 21, PostgreSQL 16.16 descartável em loopback e Chrome/ChromeDriver 131 em contêiner isolado. A primeira execução de backend apontou duas asserções que presumiam as condições iniciais do frete. O teste passou a comparar os valores reais da linha integral antes e depois da ocorrência. A cobertura inclui as duas ordens das disputas com retomada e encerramento, rollback da gravação diante de falha no recibo, duas ocorrências na mesma interrupção, recusa de referências cruzadas ou obsoletas e checagem de reenvio sem duplicar evento, recibo ou aviso.
+
+Capturas inspecionadas do formulário para frete interrompido [320 px](../../../backend/target/rf010-incremento-b/ocorrencia-interrompida-320.png), [390 px](../../../backend/target/rf010-incremento-b/ocorrencia-interrompida-390.png) e [1360 px](../../../backend/target/rf010-incremento-b/ocorrencia-interrompida-1360.png). O texto explicita que a ocorrência mantém o frete interrompido. Em tela estreita, o painel de efeito fica abaixo do formulário e é acessível pela rolagem.
+
+R1 segue aberta e o Incremento C depende da aprovação formal do contrato com RF009. Os demais critérios e pendências permanecem em suas etapas. O desenvolvimento foi interrompido para revisão humana.
+
+## Revisão visual complementar do RF010
+
+Em 5 de dezembro de 2026, foi consultado o [protótipo acadêmico MUV no commit `1ccc376`](https://github.com/GustavoSousa2917/prototipomuv/tree/1ccc3766f5586c04137cff57e297c80afbddf586). O protótipo rodou em checkout temporário e porta própria. As prévias da Central exibiram o formulário de ocorrência do motorista e a linha do tempo demonstrativa. A comparação também usou a [exportação Figma de acompanhamento versionada em `origin/documents`](../../../backend/target/rf010-visual/figma-acompanhamento.png) e os JPEGs aprovados da mudança, com [registro/interrupção](evidencias/referencias/1000407677.jpg), [retomada](evidencias/referencias/1000407679.jpg) e [encerramento](evidencias/referencias/1000407681.jpg). A exportação versionada foi consultada como referência de Figma. O frame editável não ficou disponível nesta rodada.
+
+| Tela | Diferença observada | Ajuste em A/B |
+| --- | --- | --- |
+| Histórico operacional | O protótipo usa marcador no trilho e tipo de evento em destaque. O Figma agrupa os registros em superfícies suaves. A tela oficial já tinha a sequência semântica, mas os registros ainda se misturavam ao fundo do cartão. | Em `AcompanhamentoExecucaoPage.tsx`, foram mantidos marcador e trilho, com superfície neutra por evento e hierarquia de cor para autoria e horários. Os campos, a ordem da API e o escopo de visibilidade foram preservados. |
+| Ocorrência durante interrupção | O protótipo aproxima voltar e confirmar. O JPEG usa formulário e painel de efeito distintos. No RF010 anterior ao ajuste, o aviso principal aparecia depois da confirmação quando os cartões empilhavam. | Em `FormularioExecucao.tsx`, o aviso de estado foi colocado antes dos campos, e o retorno foi agrupado com a ação de registro. O painel complementar conserva os dados e recursos do frete. Em larguras estreitas, os botões podem empilhar e seguem alcançáveis por teclado. |
+
+O reaproveitamento foi visual. Categorias, caixa de confirmação adicional da prévia, ordem demonstrativa da linha do tempo e modalidade de diálogo ficaram fora dos ajustes. As regras, a autorização, as operações, o GET oficial, os eventos privados, a projeção RF014 e os componentes compartilhados mantiveram os contratos vigentes.
+
+### Capturas e reinspeção
+
+As cinco larguras confirmadas foram **320, 390, 768, 1024 e 1360 px**. A referência e as duas rodadas foram capturadas em Chromium real. O pacote contém 30 PNGs, com dois recortes por largura para cada rodada, além da exportação Figma. O oficial usou o backend local e PostgreSQL descartável com fixtures RF010. O protótipo usou somente dados demonstrativos das prévias, isolados da aplicação oficial. [Pacote de evidências](../../../backend/target/rf010-visual/capturas-rf010.zip)
+
+| Largura | Inspeção antes | Reinspeção depois |
+| --- | --- | --- |
+| 320 px | Aviso abaixo do envio. | Aviso antes dos campos, botões empilhados, textos e horários quebram linha. |
+| 390 px | Aviso abaixo do envio. | Aviso antes dos campos e ações agrupadas. Os horários permanecem distintos. |
+| 768 px | Formulário e painel empilhados, aviso abaixo do envio. | Campos de data e hora lado a lado, aviso antes dos campos e botões agrupados. |
+| 1024 px | Aviso no painel lateral. | Aviso dentro do formulário, painel lateral preservado. Os botões empilham conforme a largura útil do cartão. |
+| 1360 px | Aviso no painel lateral. | Cartões em duas colunas, aviso antes dos campos e botões lado a lado. |
+
+Nas cinco larguras, Playwright verificou a largura efetiva, ausência de rolagem horizontal da página, aviso antes do envio e foco visível no retorno com Tab. O retorno por Enter voltou ao acompanhamento sem POST. Em 390 px, uma confirmação real no banco descartável retornou HTTP 200, preservou `INTERROMPIDO` e a interrupção vigente, e exibiu o novo evento na ordem esperada com autor e horários. As opções de retomada e encerramento continuaram disponíveis. O build passou com o aviso de bundle maior que 500 kB, o ESLint dos dois arquivos passou, os 35 testes Node passaram e as verificações OpenSpec estrita e `git diff --check` passaram. As suítes históricas JUnit e Selenium não foram reexecutadas nesta retificação visual.
+
+## Auditoria visual dos incrementos A e B
+
+A auditoria executou o frontend oficial, a API Spring e um PostgreSQL 16 descartável com fretes e contas fictícias. Foram consultados os três JPEGs aprovados, as exportações versionadas de início e acompanhamento do Figma, os formulários e estilos oficiais e a página `/dev/design-system` do [protótipo MUV](https://github.com/GustavoSousa2917/prototipomuv/tree/1ccc3766f5586c04137cff57e297c80afbddf586). O protótipo rodou em checkout temporário e porta separada. Os frames editáveis do Figma ficaram indisponíveis. Os cartões, a paleta, o tratamento do erro e a hierarquia dos botões serviram de referência visual. O formulário oficial segue a composição dos JPEGs, e a linha do tempo mantém os rótulos de horário civil e UTC definidos para o RF010.
+
+### Ajustes e achados
+
+- `AcompanhamentoExecucaoPage.tsx` usa cartão responsivo para carregamento e erros de consulta, com cor de alerta e botão de nova tentativa alinhados aos estilos do RF010. Os papéis de acessibilidade e o foco no alerta foram preservados.
+- `FormularioExecucao.tsx` padroniza o foco visível e a altura mínima de 44 px nos botões de confirmação, retorno e atualização. A ação de encerramento conserva o tratamento visual de ação destrutiva.
+- Em 320 e 390 px, os formulários e seus painéis de efeito empilham e seguem legíveis abaixo da primeira dobra. A linha do tempo mantém autoria, horários disponíveis e eventos legados. Em larguras maiores, a página volta a dispor os cartões lado a lado conforme o espaço disponível.
+- Em 320 px, a faixa de navegação dos portais exibe parte do próximo item. A faixa pertence ao layout compartilhado e ficou fora da correção. A largura do documento e os botões do RF010 permaneceram dentro da janela nas medições.
+- Achados funcionais para aprovação: nenhum reproduzido no roteiro desta auditoria. O GET atrasado para documentar carregamento foi controlado pelo navegador. O erro 404 veio da API, a validação usou descrição em branco e a confirmação foi gerada por um POST real em cada rodada. Por isso, o histórico do frete de encomendas na segunda rodada já contém a confirmação anterior.
+
+### Cobertura e evidências
+
+A [matriz navegável](../../../backend/target/rf010-auditoria-visual/index.html) e a [matriz CSV](../../../backend/target/rf010-auditoria-visual/matriz.csv) registram tela, perfil, modalidade, largura, referência, achado, correção, método de inspeção e links para os PNGs completos. A matriz cobre 22 variações nas larguras de 320, 390, 768, 1024 e 1360 px. As combinações principais foram motorista designado em pessoas e prestador responsável em encomendas. O percurso de ocorrência interrompida por teclado também foi exercitado com os perfis invertidos em 390 px. A captura automatizada, a inspeção das pranchas de página inteira e a abertura individual de originais estão identificadas separadamente. A amostra de contraste cobre pares de cores capturados de títulos, botões e alertas em Chromium, com exclusão de pares sem duas cores sólidas identificáveis.
+
+Foram produzidos 110 PNGs antes e 110 depois, todos examinados em pranchas, inclusive abaixo da dobra. Oito originais de cada rodada foram abertos individualmente, com exemplos nas cinco larguras. As duas rodadas tiveram zero casos de rolagem horizontal do documento ou botão do RF010 fora da janela, e 100 de 100 casos elegíveis apresentaram foco detectável no primeiro botão após Tab. O menor contraste calculável da amostra foi 6,30:1. A primeira tentativa de recaptura parou após um timeout no login. A rodada final usou uma sessão por perfil e completou todas as variações.
+
+| Comando ou verificação | Resultado nesta auditoria |
+| --- | --- |
+| `npm --prefix frontend run build` | Passou. Vite manteve o aviso de bundle acima de 500 kB. |
+| `./node_modules/.bin/eslint src/features/execucao/{AcompanhamentoExecucaoPage,FormularioExecucao}.tsx`, em `frontend` | Passou. |
+| `node --test --test-isolation=none frontend/test/*.test.mjs` | 35 aprovados, sem falhas. |
+| `mvn -o -B -ntp -Dtest=RegrasExecucaoTest,ExecucaoFreteIntegrationTest,TransicaoFreteIntegrationTest test`, em `backend` | 56 aprovados, sem falhas ou casos ignorados, com Java 21 e PostgreSQL descartável. [Log Maven](../../../backend/target/rf010-auditoria-visual/maven.log) |
+| Roteiro Playwright por teclado | Os dois perfis percorreram campos e botões com Tab. Enter acionou o retorno sem POST. [Log de teclado](../../../backend/target/rf010-auditoria-visual/teclado.log) |
+| `openspec validate rf010-acompanhamento-execucao-ocorrencias --strict` e `git diff --check` | Passaram. |
+
+Nesta auditoria, a navegação automatizada no navegador foi executada com Playwright. As suítes Selenium anteriores continuam registradas nas respectivas rodadas. O prompt foi registrado como oitava interação. R1 permanece aberta, C aguarda a aprovação formal do contrato de RF009 e D permanece por iniciar.
+
+## Incremento D — Integração e regressão
+
+O recorte executado verifica P05 e P06 de forma independente do contrato de acordos pendentes de RF009. O trabalho foi feito na branch `estudo/sprint-2-rf010-openspec-revisao`, com as alterações locais de A, B e da auditoria visual preservadas. As evidências estão em `backend/target/rf010-incremento-d/`. Os ambientes usaram Java 21, PostgreSQL 16.16 descartável e navegador local isolado.
+
+### Sessão e autorização
+
+| Conta fictícia | Resultado direto no RF010 |
+| --- | --- |
+| Prestador responsável | GET 200, ocorrência e interrupção elegíveis no frete em execução. Início direto no frete pronto recebeu 403. |
+| Motorista atualmente designado | GET 200, ocorrência, interrupção e conclusão elegíveis no frete em execução. Início sem CSRF recebeu 403. |
+| Autônomo | Autorizado como motorista designado do próprio frete e identificado como autor no histórico após comandos reais. |
+| Conta com múltiplos vínculos | A sessão indicou prestador e motorista. Iniciou como motorista do frete 910065, com autoria da própria conta e sem vínculo de prestador responsável. GET em outro frete retornou 403. |
+| Ex-motorista, colega sem designação, cliente contratante, prestador não contratado e terceiro | GET do RF010 e tentativa direta de início com CSRF válido receberam 403. O MockMvc também cobre a revalidação do motorista após substituição. |
+| Anônimo | GET recebeu 401. O MockMvc cobre confirmação anônima e tokens CSRF inválidos. |
+
+[Resultados da API](../../../backend/target/rf010-incremento-d/permissoes-api.json) · [Conta com múltiplos vínculos](../../../backend/target/rf010-incremento-d/multiplos-vinculos.log)
+
+### Jornada real do autônomo
+
+A segunda execução começou com uma conta nova criada pela API oficial. A habilitação profissional foi enviada no cadastro e conferida por consulta. A conta solicitou autorização das duas modalidades, aprovada pela API com o administrador de teste. Os veículos foram criados pela API e reconhecidos como elegíveis na designação. A conta cliente e a conta administradora vieram de fixtures. A conta autônoma, suas habilitações, veículos, solicitações, propostas, contratações, designações e transições foram criados pelas APIs vigentes.
+
+- **Pessoas, FR-4**, e **Encomendas, FR-5**. Solicitação, proposta, contratação, autodesignação, início, ocorrência em execução, interrupção, ocorrência mantendo a interrupção, retomada e conclusão pelo RF012. Novos GETs confirmaram os estados e os eventos persistidos.
+- **Encomendas, FR-6**. Jornada independente até encerramento sem conclusão, com início, as duas ocorrências e interrupção. O estado final foi `ENCERRADO_SEM_CONCLUSAO`, sem evento de conclusão.
+- O primeiro percurso também chegou aos três desfechos pela API após corrigir os campos da proposta no roteiro de teste. O segundo percurso repetiu as etapas numa conta distinta com sucesso desde o cadastro.
+- Os cenários Selenium que partem de proposta, conta ou frete preparado por fixture são regressões separadas da jornada da conta autônoma.
+
+[Log da jornada iniciada pelo cadastro](../../../backend/target/rf010-incremento-d/jornada-limpa.log) · [Estados e eventos do percurso](../../../backend/target/rf010-incremento-d/jornada-limpa.json)
+
+### Contratos e achados para encaminhamento
+
+- **RF001 e RF009.** Cadastro, sessão, habilitação profissional, autodesignação e revisão foram exercitados. As regressões de autorização cobrem perda de acesso após substituição.
+- **RF011 e RF012.** As duas ordens da disputa entre início e cancelamento foram exercitadas pela integração PostgreSQL. Os dois percursos da conta autônoma concluíram no RF012.
+- **RF013.** Os testes de API verificaram escopo de destinatário e leitura. Rollback e recusas foram verificados com contagem de estado, eventos e avisos.
+- **RF014, autorização.** Confirmada em ambiente isolado a exposição de dois eventos operacionais no histórico de um prestador cuja proposta ficou encerrada. A consulta RF010 para a mesma conta e o mesmo frete retornou 403. O encaminhamento foi preparado para Josué, com evidência sintética. Por solicitação do usuário, o encaminhamento é entregue a ele para repasse ao Josué. O GitHub do projeto é público. [Encaminhamento](../../../backend/target/rf010-incremento-d/encaminhamento-rf014.md) · [Evidência](../../../backend/target/rf010-incremento-d/rf014-proposta-nao-aceita.json)
+- **RF014, filtro de período.** O histórico abre em novembro de 2026 e o seletor oferece outubro e novembro. O frete fictício de dezembro não apareceu pela entrada padrão. O roteiro acessou a mesma tela com o período explícito na URL. A listagem exibiu os fretes de dezembro, mas o seletor continuou mostrando novembro. A correção fica com o RF014.
+- **Layout compartilhado.** O recorte parcial do próximo item da navegação em 320 px continua registrado como pendência externa ao RF010.
+
+### Migrações
+
+`git ls-remote --heads origin` foi concluído em modo de leitura. A árvore de `main` no SHA `c45f60c` acrescenta V26–V28 ao conjunto da base local. Nas demais referências conferidas não apareceu nenhuma V26–V29. [Comparação das árvores](../../../backend/target/rf010-incremento-d/revisao-refs-flyway.txt) `sprint-2` foi identificada em `87dffba`. O teste Flyway juntou cópias temporárias dos três arquivos de `main` com V29 local e executou em schema novo, sem merge. O Flyway aplicou 31 migrations até V29. A inicialização de teste em modo sem servidor web parou depois do Flyway porque a configuração de segurança depende de `HttpSecurity`. Na repetição web sobre o mesmo schema, o Flyway validou a sequência e o Spring iniciou na porta 18085. A integração no destino ainda requer nova conferência de versões. O risco da colisão histórica de V23 do PR #42 continua registrado. [Referências remotas](../../../backend/target/rf010-incremento-d/refs-remotas.txt) · [Log Flyway](../../../backend/target/rf010-incremento-d/flyway-integrado.log)
+
+### Validação e aceite parcial
+
+| Comando ou suíte | Resultado |
+| --- | --- |
+| `npm --prefix frontend run build` | Passou com o aviso existente de chunk maior que 500 kB. |
+| ESLint nos TSX de acompanhamento e formulários e em `api.ts` | Passou. |
+| `node --test --test-isolation=none frontend/test/*.test.mjs` | 35 aprovados, sem falhas. |
+| `mvn -o -B -ntp -Dtest=RegrasExecucaoTest,ExecucaoFreteIntegrationTest,TransicaoFreteIntegrationTest,ReciboOcorrenciaMigrationTest,DesignacaoServiceTest,CompatibilidadeDesignacaoServiceTest,FreightHistoryApiIntegrationTest,NotificacaoApiIntegrationTest test` | 70 casos passaram. Os sete casos RF013/RF014 inicialmente falharam ao iniciar os perfis de teste por falta de configuração. A reexecução isolada com chave de teste e navegador explícitos passou nos sete casos. |
+| `mvn -o -B -ntp '-Dtest=TransicaoFreteIntegrationTest#contasSemDesignacaoOuContratoNaoConfirmamMesmoComCsrfValido' test` | 1 aprovado. O teste cobre os cinco comandos com CSRF válido em cinco contas alheias e confere estado, eventos e avisos. |
+| `openspec validate rf010-acompanhamento-execucao-ocorrencias --strict` e `git diff --check` | Passaram. |
+
+R5.D, R7.D e R8.D foram marcadas como concluídas. Após C, repetir início e retomada via GET e POST, reenvios com recibos, revisão da designação, disputas com abertura e resolução de acordo e cancelamento, e as regressões de permissões, navegação, desfechos, aviso e histórico nas duas modalidades.
+
+### Navegação e inspeção integrada
+
+Em Chromium, o motorista abriu o frete real do portal por Enter. O prestador abriu o frete interrompido pelo histórico com período explícito, registrou ocorrência, conferiu a confirmação e recarregou a página. A rota direta exibiu a mesma ocorrência e o retorno pelo teclado preservou o acompanhamento. As contas alheias viram a recusa de acesso na interface. Os três fretes do autônomo criado por API exibiram os estados e a autoria esperados.
+
+As 40 capturas de página inteira foram examinadas em pranchas nas larguras de 320, 390, 768, 1024 e 1360 px. Os pontos revisados incluíram os atalhos abaixo da dobra, o painel de efeito no formulário estreito, os controles de confirmação e os eventos finais do autônomo. As referências A/B e o protótipo MUV foram usados para comparação visual. A rodada não exigiu novas correções no frontend. [Matriz visual](../../../backend/target/rf010-incremento-d/evidencias-visuais.html) · [CSV](../../../backend/target/rf010-incremento-d/matriz-visual.csv)
+
+As tentativas iniciais do Selenium falharam ao criar a sessão Chrome. Após corrigir as permissões de leitura das bibliotecas no contêiner, `mvn -o -B -ntp surefire:test` executou as seis suítes selecionadas de percurso, início, encerramento, portal, conclusão e cancelamento. **17 casos passaram, sem falhas ou casos ignorados.** O aviso de correspondência CDP para Chrome 131 permaneceu. A navegação, o teclado e a persistência também foram verificados independentemente em Playwright. **R9.D permanece aberta** para os achados de RF014, incluindo a entrada padrão para fretes de dezembro e a exposição do histórico. R1 permanece aberta e C bloqueado.
+
+[Log Selenium](../../../backend/target/rf010-incremento-d/selenium-driver-validado.log) · [Matriz da API](../../../backend/target/rf010-incremento-d/permissoes-api.json) · [Log da navegação](../../../backend/target/rf010-incremento-d/browser-final.log) · [Log visual do autônomo](../../../backend/target/rf010-incremento-d/browser-autonomo-final.log) · [Histórico Flyway](../../../backend/target/rf010-incremento-d/flyway-v26-v29.txt)
+
+## Checkpoint de desenvolvimento
+
+A revisão do diff acumulado em `838f8d4` confirmou alterações de código e testes circunscritas ao RF010, incluindo a migration aditiva V29. A proposta e o design passaram a refletir a verificação do RF014 e o percurso real do autônomo no Incremento D. A especificação continua descrevendo o comportamento-alvo, inclusive P02, cuja implementação permanece bloqueada. R1 e R9.D continuam abertas.
+
+A [cópia acadêmica durável](../../../docs/rf010-checkpoint/README.md) preserva resultados selecionados e imagens de teste fora de `backend/target`. A evidência detalhada para repasse ao RF014 ficou em área local ignorada pelo Git. A proposta de [divisão em commits](../../../docs/rf010-checkpoint/plano-de-commits.md) mantém os trechos mistos identificados para seleção futura. O registro integral desta solicitação está na décima interação de [prompts.md](prompts.md).
