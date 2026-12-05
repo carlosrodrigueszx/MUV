@@ -84,16 +84,19 @@ export function TransicaoFormulario({ contexto, acao, onConfirmada, onVoltar, on
       }
     }
     return (
-      <section className="space-y-3">
-        <h1 ref={focarAoMontar} tabIndex={-1} className="text-2xl font-bold">Iniciar execução</h1>
-        <p>FR-{contexto.freteId} · Após confirmar, o frete ficará em execução.</p>
-        {erroInicio && <p ref={focarAoMontar} tabIndex={-1} role="alert">{erroInicio}</p>}
-        {exigeAtualizacao ? <button onClick={() => onAtualizar()}>Atualizar acompanhamento</button> : (
-          <button className="rounded-lg bg-[#17695b] px-3 py-2 text-white" disabled={enviandoInicio} onClick={iniciar}>
-            {enviandoInicio ? "Confirmando…" : somenteReenvio ? "Tentar novamente" : "Confirmar início"}
+      <section className="space-y-4 rounded-xl border border-[#dfe6e7] bg-white p-5">
+        <h1 ref={focarAoMontar} tabIndex={-1} className="text-2xl font-bold">{exigeAtualizacao ? "Confirmação recusada" : "Iniciar execução"}</h1>
+        <p>FR-{contexto.freteId}{!exigeAtualizacao && " · Após confirmar, o frete ficará em execução."}</p>
+        {erroInicio && <p ref={focarAoMontar} tabIndex={-1} role="alert"
+          className="rounded-lg bg-[#fff2dd] p-3 text-[#172b35]">{exigeAtualizacao && "A operação não foi realizada. "}{erroInicio}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="min-h-11 rounded-lg bg-[#17695b] px-3 py-2 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] disabled:opacity-60"
+            disabled={enviandoInicio} onClick={exigeAtualizacao ? () => onAtualizar() : iniciar}>
+            {exigeAtualizacao ? "Atualizar acompanhamento" : enviandoInicio ? "Confirmando…" : somenteReenvio ? "Tentar novamente" : "Confirmar início"}
           </button>
-        )}
-        <button className="ml-3" disabled={enviandoInicio} onClick={onVoltar}>Voltar ao acompanhamento</button>
+          <button type="button" className="min-h-11 rounded-lg border border-[#dfe6e7] px-3 py-2 font-semibold text-[#17695b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] disabled:opacity-60"
+            disabled={enviandoInicio} onClick={onVoltar}>Voltar ao acompanhamento</button>
+        </div>
       </section>
     );
   }

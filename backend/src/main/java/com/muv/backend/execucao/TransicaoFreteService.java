@@ -106,6 +106,10 @@ public class TransicaoFreteService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Verifique os dados e a confirmação do formulário.");
         }
 
+        if (acao == Acao.ENCERRAMENTO_SEM_CONCLUSAO && "EM_EXECUCAO".equals(frete.estado())) {
+            throw conflito("Para encerrar o frete sem conclusão, registre primeiro uma interrupção da execução.");
+        }
+
         boolean usaCiclo = acao.usaCicloExecucao(frete.estado());
         Long referencia = inicio ? null : repositorio.referenciaVigente(freteId, usaCiclo).orElse(null);
         var vigente = new Contexto(frete.estado(), frete.revisaoDesignacao(),
