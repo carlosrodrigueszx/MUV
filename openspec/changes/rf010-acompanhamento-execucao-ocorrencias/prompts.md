@@ -1150,3 +1150,873 @@ Restrições obrigatórias
 
 Interrompa o trabalho após o versionamento local e apresente os resultados para revisão humana.
 ```
+
+## Décima segunda interação da rodada de revisão
+
+```text
+RF010 — Implementação do Incremento C após aprovação do RF009
+
+Foi obtida a aprovação humana para o contrato de integração entre RF009 e RF010 referente ao bloqueio por alteração de acordo pendente.
+
+Autorizo a implementação do Incremento C, incluindo as alterações necessárias no frontend, backend e testes do RF010.
+
+1\. Contexto e preparação
+
+\- Repositório: carlosrodrigueszx/MUV.
+\- Diretório: "/workspaces/MUV-rf010".
+\- Branch: "estudo/sprint-2-rf010-openspec-revisao".
+\- HEAD de referência: "c23a8fd".
+
+Leia o AGENTS.md e os artefatos OpenSpec atualizados.
+
+Confira o estado do Git, worktrees, referências remotas, pull requests e arquivos compartilhados.
+
+Preserve integralmente os cinco commits existentes.
+
+Não publique a branch nesta etapa.
+
+2\. Formalização da aprovação
+
+Registre nos artefatos OpenSpec a aprovação do contrato com RF009, conforme comunicado pelo responsável humano.
+
+O contrato aprovado estabelece:
+
+\- Acordo PENDENTE com revisão de origem igual à revisão vigente bloqueia início e retomada.
+\- Acordo PENDENTE com revisão obsoleta não bloqueia.
+\- Acordo vigente com recursos propostos inelegíveis permanece bloqueante até resolução ou até deixar de ser aplicável.
+\- Acordos ACEITA e REJEITADA não bloqueiam novas confirmações, desde que as demais condições sejam atendidas.
+\- A inexistência de acordo pendente aplicável não acrescenta impedimento à execução.
+
+Registre somente a autoria, a data e os detalhes de aprovação efetivamente fornecidos pelo usuário.
+
+Se a confirmação humana divergir de algum ponto desse contrato, informe a divergência antes de implementar a regra afetada.
+
+Conclua R1 somente após verificar todos os seus critérios de aceite.
+
+3\. Backend — P02
+
+Implemente o bloqueio de início e retomada quando existir acordo pendente aplicável.
+
+Reutilize o contrato de leitura compartilhado do RF009.
+
+Evite duplicação das regras de negócio.
+
+Caso seja necessário modificar um arquivo pertencente ao RF009, limite-se ao contrato de leitura aprovado e respeite as exigências de autorização do AGENTS.md. Não altere seus fluxos de criação, aceite, rejeição ou substituição.
+
+A consulta deve considerar:
+
+\- Identificador do frete.
+\- Estado PENDENTE do acordo.
+\- Revisão de origem.
+\- Revisão vigente da designação.
+\- Aplicabilidade ao estado operacional.
+
+Não crie um novo estado do frete.
+
+Não introduza uma migration se o esquema existente for suficiente.
+
+4\. Elegibilidade e confirmação
+
+Aplique o bloqueio em dois níveis:
+
+Consulta GET
+
+O RF010 deve identificar a pendência e informar adequadamente a indisponibilidade das ações de início e retomada.
+
+Confirmação POST
+
+Preserve a seguinte sequência:
+
+1\. Bloquear a linha do frete.
+2\. Revalidar a autorização vigente.
+3\. Consultar eventual recibo da operação.
+4\. Recuperar o resultado original quando se tratar de reenvio autorizado.
+5\. Para uma nova confirmação, verificar a pendência aplicável.
+6\. Revalidar estado, revisão, contexto e recursos.
+7\. Executar a transição somente quando todas as condições forem satisfeitas.
+
+Não adquira bloqueios adicionais sobre acordos sem análise de necessidade e risco de deadlock.
+
+Uma confirmação recusada por pendência não deve modificar o frete, criar eventos, emitir notificações ou gravar recibos de sucesso.
+
+5\. Concorrência
+
+Valide explicitamente:
+
+\- Abertura de acordo antes da tentativa de início.
+\- Início antes da tentativa de abertura de acordo.
+\- Abertura de acordo antes da tentativa de retomada.
+\- Retomada antes da tentativa de abertura de acordo.
+\- Aceite concorrente com tentativa de execução.
+\- Rejeição concorrente com tentativa de execução.
+\- Alteração da revisão da designação.
+\- Acordos pendentes obsoletos.
+\- Reenvio de operação já confirmada.
+
+Preserve a integridade transacional e o bloqueio compartilhado entre RF009, RF010 e RF011.
+
+6\. Frontend
+
+Quando houver acordo pendente aplicável, apresente uma mensagem clara:
+
+“Há uma alteração de acordo pendente. O início ou a retomada da execução somente poderá ocorrer após sua resolução.”
+
+Adapte a mensagem ao contexto da ação, quando necessário.
+
+A interface deve:
+
+\- Respeitar a elegibilidade retornada pela API.
+\- Informar o motivo do impedimento.
+\- Preservar as demais ações autorizadas.
+\- Atualizar as informações após recarregamento.
+\- Tratar corretamente formulários que ficaram desatualizados.
+\- Não apresentar uma operação recusada como bem-sucedida.
+
+Não bloqueie indiscriminadamente ocorrência, interrupção ou encerramento sem conclusão.
+
+Preserve a linha do tempo e os refinamentos visuais dos incrementos A e B.
+
+Utilize o prototipomuv exclusivamente como referência visual.
+
+7\. Testes obrigatórios
+
+Implemente e execute testes unitários, MockMvc, integração PostgreSQL e testes de sistema para:
+
+\- Início com acordo vigente.
+\- Retomada com acordo vigente.
+\- Acordo pendente obsoleto.
+\- Acordo vigente com recursos propostos inelegíveis.
+\- Acordo aceito.
+\- Acordo rejeitado.
+\- Inexistência de acordo.
+\- Confirmação direta pela API.
+\- Formulário aberto antes da criação de um acordo.
+\- Concorrência nas duas ordens.
+\- Idempotência.
+\- Ausência de efeitos colaterais após recusa.
+\- Preservação das demais ações operacionais.
+
+Verifique as modalidades Pessoas e Encomendas e os perfis autorizados.
+
+8\. Regressão dos incrementos anteriores
+
+Reexecute os testes pertinentes dos incrementos A, B e D.
+
+Verifique:
+
+\- Histórico e horários.
+\- Ocorrência durante interrupção.
+\- Permissões.
+\- Navegação.
+\- Percurso do autônomo.
+\- Cancelamento anterior ao início.
+\- Conclusão pelo RF012.
+\- Encerramento sem conclusão.
+\- Notificações vigentes.
+\- Persistência após recarregamento.
+
+Não altere o RF014 para corrigir os achados anteriormente encaminhados ao seu responsável.
+
+Preserve R9.D aberta caso os problemas externos ainda não estejam resolvidos.
+
+9\. Inspeção visual
+
+Inspecione efetivamente as interfaces afetadas em:
+
+\- 320 px.
+\- 390 px.
+\- 768 px.
+\- 1024 px.
+\- 1360 px.
+
+Inclua os estados com e sem acordo pendente, antes do início e durante interrupção.
+
+Gere capturas reais, abra as imagens, examine o conteúdo abaixo da dobra e corrija problemas visuais pertencentes ao RF010.
+
+Registre as comparações antes e depois, quando aplicável.
+
+Utilize exclusivamente como referências visuais os JPEGs aprovados, o Figma disponível e o repositório prototipomuv.
+
+10\. Validação e documentação
+
+Execute:
+
+\- Build do frontend.
+\- Lint dos arquivos afetados.
+\- Testes unitários.
+\- Testes de integração.
+\- Testes de sistema.
+\- OpenSpec validate em modo estrito.
+\- git diff --check.
+
+Atualize os artefatos OpenSpec conforme o impacto real:
+
+\- proposal.md.
+\- design.md.
+\- spec.md.
+\- tasks.md.
+\- implementation-report.md.
+\- prompts.md.
+
+Registre este prompt integralmente como a décima segunda interação da rodada de revisão.
+
+Marque somente as tarefas efetivamente concluídas e verificadas.
+
+Preserve as evidências acadêmicas relevantes fora de diretórios temporários.
+
+11\. Entrega
+
+Apresente:
+
+\- Contrato de integração registrado.
+\- Arquivos modificados.
+\- Solução técnica implementada.
+\- Resultado de cada cenário de aceite.
+\- Resultados reais dos testes.
+\- Evidências visuais.
+\- Situação atualizada das tarefas R1–R10.
+\- Pendências externas.
+\- Diff acumulado em relação a c23a8fd.
+
+Restrições
+
+Não implemente categorias de ocorrências.
+
+Não altere a política de substituição do autônomo.
+
+Não introduza mecanismos de reserva de recursos.
+
+Não modifique a política de notificações.
+
+Não importe regras de negócio do protótipo.
+
+Não faça commit, push, merge, rebase ou archive.
+
+Não declare critérios pendentes como concluídos.
+
+Interrompa o desenvolvimento após a implementação e validação do Incremento C, para revisão humana.
+```
+
+## Décima terceira interação da rodada de revisão
+
+```text
+RF010 — Validação final e consolidação da implementação OpenSpec
+
+Os resultados do Incremento C foram recebidos e revisados. Todas as decisões funcionais aprovadas P01 a P06 foram implementadas ou verificadas no recorte do RF010.
+
+Execute a etapa de consolidação final da implementação.
+
+1\. Preparação
+
+Trabalhe exclusivamente em "/workspaces/MUV-rf010".
+
+Branch: "estudo/sprint-2-rf010-openspec-revisao".
+
+HEAD de referência: "c23a8fd".
+
+Leia o AGENTS.md e preserve todas as alterações locais do Incremento C e os cinco commits anteriores.
+
+2\. Rastreabilidade final
+
+Revise os artefatos:
+
+\- proposal.md
+\- design.md
+\- specs/acompanhamento-execucao-ocorrencias/spec.md
+\- tasks.md
+\- implementation-report.md
+\- prompts.md
+
+Produza uma matriz final relacionando:
+
+\- Requisito oficial.
+\- Regra de negócio.
+\- Decisão aprovada.
+\- Requisito OpenSpec.
+\- Cenário de aceite.
+\- Código responsável.
+\- Teste correspondente.
+\- Evidência.
+\- Situação.
+
+Verifique a cobertura de todos os cenários obrigatórios da especificação.
+
+Não invente evidências ou resultados.
+
+3\. Revisão técnica do Incremento C
+
+Revise integralmente o diff em relação a c23a8fd.
+
+Confirme:
+
+\- Ausência de alterações não autorizadas no RF009.
+\- Limitação da alteração em DesignacaoRepository ao contrato de leitura aprovado.
+\- Preservação da autorização e da proteção CSRF.
+\- Bloqueio transacional correto.
+\- Revalidação da revisão da designação.
+\- Preservação do replay idempotente.
+\- Ausência de efeitos colaterais em confirmações recusadas.
+\- Ausência de migrations desnecessárias.
+\- Preservação dos incrementos A e B.
+\- Preservação das integrações existentes.
+
+Não altere funcionalidades nesta etapa. Caso encontre defeitos, apresente-os para aprovação.
+
+4\. Consolidação da validação
+
+Verifique os resultados reais das rodadas anteriores e da última rodada.
+
+Identifique a cobertura dos 95 testes Java, 18 casos Selenium distintos e 35 testes Node.
+
+Registre separadamente:
+
+\- Testes aprovados.
+\- Testes reexecutados.
+\- Instabilidades de infraestrutura.
+\- Avisos não bloqueantes.
+\- Cenários não executados.
+\- Critérios ainda pendentes.
+
+Não some resultados de rodadas diferentes como se fossem testes exclusivos.
+
+Execute novamente as verificações necessárias para confirmar a consistência do estado atual, incluindo OpenSpec estrito, git diff --check, build e lint dos arquivos afetados.
+
+5\. Evidências visuais
+
+Consolide as evidências dos incrementos A, B, C e D.
+
+Preserve:
+
+\- Capturas reais.
+\- Comparações antes e depois.
+\- Matrizes de inspeção.
+\- Referências consultadas.
+\- Resoluções verificadas.
+\- Defeitos encontrados e corrigidos.
+\- Limitações.
+
+O prototipomuv deve permanecer identificado exclusivamente como referência visual.
+
+Preserve o registro da indisponibilidade dos frames editáveis do Figma e da inconsistência do menu compartilhado em 320 px.
+
+6\. Pendências externas
+
+Mantenha identificados:
+
+\- Exposição indevida de eventos operacionais pelo RF014.
+\- Comportamento do filtro padrão de período do RF014.
+\- Corte visual no menu compartilhado em 320 px.
+\- Decisões P07, P08 e P10.
+
+Diferencie pendências impeditivas de aceite, melhorias futuras e itens fora do escopo.
+
+Não encerre R9 ou R9.D enquanto seus critérios obrigatórios não forem satisfeitos.
+
+Não modifique funcionalidades pertencentes aos responsáveis pelos demais requisitos.
+
+7\. Entrega acadêmica
+
+Organize a documentação para demonstrar o processo de desenvolvimento com OpenSpec:
+
+\- Contexto anterior à revisão.
+\- Proposta inicial.
+\- Decisões humanas.
+\- Especificações e cenários.
+\- Design técnico.
+\- Decomposição das tarefas.
+\- Implementação incremental.
+\- Validação automatizada.
+\- Inspeção visual.
+\- Revisões e correções.
+\- Evidências.
+\- Limitações.
+
+Preserve a sequência cronológica das interações reais.
+
+Diferencie a implementação original do RF010 da rodada posterior de revisão.
+
+Registre este prompt integralmente como a décima terceira interação em prompts.md.
+
+8\. Preparação do checkpoint final
+
+Apresente uma proposta de commits locais para o Incremento C e a documentação final.
+
+Identifique os arquivos que pertencem a cada commit.
+
+Verifique que as evidências relevantes estão preservadas fora de backend/target.
+
+Apresente a situação final das tarefas R1–R10 e das respectivas subtarefas.
+
+Marque R10 somente se todos os seus critérios estiverem efetivamente atendidos.
+
+Restrições
+
+\- Não implemente funcionalidades adicionais.
+\- Não altere regras de negócio.
+\- Não modifique o RF014.
+\- Não implemente P07, P08 ou P10.
+\- Não faça git add, commit, push, merge, rebase ou archive.
+\- Não declare o RF010 integralmente concluído enquanto houver critérios obrigatórios pendentes.
+
+Apresente o relatório consolidado e interrompa o trabalho para revisão humana.
+```
+
+## Décima quarta interação da rodada de revisão
+
+```text
+RF010 — Fechamento das lacunas de aceite OpenSpec
+
+A consolidação final identificou 48 cenários integralmente cobertos e 10 parcialmente cobertos, de um total de 58 cenários obrigatórios.
+
+Antes do versionamento final, execute uma rodada direcionada exclusivamente à resolução das lacunas internas do RF010.
+
+1\. Preparação
+
+Trabalhe exclusivamente em "/workspaces/MUV-rf010", na branch "estudo/sprint-2-rf010-openspec-revisao".
+
+Preserve os cinco commits existentes e todas as alterações locais do Incremento C.
+
+Leia o AGENTS.md, os artefatos OpenSpec e a matriz:
+
+"docs/rf010-incremento-c/matriz-rastreabilidade.md"
+
+Identifique nominalmente os dez cenários parcialmente cobertos.
+
+Classifique cada um como:
+
+\- Divergência funcional do RF010.
+\- Lacuna de testes.
+\- Lacuna de evidência.
+\- Dependência de outro requisito.
+\- Limitação de infraestrutura.
+
+Não faça uma nova auditoria geral. Trabalhe diretamente sobre as lacunas identificadas.
+
+2\. Correção autorizada — Encerramento durante execução
+
+Autorizo a correção da mensagem apresentada quando alguém tenta encerrar sem conclusão um frete ainda em execução.
+
+Preserve a recusa da operação e o contrato HTTP existente.
+
+A mensagem deve orientar explicitamente o usuário:
+
+“Para encerrar o frete sem conclusão, registre primeiro uma interrupção da execução.”
+
+Adapte a redação aos padrões existentes, mantendo o significado exigido pela especificação.
+
+Não permita a transição direta de EM_EXECUCAO para ENCERRADO_SEM_CONCLUSAO.
+
+Preserve autorização, validação transacional, idempotência e ausência de efeitos colaterais.
+
+Crie ou adapte os testes necessários para verificar a mensagem e a preservação do estado do frete.
+
+3\. Jornada do autônomo pela interface
+
+Execute uma jornada integrada iniciada pelos formulários reais da aplicação.
+
+Utilize exclusivamente dados fictícios e ambiente isolado.
+
+Verifique, conforme os fluxos disponíveis:
+
+1\. Cadastro da conta.
+2\. Autenticação.
+3\. Cadastro e habilitação profissional.
+4\. Cadastro e habilitação do veículo.
+5\. Autorizações necessárias.
+6\. Contratação.
+7\. Autodesignação.
+8\. Início da execução.
+9\. Registro de ocorrência.
+10\. Interrupção.
+11\. Ocorrência durante interrupção.
+12\. Retomada.
+13\. Conclusão pelo RF012.
+
+Verifique Pessoas e Encomendas e um cenário independente de encerramento sem conclusão.
+
+Identifique expressamente quais etapas foram realizadas pela interface, quais utilizaram APIs e quais dependeram de fixtures.
+
+Não declare a jornada integralmente executada pela interface caso alguma etapa obrigatória tenha sido substituída por preparação direta.
+
+Se encontrar um impedimento pertencente a outro requisito, registre a evidência e preserve a funcionalidade existente.
+
+4\. Demais cenários parcialmente cobertos
+
+Para cada cenário da matriz:
+
+\- Identifique o critério ainda não comprovado.
+\- Consulte a implementação correspondente.
+\- Execute os testes ou verificações que faltam.
+\- Registre evidências reais.
+\- Atualize sua classificação somente quando houver comprovação suficiente.
+
+Autorizo a ampliação dos testes próprios do RF010.
+
+Caso seja identificada outra divergência funcional, apresente-a para aprovação antes de alterar o comportamento.
+
+Não modifique especificações apenas para fazer o código existente parecer correto.
+
+5\. Inspeção visual
+
+Inspecione as interfaces afetadas pelas correções e os percursos realizados.
+
+Verifique as larguras de 320, 390, 768, 1024 e 1360 px, conforme aplicável.
+
+Abra efetivamente as capturas produzidas.
+
+Utilize os JPEGs aprovados, o Figma disponível e o prototipomuv exclusivamente como referências visuais.
+
+Registre os resultados e as limitações.
+
+6\. Validação final
+
+Execute os testes pertinentes às alterações e aos cenários anteriormente parciais.
+
+Execute:
+
+\- Build do frontend.
+\- ESLint dos arquivos afetados.
+\- Testes Java e integração com PostgreSQL isolado.
+\- Testes de sistema pertinentes.
+\- Testes Node pertinentes.
+\- OpenSpec estrito.
+\- git diff --check.
+
+Preserve as evidências relevantes fora de backend/target.
+
+Diferencie resultados desta rodada de resultados históricos.
+
+7\. Atualização documental
+
+Atualize:
+
+\- Matriz de rastreabilidade.
+\- tasks.md.
+\- implementation-report.md.
+\- prompts.md.
+\- Índice das evidências acadêmicas.
+
+Registre este prompt integralmente como a décima quarta interação da rodada de revisão.
+
+Apresente uma tabela comparativa dos dez cenários inicialmente parciais, mostrando:
+
+\- Identificador.
+\- Lacuna inicial.
+\- Ação executada.
+\- Evidência obtida.
+\- Situação final.
+\- Dependência restante.
+
+Informe a nova quantidade de cenários integralmente cobertos e parcialmente cobertos.
+
+Restrições
+
+Não altere o RF014.
+
+Não modifique componentes compartilhados de outros requisitos sem autorização.
+
+Não implemente P07, P08 ou P10.
+
+Não importe regras de negócio do prototipomuv.
+
+Não encerre R9, R9.D ou R10 artificialmente.
+
+Não faça commit, push, merge, rebase ou OpenSpec archive.
+
+Interrompa o desenvolvimento após esta rodada direcionada e apresente os resultados para revisão humana.
+```
+
+## Décima quinta interação da rodada de revisão
+
+```text
+RF010 — Ajustes finais de interface e critérios de aceite
+
+A rodada anterior fechou sete dos dez cenários parciais. A matriz registra 55 de 58 cenários integralmente cobertos.
+
+Execute uma rodada final direcionada aos problemas remanescentes que estejam dentro da responsabilidade do RF010.
+
+1\. Preparação
+
+Trabalhe exclusivamente em "/workspaces/MUV-rf010", na branch "estudo/sprint-2-rf010-openspec-revisao".
+
+Preserve o HEAD de referência c23a8fd, os cinco commits existentes e todas as alterações locais posteriores.
+
+Leia o AGENTS.md, os artefatos OpenSpec, a matriz de rastreabilidade e o relatório da rodada 14.
+
+Não realize uma nova auditoria geral.
+
+2\. Cenário 34 — Efeito da interrupção
+
+Autorizo a correção textual da interface para explicitar que a interrupção mantém a designação vigente.
+
+Antes da confirmação, informe claramente que:
+
+\- A execução ficará interrompida.
+\- O motorista e o veículo atualmente designados serão mantidos.
+\- A interrupção não representa cancelamento nem conclusão.
+
+Adapte o texto aos padrões existentes da interface.
+
+Não introduza regras de reserva ou ocupação de recursos.
+
+Não altere o comportamento funcional da interrupção.
+
+Crie ou adapte os testes necessários para verificar a mensagem e a preservação da designação.
+
+3\. Formulário desatualizado
+
+Autorizo a correção da inconsistência contextual identificada no formulário aberto antes da retomada.
+
+Quando uma operação for recusada porque o contexto do frete mudou:
+
+\- Informe claramente que a operação não foi realizada.
+\- Disponibilize a atualização do acompanhamento.
+\- Evite apresentar cabeçalhos ou botões de retorno que sugiram uma interrupção ainda vigente quando ela já foi resolvida.
+\- Preserve os dados informados até uma ação explícita de descarte ou atualização, conforme os contratos existentes.
+\- Preserve autorização, idempotência e validação transacional.
+
+Não reaplique automaticamente uma operação recusada.
+
+Verifique o comportamento do retorno e da atualização após o conflito.
+
+4\. Diagnóstico do CORS no cadastro de veículos
+
+Investigue o HTTP 403 encontrado durante a jornada do autônomo.
+
+Identifique:
+
+\- Origem utilizada pelo frontend.
+\- Destino da requisição.
+\- Configuração do proxy.
+\- Requisição preflight, quando aplicável.
+\- Cabeçalhos de origem e resposta.
+\- Configuração CORS vigente.
+\- Autenticação e proteção CSRF.
+\- Diferenças entre o ambiente isolado e o ambiente normal da aplicação.
+
+Determine se a recusa decorre do ambiente de testes ou de uma divergência funcional do cadastro de veículos.
+
+Autorizo ajustes exclusivamente na preparação do ambiente de testes, quando necessários e compatíveis com o contrato existente.
+
+Não desabilite CORS, CSRF ou autenticação.
+
+Não amplie origens permitidas indiscriminadamente.
+
+Não modifique o RF004 sem autorização específica.
+
+Caso seja identificado um defeito no requisito vizinho, produza evidência e encaminhamento para seu responsável.
+
+5\. Cenário 58 — Jornada do autônomo
+
+Se o impedimento do ambiente puder ser resolvido dentro do escopo autorizado, retome a jornada do autônomo pelos formulários reais.
+
+Procure substituir as etapas anteriormente realizadas por APIs por interações reais na interface, quando disponíveis.
+
+Registre separadamente:
+
+\- Etapas realizadas pela interface.
+\- Etapas realizadas pela API oficial.
+\- Etapas preparadas por fixtures.
+\- Impedimentos externos.
+
+Verifique os desfechos nas modalidades Pessoas e Encomendas.
+
+Não declare cobertura integral sem atender efetivamente todos os critérios do cenário.
+
+6\. Pendências RF014
+
+Preserve os achados relacionados à exposição de eventos operacionais e ao filtro padrão de período.
+
+Não altere o RF014.
+
+Mantenha o cenário 57 parcial enquanto o critério obrigatório permanecer insatisfeito.
+
+7\. Validação funcional e visual
+
+Execute os testes pertinentes às alterações.
+
+Reexecute integralmente a seleção Java anteriormente afetada pela falha na sequência de IDs da fixture.
+
+Não considere uma reexecução isolada suficiente para afirmar que a seleção completa está aprovada.
+
+Verifique a interface nas larguras de 320, 390, 768, 1024 e 1360 px, conforme aplicável.
+
+Abra efetivamente as capturas.
+
+Utilize o prototipomuv exclusivamente como referência visual.
+
+Execute build, lint, testes pertinentes, OpenSpec estrito e git diff --check.
+
+8\. Documentação
+
+Atualize:
+
+\- Matriz de rastreabilidade.
+\- tasks.md.
+\- implementation-report.md.
+\- prompts.md.
+\- Índice das evidências.
+
+Registre este prompt integralmente como a décima quinta interação da rodada de revisão.
+
+Preserve as evidências relevantes fora de backend/target.
+
+Apresente a classificação atualizada dos cenários 34, 57 e 58, os resultados dos testes e as pendências externas.
+
+Restrições
+
+Não amplie o escopo funcional do RF010.
+
+Não implemente P07, P08 ou P10.
+
+Não modifique requisitos de outros integrantes sem autorização.
+
+Não altere a especificação para ocultar lacunas de implementação.
+
+Não faça commit, push, merge, rebase ou archive.
+
+Não encerre artificialmente R9, R9.D ou R10.
+
+Interrompa o desenvolvimento após esta rodada para revisão humana.
+```
+
+## Décima sexta interação da rodada de revisão
+
+```text
+RF010 — Checkpoint final da implementação com OpenSpec
+
+Os resultados da rodada 15 foram revisados.
+
+Autorizo o versionamento local das alterações restantes do RF010, referentes ao Incremento C, às regressões, aos ajustes dos critérios de aceite e à consolidação das evidências acadêmicas.
+
+1\. Preparação
+
+Trabalhe exclusivamente em "/workspaces/MUV-rf010".
+
+Branch: "estudo/sprint-2-rf010-openspec-revisao".
+
+HEAD de referência: "c23a8fd".
+
+Leia o AGENTS.md.
+
+Preserve os cinco commits existentes e todas as alterações locais das rodadas posteriores.
+
+Confira o estado do Git, os worktrees, o índice, os arquivos modificados e os arquivos não rastreados.
+
+2\. Revisão do checkpoint
+
+Revise integralmente o diff desde c23a8fd.
+
+Confirme que:
+
+\- P01 a P06 estão implementadas ou verificadas no recorte autorizado.
+\- A matriz registra 56 cenários cobertos e dois parciais.
+\- Os cenários 57 e 58 permanecem parciais pelas dependências e lacunas documentadas.
+\- A correção do cenário 34 está acompanhada de evidência.
+\- O tratamento do formulário desatualizado preserva os dados, evita reenvio automático e informa que a operação não foi realizada.
+\- O diagnóstico de CORS não introduziu alterações indevidas no RF004 ou nas políticas de segurança.
+\- A alteração no RF009 se restringe ao contrato de leitura aprovado.
+\- Não foram introduzidas funcionalidades fora do escopo.
+
+Não altere funcionalidades nesta etapa.
+
+3\. Documentação e evidências
+
+Consolide os registros das rodadas 12 a 15.
+
+Preserve todos os resultados reais, incluindo falhas iniciais, reexecuções e limitações.
+
+Registre este prompt integralmente como a décima sexta interação em prompts.md.
+
+Confira a integridade das evidências acadêmicas e dos arquivos ZIP.
+
+Preserve as evidências relevantes fora de backend/target.
+
+Não inclua credenciais, dados pessoais reais, bancos de teste, dependências instaladas, arquivos temporários ou evidências sensíveis da falha de autorização do RF014.
+
+Mantenha o prototipomuv identificado exclusivamente como referência visual.
+
+4\. Commits locais autorizados
+
+Organize o trabalho em commits pequenos e coerentes.
+
+Utilize como referência a seguinte divisão:
+
+1\. "feat(rf010): bloquear início e retomada com acordo pendente"
+2\. "test(rf010): validar concorrência e regressão de acordos"
+3\. "fix(rf010): aprimorar mensagens e tratamento de contexto desatualizado"
+4\. "test(rf010): ampliar cobertura dos cenários de aceite"
+5\. "docs(rf010): consolidar implementação OpenSpec e evidências finais"
+
+Ajuste a divisão, se necessário, para preservar a coerência entre código e testes.
+
+Utilize caminhos explícitos e staging parcial quando necessário.
+
+Antes de cada commit, revise:
+
+\- git diff --cached --check
+\- git diff --cached --stat
+\- git diff --cached
+
+Não utilize git add . indiscriminadamente.
+
+5\. Validação final do checkpoint
+
+Após os commits, execute:
+
+git status --short --branch
+git log --oneline 838f8d4..HEAD
+git diff --check
+git diff --stat 838f8d4 HEAD
+openspec status --change rf010-acompanhamento-execucao-ocorrencias
+openspec validate rf010-acompanhamento-execucao-ocorrencias --strict
+
+Execute também build, lint dos arquivos afetados e compilação Maven de código e testes.
+
+Confirme a integridade dos pacotes de evidências.
+
+Diferencie as verificações executadas nesta rodada dos testes realizados nas rodadas anteriores.
+
+6\. Situação do aceite
+
+Preserve:
+
+\- R9 aberta.
+\- R9.D aberta.
+\- R10 aberta enquanto seus critérios obrigatórios não estiverem integralmente satisfeitos.
+\- Cenários 57 e 58 parcialmente cobertos.
+\- Achados do RF014 encaminhados para resolução externa.
+\- Pendência visual do menu compartilhado em 320 px.
+\- P07, P08 e P10 pendentes.
+\- P09 e P11 fora do escopo.
+
+Diferencie a conclusão da implementação do recorte próprio do RF010 do aceite integral do requisito no sistema integrado.
+
+7\. Entrega
+
+Apresente:
+
+\- Hash e mensagem dos novos commits.
+\- Arquivos incluídos em cada commit.
+\- HEAD final.
+\- Estado da árvore de trabalho.
+\- Resultados reais das validações.
+\- Matriz final de cobertura.
+\- Situação dos artefatos OpenSpec.
+\- Localização das evidências acadêmicas.
+\- Pendências externas.
+
+Restrições
+
+Não faça push, merge, rebase ou reset destrutivo.
+
+Não execute OpenSpec archive.
+
+Não modifique outros requisitos ou worktrees.
+
+Não implemente novas funcionalidades.
+
+Não declare 100% de cobertura ou aceite integral do RF010.
+
+Interrompa o trabalho após o versionamento local para revisão humana.
+```

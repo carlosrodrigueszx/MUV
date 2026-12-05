@@ -522,3 +522,78 @@ As tentativas iniciais do Selenium falharam ao criar a sessão Chrome. Após cor
 A revisão do diff acumulado em `838f8d4` confirmou alterações de código e testes circunscritas ao RF010, incluindo a migration aditiva V29. A proposta e o design passaram a refletir a verificação do RF014 e o percurso real do autônomo no Incremento D. A especificação continua descrevendo o comportamento-alvo, inclusive P02, cuja implementação permanece bloqueada. R1 e R9.D continuam abertas.
 
 A [cópia acadêmica durável](../../../docs/rf010-checkpoint/README.md) preserva resultados selecionados e imagens de teste fora de `backend/target`. A evidência detalhada para repasse ao RF014 ficou em área local ignorada pelo Git. A proposta de [divisão em commits](../../../docs/rf010-checkpoint/plano-de-commits.md) mantém os trechos mistos identificados para seleção futura. O registro integral desta solicitação está na décima interação de [prompts.md](prompts.md).
+
+## Incremento C — Bloqueio por acordo pendente
+
+O solicitante comunicou a aprovação humana em 5 de dezembro de 2026 e autorizou C a partir de `c23a8fd`. O comunicado não identificou nominalmente o aprovador nem forneceu a data original do aceite. A [proposta](proposal.md#aprovação-da-integração-rf009-e-rf010) registra a data da comunicação e o contrato efetivamente informado. R1 foi verificada com as referências RF010, a branch e os worktrees. A consulta do GitHub não listou PRs abertos. A comparação do avanço de `main` de `c45f60c` a `1e53d95` mostrou apenas alterações em três arquivos de interface de veículos. A sequência V26 a V29 já foi validada no ambiente descartável de D e o risco histórico de V23 permanece registrado.
+
+Em `PRONTO_INICIO` e `INTERROMPIDO`, a leitura de RF009 identifica acordo do frete em `PENDENTE` com revisão de origem igual à revisão vigente. A incompatibilidade de um recurso proposto não retira o bloqueio. Acordo antigo, `ACEITA`, `REJEITADA` e ausência de pendência aplicável deixam a execução sujeita às demais condições.
+
+O GET retorna `acordoPendenteAplicavel` e filtra início e retomada. O POST mantém o bloqueio do frete e a validação de vínculo antes do recibo. Para confirmação nova, lê o acordo após o ramo de reenvio e responde 409 contextual em caso de bloqueio. O predicado não altera o esquema nem acrescenta bloqueio no acordo. Na interface, o aviso aparece no acompanhamento e o formulário desatualizado oferece atualização sem registrar sucesso. O painel de início passou a apresentar o erro junto aos controles com foco visível, sem anunciar uma transição indisponível.
+
+A preparação dos testes de concorrência foi ajustada para reconhecer o rollback esperado de uma transação que contém a requisição recusada. A fixture compartilhada volta a restaurar a condição contratada original da encomenda. Nenhuma dessas correções muda o comportamento de produção.
+
+### Matriz de aceite do contrato
+
+| Cenário | Resultado em PostgreSQL e MockMvc |
+| --- | --- |
+| Início em Pessoas e retomada em Encomendas com acordo vigente | O GET sinalizou a pendência, e o POST autorizado retornou 409. A comparação da linha do frete e das contagens de eventos, recibos e avisos confirmou ausência de mutações pela recusa. |
+| Recursos propostos inelegíveis | O aceite do RF009 retornou 422. A pendência vigente permaneceu visível e bloqueante no RF010. |
+| Pendência obsoleta e revisão do formulário | O GET deixou de indicar impedimento. O comando com revisão antiga retornou 409, e o comando atualizado passou. |
+| Aceite e rejeição em corrida | As duas ordens foram exercitadas para início e retomada, com espera pelo bloqueio comprovada no PostgreSQL. Aceite exigiu revisão atualizada. Rejeição manteve a revisão e liberou confirmação válida. |
+| Abertura em corrida com início ou retomada | A primeira transação decidiu o resultado. Abertura primeiro bloqueou a execução. Execução primeiro fez o RF009 recusar a abertura no estado resultante. |
+| Reenvio autorizado | Em ambos os fluxos, uma nova pendência aplicável foi criada em ciclo posterior. O reenvio com chave e dados originais devolveu o recibo da primeira confirmação sem novos efeitos. |
+| Ausência de acordo, demais ações e permissões | Início ou retomada sem pendência ficaram elegíveis conforme perfil e recurso. Ocorrência e encerramento foram executados em interrupção com pendência. As regressões exercitaram interrupção, cancelamento concorrente, conclusão, autoria e notificações. |
+
+A seleção Maven foi executada em PostgreSQL 16 descartável, com Java 21. Passaram **95 testes**, incluindo sete de regras, 60 de transição e concorrência, sete de consulta, migração com recibo legado e as seleções de RF009, RF013 e RF014. O build do frontend, o ESLint dos três arquivos afetados e os **35 testes Node** passaram. O Vite manteve o aviso de tamanho do bundle.
+
+A regressão independente do autônomo criou uma conta e habilitações profissionais pela API oficial. O cliente e o administrador vieram de fixtures. Dois fretes chegaram à conclusão nas modalidades Pessoas e Encomendas, e um terceiro de Encomendas chegou ao encerramento sem conclusão, com estado e histórico consultados novamente. O RF014 conserva o encaminhamento anterior sobre exposição no histórico e as pendências ligadas ao filtro de período. A navegação compartilhada de 320 px continua fora do RF010.
+
+### Sistema, inspeção e evidências
+
+Passaram 18 casos Selenium distintos nas suítes de portal, início, encerramento, percurso, cancelamento, conclusão e acordo pendente. Um caso de percurso sofreu queda da aba Chromium na primeira rodada e passou na reexecução da suíte. O teste de C passou novamente após a correção visual da retomada. O Selenium registrou aviso de correspondência CDP para Chromium 131. O banco e os dados eram isolados.
+
+O teste de C abriu os formulários antes da criação do acordo pela API do RF009, verificou a recusa, atualizou o acompanhamento e repetiu a ação após resolução. A matriz de navegador usa o motorista designado, Pessoas no início e Encomendas na retomada. Os demais vínculos autorizados foram verificados também na seleção MockMvc. A captura de página inteira verificou a largura do documento. A inspeção abriu as pranchas das cinco larguras e originais selecionados, incluindo o conteúdo abaixo da dobra. No formulário de retomada, “Atualizar acompanhamento” foi movido para junto da recusa e o painel de efeito foi ocultado quando a confirmação ficou indisponível.
+
+As [evidências acadêmicas](../../../docs/rf010-incremento-c/README.md) preservam 30 capturas finais, 10 anteriores aos ajustes e oito pranchas. Foram usadas as referências visuais aprovadas de A e B e do prototipomuv. O Figma ao vivo estava indisponível. A validação estrita do OpenSpec e `git diff --check` passaram.
+
+R1 a R8 e R9.C foram verificadas. R9, R9.D e R10 permanecem abertas para as verificações integradas e o aceite final. Permanecem as pendências externas do RF014 e da navegação compartilhada, além das decisões P07, P08 e P10.
+
+## Consolidação final — 13ª interação
+
+A consolidação confrontou o diff perante `c23a8fd`, os seis artefatos, os testes e as evidências locais. A [entrega acadêmica](../../../docs/rf010-incremento-c/README.md) reúne a cronologia, a matriz dos 58 cenários, a cobertura por suíte, os pacotes visuais e a proposta de commits. A preservação abrange os 110 pares da auditoria A/B, as capturas e matrizes de D já arquivadas no checkpoint e as comparações dos dois formulários em C.
+
+O único arquivo de produção compartilhado com RF009 alterado é `DesignacaoRepository.java`. Seu diff é uma consulta `SELECT EXISTS` por frete, estado operacional e revisão. Criação, aceite, rejeição e substituição do RF009 conservam o código do checkpoint. Na confirmação RF010, o bloqueio da linha do frete precede a autorização e a consulta do recibo. O replay autorizado retorna antes da verificação do acordo. A confirmação nova consulta o acordo sob o bloqueio, revalida revisão, estado, referência e recursos e só então escreve. A recusa por acordo retorna antes do estado, evento, recibo e notificação. O GET mantém a consulta autorizada em leitura consistente. Controllers, configuração de CSRF, migrations, linha do tempo e persistência de ocorrências não foram modificados em C. As mudanças de formulário de C afetam a apresentação da confirmação ou recusa, com as ações de B preservadas nas regressões.
+
+A revisão identificou uma divergência no cenário de encerramento direto em execução. A aplicação recusa o comando, mas o caminho de estado incompatível usa mensagem genérica em vez de orientar explicitamente a interrupção prévia. A correção depende de revisão humana. A [matriz](../../../docs/rf010-incremento-c/matriz-rastreabilidade.md) indica também cláusulas com cobertura incompleta ou sem asserção direta.
+
+### Aceite e pendências
+
+- **Impeditivas do aceite integrado.** A exposição indevida de eventos no RF014 e o filtro padrão de período continuam abertos. O achado de autorização foi entregue ao solicitante para repasse ao responsável. R9 e R9.D continuam abertas. R10 depende do fechamento de R9 e da revisão final, por isso permanece aberta.
+- **Pendência visual externa.** O menu compartilhado corta parte de um item em 320 px. A feature RF010 foi verificada nessa largura. A correção pertence à navegação compartilhada.
+- **Melhorias e decisões futuras fora desta entrega.** P07 depende do catálogo de ocorrências. P08 depende da política de substituição do RF009. P10 depende do RF013 e do RF014. Também permanecem a decisão sobre apresentação do papel histórico e os itens fora do escopo já listados na proposta.
+- **Situação das tarefas.** R1–R8 concluídas, incluindo R5.B/C/D, R6.A/B/C, R7.B/C/D e R8.B/C/D. R9.A/B/C concluídas no recorte verificado. R9, R9.D e R10 seguem abertas. A matriz explicita os critérios parciais e requer revisão antes de aceite integral.
+
+## Fechamento direcionado — 14ª interação
+
+O RF010 passou a informar “Para encerrar o frete sem conclusão, registre primeiro uma interrupção da execução.” para a confirmação válida em forma, porém incompatível com o estado em execução. A recusa continua 409 e ocorre sob o bloqueio do frete, após autorização, verificação de recibo e validação dos dados. MockMvc verificou a ausência de gravações, e Selenium verificou o alerta em um formulário antigo após retomada concorrente.
+
+A rodada fechou sete lacunas e registrou 55 cenários cobertos e 3 parciais. O formulário de interrupção deixa implícita a manutenção da designação. O cabeçalho e o retorno do formulário antigo de encerramento ainda remetem à interrupção já superada. Ambos foram registrados para análise humana. O filtro RF014 e a validação integral da jornada do autônomo na interface permanecem pendentes.
+
+Os dois percursos concluídos pelo RF012 e o encerramento independente foram registrados pela interface com conta profissional criada pelos formulários reais. A preparação intermediária incluiu APIs e um papel administrativo por fixture. A [comparação da rodada](../../../docs/rf010-incremento-c/rodada-14.md) discrimina canais, testes, instabilidades e inspeção nas cinco larguras. R9, R9.D e R10 continuam abertas.
+
+## Ajustes finais de interface — 15ª interação
+
+A confirmação de interrupção informa a manutenção do motorista e do veículo vigentes, além de explicitar o estado interrompido e distinguir a ação de cancelamento ou conclusão. O formulário recusado indica que nenhuma operação foi realizada, preserva o preenchimento e oferece atualização e retorno ao acompanhamento sem sugerir que a situação antiga ainda está vigente. A atualização reconsulta o contexto e o retorno descarta o rascunho, sem reaplicar o comando.
+
+Os POSTs de cadastro de veículos foram aceitos com sessão e CSRF ao usar a origem padrão de desenvolvimento. A comparação de preflight reproduziu 403 para a origem anterior e 200 para a origem configurada. O RF004 não foi modificado. Em uma jornada híbrida, o autônomo cadastrou os veículos, fez a autodesignação e operou os fretes pelo navegador. O cliente aceitou as propostas pela interface. Duas modalidades foram concluídas e uma Encomenda foi encerrada sem conclusão.
+
+A [rodada 15](../../../docs/rf010-incremento-c/rodada-15.md) detalha verificações e evidências. O cenário 34 está coberto. Os cenários 57 e 58 seguem parciais. R9, R9.D e R10 permanecem abertas. O parecer de RF014 sobre exposição de eventos e filtro de período continua registrado.
+
+## Checkpoint local de implementação — 16ª interação
+
+O checkpoint consolida as rodadas 12 a 15 sobre `c23a8fd`. P01 a P06 foram implementadas ou verificadas no recorte autorizado. A leitura compartilhada do RF009 continua restrita ao predicado de acordo pendente aplicável. O diagnóstico CORS alterou a origem de execução do ambiente isolado para a origem padrão, preservando o RF004, a autenticação e o CSRF.
+
+A matriz registra **56 dos 58 cenários cobertos**. A evidência da rodada 15 demonstra a manutenção da designação na interrupção e as duas saídas do formulário desatualizado, com os dados preenchidos preservados até a ação escolhida. Os cenários 57 e 58 continuam parciais. R9, R9.D e R10 permanecem abertas, assim como os encaminhamentos de exposição de eventos e filtro padrão do RF014, a pendência visual da navegação compartilhada em 320 px e as decisões P07, P08 e P10. P09 e P11 permanecem fora do escopo.
+
+Os [registros acadêmicos](../../../docs/rf010-incremento-c/README.md) mantêm as falhas iniciais, reexecuções e limitações na ordem em que ocorreram. A inspeção dos cinco ZIPs de evidência verificou a integridade CRC e conferiu as entradas e os recortes textuais. O encaminhamento detalhado do RF014 permanece no diretório local ignorado. O registro integral da autorização de versionamento está na décima sexta interação de [prompts.md](prompts.md).

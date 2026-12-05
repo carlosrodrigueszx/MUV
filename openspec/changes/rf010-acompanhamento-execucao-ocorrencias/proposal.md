@@ -58,6 +58,12 @@ Os IDs com zero à esquerda pertencem a esta rodada. Os registros anteriores P1 
 
 Também estão fora do escopo GPS em tempo real, alterações financeiras, refatorações alheias ao RF010 e implementação de funcionalidades de outros requisitos.
 
+## Aprovação da integração RF009 e RF010
+
+Em 5 de dezembro de 2026, o solicitante comunicou a aprovação humana do contrato e autorizou o Incremento C. O comunicado não identifica nominalmente o responsável que aprovou nem informa a data original do aceite. O registro data a comunicação nesta rodada.
+
+Em `PRONTO_INICIO` e `INTERROMPIDO`, um acordo do frete em `PENDENTE` com revisão de origem igual à revisão vigente da designação bloqueia início e retomada, mesmo com recursos propostos inelegíveis. Acordos obsoletos, aceitos ou rejeitados, assim como a ausência de acordo aplicável, deixam a confirmação sujeita às demais condições operacionais. O RF010 reutiliza uma consulta de leitura do RF009.
+
 ## Rastreabilidade da revisão
 
 | Decisão | Requisito e cenário de referência | Seção do design | Tarefas |

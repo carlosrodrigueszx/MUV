@@ -344,7 +344,14 @@ O sistema SHALL preservar os sete estados oficiais do frete: `AGUARDANDO_DESIGNA
 
 ### Requirement: Bloquear início e retomada por alteração de acordo pendente aplicável
 
-A consulta MUST omitir início e retomada das ações elegíveis quando existir alteração de acordo pendente aplicável ao frete. O servidor SHALL revalidar essa condição dentro da transação, sob o bloqueio compartilhado com RF009 e RF011, antes de efetivar uma nova confirmação. A aplicabilidade segue o contrato RF009. Divergências sobre quais acordos são aplicáveis exigem alinhamento com RF009 conforme o [design](../../design.md#revisão-aprovada-p01-a-p06). A pendência não cria um estado do frete.
+O GET SHALL sinalizar a pendência aplicável e omitir início e retomada das ações elegíveis. O POST MUST revalidar a pendência sob o bloqueio compartilhado com RF009 e RF011 para cada nova confirmação. A pendência não cria estado de frete.
+
+#### Scenario: Aplicabilidade por frete, estado e revisão
+
+- **GIVEN** um frete em `PRONTO_INICIO` ou `INTERROMPIDO`
+- **WHEN** o RF010 verifica a existência de uma alteração de acordo aplicável
+- **THEN** apenas acordos do frete em `PENDENTE` com revisão de origem igual à revisão vigente da designação bloqueiam
+- **AND** acordos aceitos, rejeitados ou a ausência de acordo aplicável não acrescentam impedimento.
 
 #### Scenario: Consultar e tentar confirmar durante pendência
 
@@ -352,6 +359,19 @@ A consulta MUST omitir início e retomada das ações elegíveis quando existir 
 - **WHEN** um autor autorizado consulta o acompanhamento ou tenta um novo início ou retomada pela API
 - **THEN** a consulta não oferece a ação bloqueada e a API recusa sua confirmação
 - **AND** estado, histórico, recibos e notificações permanecem intactos.
+
+#### Scenario: Recursos propostos inelegíveis
+
+- **GIVEN** um acordo pendente aplicável com recursos propostos inelegíveis
+- **WHEN** uma conta autorizada tenta iniciar ou retomar
+- **THEN** o bloqueio permanece enquanto o acordo estiver pendente e aplicável
+- **AND** a ocorrência e o encerramento sem conclusão continuam sujeitos às suas condições próprias.
+
+#### Scenario: Acordo pendente de uma revisão anterior
+
+- **GIVEN** uma pendência do frete com revisão de origem diferente da revisão atual
+- **WHEN** um autor autorizado consulta ou confirma uma ação com a revisão vigente
+- **THEN** a pendência obsoleta não acrescenta impedimento, e as demais condições permanecem obrigatórias.
 
 #### Scenario: Acordo criado após abrir a tela
 
