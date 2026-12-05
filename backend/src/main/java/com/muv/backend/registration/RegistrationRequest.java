@@ -9,7 +9,6 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 
 import java.time.LocalDate;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -26,7 +25,7 @@ public record RegistrationRequest(
         @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) @NotBlank @Size(max = 72) String senha,
         @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) @NotBlank @Size(max = 72) String confirmacaoSenha,
         @NotNull PerfilInicial perfilInicial,
-        @NotNull @AssertTrue Boolean aceiteTermos,
+        Boolean aceiteTermos,
         @Size(max = 64) String versaoTermos,
         @Valid ProfessionalRegistration dadosProfissionais
 ) {

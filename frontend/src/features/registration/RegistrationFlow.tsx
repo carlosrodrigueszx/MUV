@@ -3,8 +3,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { LuCheck, LuChevronDown, LuUserRound } from 'react-icons/lu'
 import { AuthLayout, Brand, Button, Field, Notice } from '../auth/components'
-import { AuthError, errorMessage, getRegistrationReference, getRegistrationTerms, write } from '../auth/api'
-import type { RegistrationTerms } from '../auth/api'
+import { AuthError, errorMessage, getRegistrationReference, write } from '../auth/api'
 import { passwordHint, useSubmission } from '../auth/forms'
 import { birthDateError, birthDateMask, cpfMask, emptyDraft, genders, normalize, phoneMask, profileKeys, profiles, validate } from './data'
 import type { Draft, FieldErrors, Profile } from './data'
@@ -85,21 +84,15 @@ export function RegistrationFlow() {
   const [professional, setProfessional] = useState<Partial<Record<Profile, ProfessionalDraft>>>({})
   const [referenceDate, setReferenceDate] = useState('')
   const [professionalErrors, setProfessionalErrors] = useState<Record<string, string>>({})
-  const [accepted, setAccepted] = useState(false)
   const [receipt, setReceipt] = useState<Profile>()
   const [problem, setProblem] = useState('')
-  const [terms, setTerms] = useState<RegistrationTerms>()
   const { busy, run } = useSubmission()
   const ageCheck = useSubmission()
   const mounted = useRef(false)
 
   useEffect(() => {
     mounted.current = true
-    let active = true
-    void getRegistrationTerms().then(documents => {
-      if (active) setTerms(documents)
-    }).catch(() => { /* A próxima etapa consulta a configuração e apresenta eventual erro. */ })
-    return () => { active = false; mounted.current = false }
+    return () => { mounted.current = false }
   }, [])
 
   useEffect(() => {
@@ -124,18 +117,8 @@ export function RegistrationFlow() {
     void ageCheck.run(async () => {
       setProblem('')
       try {
-        const [reference, documents] = await Promise.all([getRegistrationReference(), getRegistrationTerms()])
+        const reference = await getRegistrationReference()
         if (!mounted.current) return
-        setTerms(documents)
-        if (!documents.disponivel) {
-          setProblem('Os documentos oficiais ainda não estão disponíveis para cadastro.')
-          return
-        }
-        if (documents.experimental && !draft.email.trim().toLowerCase().endsWith('.invalid')) {
-          setErrors({ email: 'Informe um e-mail com domínio terminado em .invalid.' })
-          requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
-          return
-        }
         const error = birthDateError(draft.dataNascimento, reference)
         if (error) {
           setErrors({ dataNascimento: error })
@@ -154,7 +137,7 @@ export function RegistrationFlow() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!profile || !accepted || !advanced || !terms?.disponivel) return
+    if (!profile || !advanced) return
     if (profile !== 'CLIENTE' && pathname === '/cadastro/perfil') {
       setProblem('')
       navigate('/cadastro/dados-profissionais')
@@ -178,7 +161,7 @@ export function RegistrationFlow() {
       setProblem('')
       try {
         const result = await write<{ id: number; perfilInicial: Profile }>('register', {
-          ...normalize(draft), perfilInicial: profile, aceiteTermos: true, versaoTermos: terms.versao,
+          ...normalize(draft), perfilInicial: profile,
           ...(profile === 'CLIENTE' ? {} : { dadosProfissionais: professionalPayload(profile, professional[profile] ?? {}) }),
         })
         if (!mounted.current) return
@@ -187,7 +170,6 @@ export function RegistrationFlow() {
         setProfessionalErrors({})
         setDraft(emptyDraft)
         setErrors({})
-        setAccepted(false)
         setProfile(undefined)
         setAdvanced(false)
         setReceipt(result.perfilInicial)
@@ -247,7 +229,7 @@ export function RegistrationFlow() {
 
   if (pathname === '/cadastro/dados-profissionais') {
     if (receipt) return <Navigate replace to="/cadastro/confirmacao" />
-    if (!advanced || !profile || profile === 'CLIENTE' || !accepted) return <Navigate replace to="/cadastro/perfil" />
+    if (!advanced || !profile || profile === 'CLIENTE') return <Navigate replace to="/cadastro/perfil" />
     const title = profile === 'EMPRESA' ? 'Cadastro da empresa'
       : profile === 'AUTONOMO' ? 'Cadastro de prestador autônomo' : 'Cadastro profissional do motorista'
     return <CompactLayout professional={profile}>
@@ -296,20 +278,11 @@ export function RegistrationFlow() {
               </label>
             })}
           </div>
-          {terms?.disponivel ? <label className="reg-accept">
-            <input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} aria-describedby={terms.experimental ? undefined : "reg-doc-note"} required />
-            <span>{terms?.experimental ? 'Confirmo que os dados informados estão corretos.' : 'Aceito os Termos de Uso e a Política de Privacidade.'} <span className="auth-required" aria-hidden="true">*</span></span>
-          </label> : null}
-          {!terms?.experimental && <p className="auth-hint reg-policy" id="reg-doc-note">
-            {terms?.disponivel && terms.url
-              ? <a className="auth-link" href={terms.url} target="_blank" rel="noreferrer">Consultar Termos de Uso e Política de Privacidade</a>
-              : 'Os documentos necessários para o cadastro estão indisponíveis.'}
-          </p>}
         </fieldset>
         {problem && <Notice error>{problem}</Notice>}
         <div className="reg-actions">
           <Button type="button" secondary disabled={busy} onClick={() => navigate('/cadastro')}>Voltar</Button>
-          <Button disabled={!profile || !accepted || !terms?.disponivel} busy={busy} pendingLabel="Criando conta…">{profile && profile !== 'CLIENTE' ? 'Continuar' : 'Criar conta'}</Button>
+          <Button disabled={!profile} busy={busy} pendingLabel="Criando conta…">{profile && profile !== 'CLIENTE' ? 'Continuar' : 'Criar conta'}</Button>
         </div>
       </form>
     </CompactLayout>

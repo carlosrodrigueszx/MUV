@@ -94,13 +94,3 @@ export interface RegistrationReference {
 }
 
 export const getRegistrationReference = () => request<RegistrationReference>('register/reference', { cache: 'no-store' })
-
-
-export interface RegistrationTerms {
-  experimental: boolean
-  disponivel: boolean
-  versao: string
-  url: string
-}
-
-export const getRegistrationTerms = () => request<RegistrationTerms>('register/terms', { cache: 'no-store' })

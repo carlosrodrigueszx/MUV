@@ -3,15 +3,15 @@ package com.muv.backend.support;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-public abstract class ExperimentalDatabaseTest {
-    private static final String EXPERIMENTAL_URL = "jdbc:postgresql://127.0.0.1:5434/muv_rf001_integrado";
+public abstract class IsolatedDatabaseTest {
+    private static final String TEST_DATABASE_URL = "jdbc:postgresql://127.0.0.1:5434/muv_rf001_integrado";
 
     @DynamicPropertySource
-    static void experimentalDatabase(DynamicPropertyRegistry registry) {
+    static void isolatedDatabase(DynamicPropertyRegistry registry) {
         for (String prefix : new String[]{"DATASOURCE", "FLYWAY"}) {
             String url = requiredEnvironment("SPRING_" + prefix + "_URL");
-            if (!(EXPERIMENTAL_URL.equals(url) || (EXPERIMENTAL_URL + "_vazio").equals(url))) {
-                throw new IllegalStateException("Testes de autenticação e cadastro exigem o PostgreSQL experimental em loopback");
+            if (!(TEST_DATABASE_URL.equals(url) || (TEST_DATABASE_URL + "_vazio").equals(url))) {
+                throw new IllegalStateException("Testes de autenticação e cadastro exigem o PostgreSQL de testes em loopback");
             }
             String userProperty = "FLYWAY".equals(prefix) ? "USER" : "USERNAME";
             String username = requiredEnvironment("SPRING_" + prefix + "_" + userProperty);
@@ -26,7 +26,6 @@ public abstract class ExperimentalDatabaseTest {
                 "reset-origin", "register-origin"}) {
             registry.add("muv.abuse." + limit, () -> "500");
         }
-        registry.add("muv.registration.experimental", () -> "true");
         registry.add("spring.flyway.schemas", () -> "public");
         registry.add("spring.flyway.default-schema", () -> "public");
         registry.add("spring.flyway.clean-disabled", () -> "true");
@@ -36,7 +35,7 @@ public abstract class ExperimentalDatabaseTest {
     private static String requiredEnvironment(String name) {
         String value = System.getenv(name);
         if (value == null || value.isBlank()) {
-            throw new IllegalStateException("Configuração experimental ausente: " + name);
+            throw new IllegalStateException("Configuração de testes ausente: " + name);
         }
         return value;
     }

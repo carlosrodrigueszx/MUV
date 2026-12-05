@@ -13,11 +13,9 @@ class RecoveryMail {
     private final JavaMailSender sender;
     private final URI resetPage;
     private final String from;
-    private final boolean experimental;
 
     RecoveryMail(JavaMailSender sender, @Value("${muv.recovery.reset-page}") URI resetPage,
-                 @Value("${muv.recovery.from}") String from,
-                 @Value("${muv.registration.experimental:false}") boolean experimental) {
+                 @Value("${muv.recovery.from}") String from) {
         boolean local = resetPage.getHost() != null
                 && Set.of("localhost", "127.0.0.1", "[::1]").contains(resetPage.getHost());
         if (resetPage.getHost() == null || resetPage.getUserInfo() != null || resetPage.getRawQuery() != null
@@ -29,11 +27,9 @@ class RecoveryMail {
         this.sender = sender;
         this.resetPage = resetPage;
         this.from = from;
-        this.experimental = experimental;
     }
 
     void send(RecoveryTransactions.Delivery delivery) {
-        if (experimental && !delivery.email().toLowerCase(java.util.Locale.ROOT).endsWith(".invalid")) return;
         var message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(delivery.email());

@@ -1,6 +1,5 @@
 package com.muv.backend.registration;
 
-import com.muv.backend.auth.EmailAddress;
 import com.muv.backend.model.PerfilInicial;
 import com.muv.backend.model.Usuario;
 import com.muv.backend.repository.AuthRepository;
@@ -37,11 +36,11 @@ class ProfessionalRegistrationService {
         this.clock = clock;
     }
 
-    void validate(RegistrationRequest request, boolean experimental) {
-        validate(request.perfilInicial(), request.dadosProfissionais(), experimental);
+    void validate(RegistrationRequest request) {
+        validate(request.perfilInicial(), request.dadosProfissionais());
     }
 
-    private void validate(PerfilInicial profile, ProfessionalRegistration data, boolean experimental) {
+    private void validate(PerfilInicial profile, ProfessionalRegistration data) {
         if (profile == PerfilInicial.CLIENTE) {
             if (data != null) throw invalid("", "O perfil cliente não aceita dados profissionais.");
             return;
@@ -67,9 +66,6 @@ class ProfessionalRegistrationService {
             } catch (RegistrationValidation.Invalid invalid) {
                 throw invalid(".empresa.telefone", invalid.getMessage());
             }
-            if (experimental && !EmailAddress.normalize(company.email()).endsWith(".invalid")) {
-                throw invalid(".empresa.email", "Informe um e-mail com domínio terminado em .invalid.");
-            }
         }
     }
 
@@ -85,7 +81,7 @@ class ProfessionalRegistrationService {
                 .orElse(null);
     }
 
-    void update(Usuario user, ProfessionalRegistration data, boolean experimental) {
+    void update(Usuario user, ProfessionalRegistration data) {
         long id = user.getId();
         var current = readOwnData(user.getEmail());
         if (current == null) {
@@ -93,7 +89,7 @@ class ProfessionalRegistrationService {
         }
         var profiles = accounts.profiles(id);
         if (data.empresa() != null && current.empresa() != null && profiles.empresa()) {
-            validate(PerfilInicial.EMPRESA, data, experimental);
+            validate(PerfilInicial.EMPRESA, data);
             var company = data.empresa();
             if (!digits(current.empresa().cnpj()).equals(digits(company.cnpj()))) {
                 throw invalid(".empresa.cnpj", "O CNPJ vinculado à empresa não pode ser alterado.");
@@ -104,7 +100,7 @@ class ProfessionalRegistrationService {
                     .param("id", id).update();
         } else if (data.habilitacao() != null && current.habilitacao() != null && profiles.motorista()) {
             validate(profiles.prestador() && !profiles.empresa() ? PerfilInicial.AUTONOMO
-                    : PerfilInicial.MOTORISTA_VINCULADO, data, experimental);
+                    : PerfilInicial.MOTORISTA_VINCULADO, data);
             if (!current.habilitacao().cnh().equals(data.habilitacao().cnh())
                     || !current.habilitacao().categoria().equals(data.habilitacao().categoria())) {
                 throw invalid(".habilitacao.cnh", "O número e a categoria da CNH vinculada não podem ser alterados aqui.");
@@ -115,7 +111,7 @@ class ProfessionalRegistrationService {
         saveDetails(id, merge(current, data));
     }
 
-    void add(Usuario user, PerfilInicial profile, ProfessionalRegistration data, boolean experimental) {
+    void add(Usuario user, PerfilInicial profile, ProfessionalRegistration data) {
         var currentProfiles = accounts.profiles(user.getId());
         if (!currentProfiles.passageiro() || switch (profile) {
             case CLIENTE -> true;
@@ -124,7 +120,7 @@ class ProfessionalRegistrationService {
         }) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Este perfil não pode ser adicionado à conta.");
         }
-        validate(profile, data, experimental);
+        validate(profile, data);
         if (profile == PerfilInicial.AUTONOMO && currentProfiles.motorista()) {
             boolean sameLicense = db.sql("""
                     SELECT EXISTS (SELECT 1 FROM motorista WHERE usuario_id = :id

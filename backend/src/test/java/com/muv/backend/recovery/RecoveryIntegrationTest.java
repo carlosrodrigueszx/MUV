@@ -1,6 +1,6 @@
 package com.muv.backend.recovery;
 
-import com.muv.backend.support.ExperimentalDatabaseTest;
+import com.muv.backend.support.IsolatedDatabaseTest;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -46,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE, printOnlyOnFailure = false)
-class RecoveryIntegrationTest extends ExperimentalDatabaseTest {
+class RecoveryIntegrationTest extends IsolatedDatabaseTest {
     private static final String OLD = "SenhaAntigaFicticia7";
     private static final String NEW = "SenhaNovaFicticia8";
     private static final String AUTH = "/api/auth";

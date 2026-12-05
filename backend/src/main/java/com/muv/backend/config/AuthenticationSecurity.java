@@ -95,7 +95,6 @@ public class AuthenticationSecurity {
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(paths.matcher(HttpMethod.POST, RegistrationController.PATH),
                                 paths.matcher(HttpMethod.GET, RegistrationController.REFERENCE_PATH),
-                                paths.matcher(HttpMethod.GET, RegistrationController.PATH + "/terms"),
                                 paths.matcher(HttpMethod.POST, auth + "/cadastro/empresa"),
                                 paths.matcher(HttpMethod.POST, auth + "/cadastro/autonomo"),
                                 paths.matcher(HttpMethod.POST, auth + "/login"),

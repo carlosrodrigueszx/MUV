@@ -191,7 +191,7 @@ Acesse o endereço exibido pelo Vite, normalmente `http://localhost:5173`. O pro
 
 ### Configurações adicionais
 
-- **Cadastro:** configure `muv.registration.terms-version` e `muv.registration.terms-url` com a versão e a URL HTTPS dos documentos de cadastro. Sem configuração válida, o cadastro oficial fica indisponível. Para demonstrações com dados controlados, `muv.registration.experimental=true` habilita o modo experimental, que exige e-mails terminados em `.invalid`.
+- **Cadastro:** utilize o fluxo unificado de criacao de conta e selecao do perfil inicial.
 - **Recuperação de senha:** configure `MUV_SMTP_HOST` (ou `spring.mail.host`), `spring.mail.port`, as credenciais e opções de segurança exigidas pelo servidor SMTP. Defina também `MUV_RECOVERY_FROM` para o remetente e `MUV_RECOVERY_RESET_PAGE` para a URL completa da página de redefinição, por exemplo `http://localhost:5173/redefinir-senha` no ambiente local. Essa URL deve usar HTTPS ou HTTP local, sem parâmetros de consulta ou fragmento.
 - **Estimativas:** configure os parâmetros aprovados de `muv.estimativa.pessoa` e/ou `muv.estimativa.encomenda` em `application.properties` ou por configuração externa do Spring Boot.
 - **Mapas:** configure `VITE_RF007_TILES` e `VITE_RF007_TILES_ATTRIBUTION` no ambiente do Vite para exibir o mapa de fundo.

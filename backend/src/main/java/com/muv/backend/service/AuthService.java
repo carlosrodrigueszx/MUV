@@ -24,8 +24,6 @@ public class AuthService {
     private final PassengerPrivacy privacy;
     private final PasswordEncoder passwords;
     private final MotoristaAutonomoService motoristaAutonomo;
-    @org.springframework.beans.factory.annotation.Value("${muv.registration.experimental:false}")
-    private boolean experimentalRegistration;
 
 
     public AuthService(AuthRepository accounts, @Lazy PassengerPrivacy privacy, PasswordEncoder passwords,
@@ -44,9 +42,6 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um CNPJ válido.");
         }
         String email = normalizeEmail(request.email());
-        if (experimentalRegistration && !email.endsWith(".invalid")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um e-mail com domínio terminado em .invalid.");
-        }
         if (accounts.findAccount(email).isPresent() || accounts.hasCompanyDocument(cnpj)) {
             throw duplicateCompany();
         }
@@ -99,9 +94,6 @@ public class AuthService {
         }
         String telefone = normalizePhone(request.telefone());
         String email = normalizeEmail(request.email());
-        if (experimentalRegistration && !email.endsWith(".invalid")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um e-mail com domínio terminado em .invalid.");
-        }
         String index = privacy.cpfIndex(cpf);
         if (accounts.findAccount(email).isPresent() || accounts.hasCpf(cpf, index)) {
             throw duplicateRegistration();

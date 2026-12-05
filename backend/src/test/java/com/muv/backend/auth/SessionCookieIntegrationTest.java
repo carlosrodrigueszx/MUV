@@ -3,7 +3,7 @@ package com.muv.backend.auth;
 import com.muv.backend.model.Usuario;
 import com.muv.backend.repository.PassageiroRepository;
 import com.muv.backend.repository.UsuarioRepository;
-import com.muv.backend.support.ExperimentalDatabaseTest;
+import com.muv.backend.support.IsolatedDatabaseTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "server.address=127.0.0.1", "server.servlet.session.cookie.secure=false"
 })
-class SessionCookieIntegrationTest extends ExperimentalDatabaseTest {
+class SessionCookieIntegrationTest extends IsolatedDatabaseTest {
     @LocalServerPort private int port;
     @Autowired private JsonMapper json;
     @Autowired private PasswordEncoder encoder;

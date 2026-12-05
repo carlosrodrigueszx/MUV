@@ -1,6 +1,6 @@
 package com.muv.backend.auth;
 
-import com.muv.backend.support.ExperimentalDatabaseTest;
+import com.muv.backend.support.IsolatedDatabaseTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE, printOnlyOnFailure = false)
-class AbuseProtectionIntegrationTest extends ExperimentalDatabaseTest {
+class AbuseProtectionIntegrationTest extends IsolatedDatabaseTest {
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
 

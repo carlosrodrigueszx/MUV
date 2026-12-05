@@ -3,7 +3,7 @@ package com.muv.backend.auth;
 import com.muv.backend.registration.RegistrationRequest;
 import com.muv.backend.model.PerfilInicial;
 import com.muv.backend.registration.RegistrationService;
-import com.muv.backend.support.ExperimentalDatabaseTest;
+import com.muv.backend.support.IsolatedDatabaseTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE, printOnlyOnFailure = false)
-class AuthenticationIntegrationTest extends ExperimentalDatabaseTest {
+class AuthenticationIntegrationTest extends IsolatedDatabaseTest {
     private static final String PASSWORD = "ExemploSessaoFicticia9";
     private static final String AUTH = AuthenticationController.PATH;
     @Autowired private MockMvc mvc;

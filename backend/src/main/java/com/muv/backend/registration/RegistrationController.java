@@ -34,11 +34,6 @@ public class RegistrationController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ages.reference());
     }
 
-    @GetMapping(path = PATH + "/terms", produces = "application/json")
-    public ResponseEntity<RegistrationService.Terms> terms() {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(registrations.terms());
-    }
-
     @GetMapping(path = PATH + "/professional", produces = "application/json")
     public ResponseEntity<ProfessionalRegistration> professional(java.security.Principal principal) {
         var data = professional.readOwnData(principal.getName());
