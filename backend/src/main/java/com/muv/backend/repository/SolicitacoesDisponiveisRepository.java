@@ -67,6 +67,9 @@ public class SolicitacoesDisponiveisRepository {
                 LEFT JOIN solicitacao_pessoa p ON p.id=s.id
                 LEFT JOIN solicitacao_encomenda e ON e.id=s.id
                 WHERE s.status='ABERTA' AND (s.id_prestador IS NULL OR s.id_prestador=?)
+                  AND (agenda_recebe_solicitacao(?, s.data_hora_pretendida, s.retorno_previsto)
+                       OR EXISTS (SELECT 1 FROM proposta pr WHERE pr.id_solicitacao=s.id AND pr.id_prestador=?)
+                       OR EXISTS (SELECT 1 FROM recusa_solicitacao re WHERE re.id_solicitacao=s.id AND re.id_prestador=?))
                   AND (?='TODAS' OR s.modalidade=?)
                   AND (CAST(? AS text) IS NULL OR lower(o.cidade)=lower(?))
                   AND (CAST(? AS text) IS NULL OR upper(o.estado)=upper(?))
@@ -79,7 +82,7 @@ public class SolicitacoesDisponiveisRepository {
                         rs.getObject("quantidade_pessoas", Integer.class), rs.getBigDecimal("peso_estimado_kg"),
                         rs.getString("descricao_volumes"), rs.getBigDecimal("volume_m3"), rs.getInt("paradas"),
                         rs.getBoolean("direcionada"), rs.getBoolean("autorizada"), rs.getBoolean("respondida")),
-                prestador, prestador, prestador, prestador, modalidade, modalidade,
+                prestador, prestador, prestador, prestador, prestador, prestador, prestador, modalidade, modalidade,
                 cidade == null || cidade.isBlank() ? null : cidade.trim(), cidade == null ? null : cidade.trim(),
                 estado == null || estado.isBlank() ? null : estado.trim(), estado == null ? null : estado.trim(),
                 data, data);

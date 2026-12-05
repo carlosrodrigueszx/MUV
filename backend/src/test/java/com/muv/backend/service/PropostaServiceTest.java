@@ -23,7 +23,8 @@ class PropostaServiceTest {
     final EstimativaFreteService estimativas = mock(EstimativaFreteService.class);
     final PercursoService percurso = mock(PercursoService.class);
     final NotificacaoInternaService notificacoes = new NotificacaoInternaService(publisher);
-    final PropostaService service = new PropostaService(repo, notificacoes, estimativas, percurso, TransactionOperations.withoutTransaction());
+    final PropostaService service = new PropostaService(repo, notificacoes, estimativas, percurso,
+            TransactionOperations.withoutTransaction(), mock(AgendaMotoristaService.class));
     final BigDecimal original = new BigDecimal("315.78");
     final UUID chave = UUID.randomUUID();
 
