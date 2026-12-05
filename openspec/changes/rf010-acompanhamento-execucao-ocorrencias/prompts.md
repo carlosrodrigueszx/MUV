@@ -2020,3 +2020,79 @@ Não declare 100% de cobertura ou aceite integral do RF010.
 
 Interrompa o trabalho após o versionamento local para revisão humana.
 ```
+
+## Décima sétima interação da rodada de revisão
+
+```text
+RF010 — Publicação do checkpoint final OpenSpec
+
+Autorizo exclusivamente a publicação da branch de estudo da revisão do RF010.
+
+Contexto
+
+\- Repositório: carlosrodrigueszx/MUV.
+\- Diretório: "/workspaces/MUV-rf010".
+\- Branch: "estudo/sprint-2-rf010-openspec-revisao".
+\- HEAD de referência: "4fa30e0".
+
+Procedimento
+
+1\. Leia o AGENTS.md.
+2\. Confira a branch atual, o HEAD, os worktrees, a árvore de trabalho e o endereço do remote origin.
+3\. Confirme a preservação dos dez commits da revisão.
+4\. Verifique a existência da branch remota e possíveis divergências.
+5\. Confira a integridade e o tamanho dos pacotes acadêmicos.
+6\. Verifique que não serão publicadas credenciais, dados pessoais reais, bancos de teste, arquivos temporários ou evidências sensíveis da falha de autorização do RF014.
+7\. Registre este prompt integralmente como a décima sétima interação em prompts.md.
+8\. Valide o OpenSpec em modo estrito e execute git diff --check.
+9\. Crie um commit exclusivamente documental para registrar esta interação.
+10\. Publique somente a branch autorizada:
+
+git push -u origin estudo/sprint-2-rf010-openspec-revisao
+
+11\. Confirme a correspondência entre o HEAD local e a referência remota após a publicação.
+
+Situação do aceite
+
+Preserve:
+
+\- 56 dos 58 cenários integralmente cobertos.
+\- Cenários 57 e 58 parcialmente cobertos.
+\- R9, R9.D e R10 abertas.
+\- Pendências externas do RF014.
+\- Pendência visual do menu compartilhado em 320 px.
+\- P07, P08 e P10 pendentes.
+\- P09 e P11 fora do escopo.
+
+Diferencie a conclusão funcional do recorte aprovado do aceite integral do RF010.
+
+Restrições
+
+Não publique alterações na main.
+
+Não utilize force push.
+
+Não abra pull request.
+
+Não execute merge, rebase ou reset destrutivo.
+
+Não execute OpenSpec archive.
+
+Não modifique outros requisitos, branches ou worktrees.
+
+Não implemente novas funcionalidades.
+
+Entrega
+
+Apresente:
+
+\- URL da branch publicada.
+\- Hash do HEAD local.
+\- Hash da referência remota.
+\- Histórico dos commits publicados.
+\- Estado final da árvore de trabalho.
+\- Resultados reais das verificações.
+\- Pendências restantes.
+
+Interrompa o trabalho após a publicação.
+```
