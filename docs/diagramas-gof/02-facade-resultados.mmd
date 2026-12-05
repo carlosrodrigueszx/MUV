@@ -1,0 +1,59 @@
+---
+title: "Facade · Preparação dos resultados"
+config:
+  class:
+    defaultRenderer: dagre-wrapper
+  state:
+    nodeSpacing: 24
+    rankSpacing: 30
+---
+classDiagram
+    direction TB
+
+    class VehicleSearch {
+        <<React component>>
+    }
+    class Preparar["prepararResultadosVeiculos"] {
+        <<function>>
+    }
+    class ConsultaResultadosVeiculos {
+        <<interface>>
+        providers: ProviderSearchResult[]
+        municipalities: Municipality[]
+        trip: TripCriteria
+        itinerary?: Itinerary
+        filters: Filters
+        sort: Sort
+        visibleCount: number
+        selectedId: string | null
+    }
+    class Resultado["Retorno inferido da fachada"] {
+        <<object>>
+        results: VehicleResult[]
+        filteredCount: number
+        best: string | undefined
+        visible: VehicleResult[]
+        selected: VehicleResult | undefined
+    }
+    class VehicleResults["vehicleResults"] {
+        <<function>>
+    }
+    class FilterResults["filterResults"] {
+        <<function>>
+    }
+    class BestForGroup["bestForGroup"] {
+        <<function>>
+    }
+    class SortResults["sortResults"] {
+        <<function>>
+    }
+
+    VehicleSearch ..> Preparar : delega a preparação
+    Preparar ..> ConsultaResultadosVeiculos : recebe
+    Preparar ..> Resultado : retorna
+    Preparar ..> VehicleResults : monta a lista completa
+    Preparar ..> FilterResults : filtra a listagem
+    Preparar ..> BestForGroup : calcula o destaque
+    Preparar ..> SortResults : ordena antes do recorte
+    BestForGroup ..> SortResults : ordena por preço
+    note for Resultado "selected é buscado em results, a lista completa."

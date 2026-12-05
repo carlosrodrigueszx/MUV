@@ -1,0 +1,33 @@
+---
+title: "Arquitetura · Consulta de prestadores"
+config:
+  class:
+    defaultRenderer: dagre-wrapper
+  state:
+    nodeSpacing: 24
+    rankSpacing: 30
+---
+classDiagram
+    direction TB
+
+    class DriverLinkingController {
+        +buscarPrestadores(String modalidade, String cidade, String estado, String tipo, Integer quantidadePassageiros, Integer municipioCodigo) ResponseEntity~List~PrestadorConsultaResponse~~
+    }
+    class PrestadorConsultaService {
+        +buscar(String modalidade, String cidade, String estado, String tipo, Integer quantidadePassageiros, Integer municipioCodigo) List~PrestadorConsultaResponse~
+    }
+    class PrestadorConsultaRepository {
+        +buscar(String modalidade, String cidade, String estado, String tipo) List~PrestadorConsultaResponse~
+        +buscar(String modalidade, String cidade, String estado, String tipo, Integer quantidadePassageiros) List~PrestadorConsultaResponse~
+        +buscarRegional(String modalidade, String tipo, Integer quantidadePassageiros, int municipioCodigo, double raioKm) List~PrestadorConsultaResponse~
+        +existeMunicipio(int codigo) boolean
+    }
+    class PrestadorConsultaResponse {
+        <<record>>
+    }
+
+    DriverLinkingController --> PrestadorConsultaService : delega os filtros HTTP
+    PrestadorConsultaService --> PrestadorConsultaRepository : consulta com filtros validados
+    PrestadorConsultaRepository ..> PrestadorConsultaResponse : mapeia os dados
+    DriverLinkingController ..> PrestadorConsultaResponse : retorna a lista
+    note for DriverLinkingController "GET /api/prestadores/consulta"
