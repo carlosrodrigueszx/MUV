@@ -2,6 +2,7 @@ package com.muv.backend.service;
 
 import com.muv.backend.dto.PrestadorConsultaResponse;
 import com.muv.backend.repository.PrestadorConsultaRepository;
+import com.muv.backend.repository.PrestadorConsultaRepository.FotoVeiculo;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -74,6 +75,11 @@ public class PrestadorConsultaService {
 
     public List<PrestadorConsultaResponse.Municipio> listarMunicipios() {
         return repository.listarMunicipios();
+    }
+
+    public FotoVeiculo buscarFoto(long id, int posicao) {
+        return repository.buscarFoto(id, posicao)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Foto indisponível."));
     }
 
     private String normalizeOption(String value, Set<String> options, String field) {

@@ -1,6 +1,7 @@
 import type { Municipality, ProviderSearchResult } from "../provider-search/api";
 import type { TripCriteria } from "../trip-planning/criteria";
 import type { Itinerary } from "./itinerary";
+import { vehicleFeatures } from "../vehicles/vehicleFeatures.ts";
 
 type Place = { cidade: string; estado: string };
 type Coordinates = { latitude: number; longitude: number };
@@ -17,10 +18,8 @@ export type Filters = {
 };
 
 export const features: Record<Feature, string> = {
-  ar: "Ar-condicionado",
+  ...vehicleFeatures,
   verificado: "Motorista verificado",
-  pets: "Aceita pets",
-  cadeirinha: "Cadeirinha infantil",
 };
 
 export const normalize = (value: string) =>
@@ -80,14 +79,17 @@ export function proximity(regions: Place[], trip: TripCriteria, catalog: Map<str
     || ascending(a.routeDistance, b.routeDistance))[0];
 }
 
-function estimatedFuelCost(vehicle: Vehicle, itinerary?: Itinerary) {
+function estimatedEnergyCost(vehicle: Vehicle, itinerary?: Itinerary) {
   const distance = itinerary?.percurso.distanciaKm;
-  const consumption = vehicle.consumoKmLitro;
-  const pricePerLiter = vehicle.tipoCombustivel && itinerary?.precosCombustivelPorLitro?.[vehicle.tipoCombustivel];
-  if (!distance || distance <= 0 || !consumption || consumption <= 0 || !pricePerLiter || pricePerLiter <= 0) {
+  const fuel = vehicle.tipoCombustivel;
+  const consumption = fuel === "eletrico" ? vehicle.consumoKmKwh : vehicle.consumoKmLitro;
+  const unitPrice = fuel === "eletrico"
+    ? itinerary?.precoEnergiaPorKwh
+    : fuel && itinerary?.precosCombustivelPorLitro?.[fuel];
+  if (!distance || distance <= 0 || !consumption || consumption <= 0 || !unitPrice || unitPrice <= 0) {
     return undefined;
   }
-  return Math.round((distance / consumption) * pricePerLiter * 100) / 100;
+  return Math.round((distance / consumption) * unitPrice * 100) / 100;
 }
 
 export function vehicleResults(providers: ProviderSearchResult[], municipalities: Municipality[],
@@ -98,7 +100,7 @@ export function vehicleResults(providers: ProviderSearchResult[], municipalities
     return provider.veiculosDisponiveis.filter(vehicle =>
       vehicle.modalidade !== "ENCOMENDA" && vehicle.capacidadePassageiros >= trip.passengers).map(vehicle => ({
       id: `${provider.id}-${vehicle.id}`, provider, vehicle, location,
-      price: estimatedFuelCost(vehicle, itinerary),
+      price: estimatedEnergyCost(vehicle, itinerary),
       rating: vehicle.motorista?.nota ?? (provider.totalAvaliacoes ? provider.avaliacaoMedia : undefined),
     }));
   });

@@ -7,6 +7,7 @@ import com.muv.backend.repository.PrestadorRepository;
 import com.muv.backend.repository.VehicleRepository;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -14,6 +15,7 @@ import javax.imageio.ImageIO;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -34,30 +36,36 @@ public class VehicleService {
         return vehicles.findAllByProvider(providerId(email));
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VehicleResponse get(String email, long id) {
-        return vehicles.findByIdAndProvider(id, providerId(email))
-                .orElseThrow(() -> notFound());
+        return withGallery(vehicles.findByIdAndProvider(id, providerId(email))
+                .orElseThrow(VehicleService::notFound));
     }
 
     @Transactional
     public VehicleResponse create(String email, VehicleRequest request) {
         long providerId = providerId(email);
         VehicleValues values = values(request);
-        Photo photo = decodePhoto(request.photo());
+        List<Photo> gallery = decodeGallery(request.photos());
+        Photo photo = request.photos() == null ? decodePhoto(request.photo()) : firstPhoto(gallery);
+        VehicleResponse created;
         try {
-            return vehicles.insert(providerId, request, values.plate(), values.modality(),
+            created = vehicles.insert(providerId, request, values.plate(), values.modality(),
                     values.passengerCapacity(), values.cargoCapacity(),
                     photo == null ? null : photo.bytes(), photo == null ? null : photo.contentType());
         } catch (DataIntegrityViolationException exception) {
             throw duplicatePlate(exception);
         }
+        insertAdditionalPhotos(created.id(), gallery);
+        return gallery.isEmpty() ? created : created.withPhotos(request.photos());
     }
 
     @Transactional
     public VehicleResponse update(String email, long id, VehicleRequest request) {
         long providerId = providerId(email);
         VehicleValues values = values(request);
-        Photo photo = decodePhoto(request.photo());
+        List<Photo> gallery = decodeGallery(request.photos());
+        Photo photo = request.photos() == null ? decodePhoto(request.photo()) : firstPhoto(gallery);
         String currentModality = vehicles.findModalityByIdAndProvider(id, providerId)
                 .orElseThrow(VehicleService::notFound);
         if ("AMBOS".equals(currentModality) && "carga".equals(request.type())) {
@@ -69,9 +77,43 @@ public class VehicleService {
                     photo == null ? null : photo.bytes(), photo == null ? null : photo.contentType())) {
                 throw notFound();
             }
-            return get(email, id);
         } catch (DataIntegrityViolationException exception) {
             throw duplicatePlate(exception);
+        }
+        if (request.photos() != null) {
+            vehicles.clearAdditionalPhotos(id);
+            insertAdditionalPhotos(id, gallery);
+        }
+        return get(email, id);
+    }
+
+    private VehicleResponse withGallery(VehicleResponse vehicle) {
+        var additional = vehicles.findAdditionalPhotos(vehicle.id());
+        if (additional.isEmpty()) return vehicle;
+        var photos = new ArrayList<String>();
+        if (vehicle.photo() != null) photos.add(vehicle.photo());
+        photos.addAll(additional);
+        return vehicle.withPhotos(photos);
+    }
+
+    private static List<Photo> decodeGallery(List<String> photos) {
+        if (photos == null) return List.of();
+        if (photos.size() > 8) throw invalidPhoto("Adicione até 8 fotos.");
+        return photos.stream().map(value -> {
+            var photo = decodePhoto(value);
+            if (photo == null) throw invalidPhoto("Arquivo de foto inválido.");
+            return photo;
+        }).toList();
+    }
+
+    private static Photo firstPhoto(List<Photo> photos) {
+        return photos.isEmpty() ? null : photos.getFirst();
+    }
+
+    private void insertAdditionalPhotos(long id, List<Photo> photos) {
+        for (int index = 1; index < photos.size(); index++) {
+            var photo = photos.get(index);
+            vehicles.insertAdditionalPhoto(id, index + 1, photo.bytes(), photo.contentType());
         }
     }
 

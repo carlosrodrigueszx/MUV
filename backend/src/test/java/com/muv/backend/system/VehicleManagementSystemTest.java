@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.openqa.selenium.support.ui.ExpectedConditions.visibilityOfElementLocated;
 
-import com.muv.backend.config.SeleniumConfig;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -18,6 +17,7 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.support.ui.Select;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import javax.imageio.ImageIO;
 import org.springframework.beans.factory.ObjectProvider;
@@ -60,18 +60,38 @@ class VehicleManagementSystemTest {
             wait.until(visibilityOfElementLocated(By.xpath("//h1[normalize-space()='Gestão de veículos']")));
 
             driver.findElement(By.xpath("//button[contains(., 'Cadastrar veículo')]")).click();
-            wait.until(visibilityOfElementLocated(By.id("vehicle-brand"))).sendKeys("RF004 E2E");
-            driver.findElement(By.id("vehicle-model")).sendKeys("Teste Selenium");
+            var brand = new Select(wait.until(visibilityOfElementLocated(By.id("vehicle-brand"))));
+            var model = driver.findElement(By.id("vehicle-model"));
+            assertTrue(!model.isEnabled());
+            brand.selectByVisibleText("Chevrolet");
+            new Select(model).selectByVisibleText("Spin");
+            brand.selectByVisibleText("BYD");
+            assertEquals("", new Select(model).getFirstSelectedOption().getDomProperty("value"));
+            assertTrue(new Select(model).getOptions().stream().noneMatch(option -> "Spin".equals(option.getText())));
+            new Select(model).selectByVisibleText("Dolphin");
             driver.findElement(By.id("vehicle-year")).clear();
             driver.findElement(By.id("vehicle-year")).sendKeys("2025");
             driver.findElement(By.id("vehicle-plate")).sendKeys(plate);
-            driver.findElement(By.id("vehicle-color")).sendKeys("Azul");
+            new Select(driver.findElement(By.id("vehicle-color"))).selectByVisibleText("Azul");
             driver.findElement(By.id("vehicle-capacity")).clear();
             driver.findElement(By.id("vehicle-capacity")).sendKeys("15");
-            driver.findElement(By.id("vehicle-average-consumption")).sendKeys("8.5");
+            new Select(driver.findElement(By.id("vehicle-fuel"))).selectByVisibleText("Elétrico");
+            wait.until(visibilityOfElementLocated(By.xpath("//label[contains(., 'km/kWh')]")));
+            driver.findElement(By.id("vehicle-average-consumption")).sendKeys("6.25");
             Path photoFile = createDemoVehicleImage();
-            driver.findElement(By.id("vehicle-photo")).sendKeys(photoFile.toAbsolutePath().toString());
-            wait.until(visibilityOfElementLocated(By.cssSelector("img[alt^='Foto do veículo']")));
+            Path secondPhoto = createDemoVehicleImage();
+            try {
+                driver.findElement(By.id("vehicle-photo")).sendKeys(
+                        photoFile.toAbsolutePath() + "\n" + secondPhoto.toAbsolutePath());
+                wait.until(visibilityOfElementLocated(By.cssSelector("img[alt='Foto 2 do veículo']")));
+            } finally {
+                Files.deleteIfExists(photoFile);
+                Files.deleteIfExists(secondPhoto);
+            }
+            var pets = By.cssSelector("input[name='vehicle-features'][value='pets']");
+            var smoking = By.cssSelector("input[name='vehicle-features'][value='fumar']");
+            driver.findElement(pets).click();
+            driver.findElement(smoking).click();
             driver.findElement(By.id("vehicle-description")).sendKeys("Registro sistêmico RF004");
             driver.findElement(By.xpath("//button[normalize-space()='Cadastrar veículo']")).click();
 
@@ -81,9 +101,11 @@ class VehicleManagementSystemTest {
                       AND id_prestador = (SELECT id FROM usuario WHERE lower(email) = lower(?))
                     """, Long.class, plate, email);
             assertTrue(vehicleId != null, "A criação via tela precisa persistir no banco de teste.");
-            assertEquals(0, new java.math.BigDecimal("8.5").compareTo(jdbc.queryForObject(
-                    "SELECT consumo_medio_km_litro FROM veiculo WHERE id = ?", java.math.BigDecimal.class, vehicleId)),
-                    "O consumo médio preenchido na tela precisa ser persistido.");
+            assertEquals(0, new java.math.BigDecimal("6.25").compareTo(jdbc.queryForObject(
+                    "SELECT consumo_medio_km_kwh FROM veiculo WHERE id = ?", java.math.BigDecimal.class, vehicleId)),
+                    "O consumo elétrico preenchido na tela precisa ser persistido.");
+            assertEquals(1, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM veiculo_foto_adicional WHERE id_veiculo = ?", Integer.class, vehicleId));
             assertEquals("image/png", jdbc.queryForObject(
                     "SELECT foto_tipo FROM veiculo WHERE id = ?", String.class, vehicleId),
                     "A foto enviada pela tela precisa ser persistida.");
@@ -95,10 +117,14 @@ class VehicleManagementSystemTest {
                     ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES));
 
             driver.findElement(By.xpath("//article[contains(., '" + plate + "')]//button[contains(., 'Editar veículo')]")).click();
-            wait.until(visibilityOfElementLocated(By.id("vehicle-color")));
-            var color = driver.findElement(By.id("vehicle-color"));
-            color.clear();
-            color.sendKeys("Verde");
+            wait.until(visibilityOfElementLocated(By.cssSelector("img[alt='Foto 2 do veículo']")));
+            assertTrue(driver.findElement(pets).isSelected());
+            assertTrue(driver.findElement(smoking).isSelected());
+            driver.findElement(smoking).click();
+            driver.findElement(By.cssSelector("button[aria-label='Remover foto 2']")).click();
+            assertEquals("BYD", new Select(driver.findElement(By.id("vehicle-brand"))).getFirstSelectedOption().getText());
+            assertEquals("Dolphin", new Select(driver.findElement(By.id("vehicle-model"))).getFirstSelectedOption().getText());
+            new Select(driver.findElement(By.id("vehicle-color"))).selectByVisibleText("Verde");
             driver.findElement(By.xpath("//button[normalize-space()='Salvar alterações']")).click();
             wait.until(visibilityOfElementLocated(By.xpath("//article[contains(., 'Verde') and contains(., '" + plate + "')]")));
 
@@ -106,6 +132,19 @@ class VehicleManagementSystemTest {
                     String.class, vehicleId);
             assertEquals("Verde", persistedColor,
                     "A edição enviada pela interface precisa persistir no banco de teste.");
+            assertEquals(0, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM veiculo_foto_adicional WHERE id_veiculo = ?", Integer.class, vehicleId));
+            assertEquals("{pets}", jdbc.queryForObject(
+                    "SELECT comodidades::text FROM veiculo WHERE id = ?", String.class, vehicleId));
+            jdbc.update("UPDATE veiculo SET marca = 'Marca antiga', modelo = 'Modelo antigo', cor = 'Verde metálico' WHERE id = ?",
+                    vehicleId);
+            driver.findElement(By.xpath("//article[contains(., '" + plate + "')]//button[contains(., 'Editar veículo')]")).click();
+            var savedBrand = new Select(wait.until(visibilityOfElementLocated(By.id("vehicle-brand"))));
+            assertEquals("Marca antiga", savedBrand.getFirstSelectedOption().getDomProperty("value"));
+            assertEquals("Modelo antigo", new Select(driver.findElement(By.id("vehicle-model")))
+                    .getFirstSelectedOption().getDomProperty("value"));
+            assertEquals("Verde metálico", new Select(driver.findElement(By.id("vehicle-color")))
+                    .getFirstSelectedOption().getDomProperty("value"));
             success = true;
         } catch (RuntimeException | AssertionError failure) {
             saveScreenshot(driver);
@@ -130,8 +169,7 @@ class VehicleManagementSystemTest {
     }
 
     private Path createDemoVehicleImage() throws IOException {
-        Path imagePath = Path.of("target", "rf004-demo-vehicle.png");
-        Files.createDirectories(imagePath.getParent());
+        Path imagePath = Files.createTempFile("rf004-demo-vehicle-", ".png");
         BufferedImage image = new BufferedImage(640, 360, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = image.createGraphics();
         graphics.setColor(new Color(225, 239, 234));

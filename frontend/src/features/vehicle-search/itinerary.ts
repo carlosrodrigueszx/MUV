@@ -6,7 +6,8 @@ import { enderecoApi, type Endereco } from "../trip-planning/endereco.ts";
 
 export type Itinerary = {
   estimativa: Estimativa;
-  precosCombustivelPorLitro?: Partial<Record<FuelType, number>>;
+  precosCombustivelPorLitro?: Partial<Record<Exclude<FuelType, "eletrico">, number>>;
+  precoEnergiaPorKwh?: number;
   percurso: Rota & { distanciaKm: number | null; segundosPorTrecho: Array<number | null> };
 };
 
