@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Base64;
+import java.util.List;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -93,6 +94,39 @@ class VehicleServiceIntegrationTest {
         VehicleResponse updated = service.update(email, saved.id(),
                 request("passageiros", "JKL0M12", "16", "Van atualizada"));
         assertThat(updated.photo()).isEqualTo(photo);
+    }
+
+    @Test
+    void persistsElectricConsumptionAndReplacesTheOrderedGallery() throws IOException {
+        String cover = samplePhoto();
+        String interior = samplePhoto(0xffffff);
+        var request = new VehicleRequest("BYD", "Dolphin", 2024, "SUV4A67", "Branco",
+                "passageiros", BigDecimal.valueOf(4), null, null, "", "eletrico",
+                new BigDecimal("6.25"), List.of(cover, interior), List.of("ar", "pets", "ar", "bagageiro", "wifi", "usb"));
+        var created = service.create(email, request);
+        var recovered = service.get(email, created.id());
+        assertThat(recovered.fuelType()).isEqualTo("eletrico");
+        assertThat(recovered.averageConsumptionKmPerLiter()).isNull();
+        assertThat(recovered.averageConsumptionKmPerKwh()).isEqualByComparingTo("6.25");
+        assertThat(recovered.photo()).isEqualTo(cover);
+        assertThat(recovered.photos()).containsExactly(cover, interior);
+        assertThat(recovered.features()).containsExactly("ar", "pets", "bagageiro", "wifi", "usb");
+
+        var updated = service.update(email, created.id(),
+                new VehicleRequest("BYD", "Dolphin", 2024, "SUV4A67", "Branco",
+                        "passageiros", BigDecimal.valueOf(4), null, null, "", "eletrico",
+                        new BigDecimal("6.25"), List.of(interior), null));
+        assertThat(updated.photo()).isEqualTo(interior);
+        assertThat(updated.features()).containsExactly("ar", "pets", "bagageiro", "wifi", "usb");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM veiculo_foto_adicional WHERE id_veiculo = ?",
+                Integer.class, created.id())).isZero();
+
+        var withoutPhotos = service.update(email, created.id(),
+                new VehicleRequest("BYD", "Dolphin", 2024, "SUV4A67", "Branco",
+                        "passageiros", BigDecimal.valueOf(4), null, null, "", "eletrico",
+                        new BigDecimal("6.25"), List.of(), List.of()));
+        assertThat(withoutPhotos.photo()).isNull();
+        assertThat(withoutPhotos.features()).isEmpty();
     }
 
     @Test
@@ -183,7 +217,12 @@ class VehicleServiceIntegrationTest {
     }
 
     private static String samplePhoto() throws IOException {
+        return samplePhoto(0);
+    }
+
+    private static String samplePhoto(int rgb) throws IOException {
         BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+        image.setRGB(0, 0, rgb);
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         ImageIO.write(image, "png", output);
         return "data:image/png;base64," + Base64.getEncoder().encodeToString(output.toByteArray());

@@ -1,3 +1,4 @@
+import type { VehicleFeature } from "../vehicles/vehicleFeatures";
 export type FreightModality = "PESSOA" | "ENCOMENDA";
 export type ProviderType = "EMPRESA" | "AUTONOMO";
 
@@ -34,9 +35,10 @@ export interface ProviderSearchResult {
     ano: number;
     cor?: string;
     fotos?: string[];
-    tipoCombustivel?: "gasolina" | "diesel" | null;
+    tipoCombustivel?: "gasolina" | "diesel" | "eletrico" | null;
     consumoKmLitro?: number | null;
-    comodidades?: Array<"ar" | "verificado" | "pets" | "cadeirinha">;
+    consumoKmKwh?: number | null;
+    comodidades?: Array<VehicleFeature | "verificado">;
     motorista?: { nome: string; nota?: number; viagens?: number; foto?: string; descricao?: string };
     termos?: string[];
     combustivelEPedagiosInclusos?: boolean;

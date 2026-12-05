@@ -78,9 +78,11 @@ export function VehicleList({ vehicles, onEdit }: VehicleListProps) {
             </p>
             <p>
               <strong className="text-[#1d2d32]">Consumo médio:</strong>{" "}
-              {vehicle.averageConsumptionKmPerLiter == null
-                ? "Não informado"
-                : `${vehicle.averageConsumptionKmPerLiter} km/L`}
+              {vehicle.fuelType === "eletrico"
+                ? `${vehicle.averageConsumptionKmPerKwh ?? "—"} km/kWh`
+                : vehicle.averageConsumptionKmPerLiter == null
+                  ? "Não informado"
+                  : `${vehicle.averageConsumptionKmPerLiter} km/L`}
             </p>
           </div>
 

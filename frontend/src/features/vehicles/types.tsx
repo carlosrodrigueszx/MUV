@@ -1,5 +1,6 @@
+import type { VehicleFeature } from "./vehicleFeatures";
 
-export type FuelType = "gasolina" | "diesel";
+export type FuelType = "gasolina" | "diesel" | "eletrico";
 
 export type VehicleType = "passageiros" | "carga";
 
@@ -13,10 +14,13 @@ export interface Vehicle {
   color: string;
   capacity: number;
   averageConsumptionKmPerLiter: number | null;
+  averageConsumptionKmPerKwh?: number | null;
   fuelType?: FuelType | null;
   description: string;
+  features?: VehicleFeature[];
   status: "ativo" | "inativo";
   photo?: string | null;
+  photos?: string[] | null;
 }
 
 export interface NewVehiclePayload {
@@ -27,8 +31,10 @@ export interface NewVehiclePayload {
   plate: string;
   color: string;
   capacity: number;
-  averageConsumptionKmPerLiter: number;
+  averageConsumptionKmPerLiter: number | null;
+  averageConsumptionKmPerKwh?: number | null;
   fuelType?: FuelType | null;
   description: string;
-  photo: File | null;
+  features: VehicleFeature[];
+  photos: string[];
 }

@@ -63,6 +63,18 @@ class VehicleControllerTest {
     }
 
     @Test
+    void rejectsDriverVerificationAsAVehicleFeature() throws Exception {
+        mvc.perform(post("/api/veiculos").principal(() -> "provider@example.test")
+                        .contentType("application/json")
+                        .content("""
+                                {"brand":"Marca","model":"Modelo","year":2024,"plate":"ABC1D23",
+                                 "color":"Branco","type":"passageiros","capacity":4,
+                                 "averageConsumptionKmPerLiter":8.5,"features":["verificado"]}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void createsVehicle() throws Exception {
         when(service.create(org.mockito.ArgumentMatchers.eq("provider@example.test"),
                 org.mockito.ArgumentMatchers.any())).thenReturn(vehicle());
@@ -77,6 +89,18 @@ class VehicleControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.type").value("passageiros"))
                 .andExpect(jsonPath("$.averageConsumptionKmPerLiter").value(8.5));
+    }
+
+    @Test
+    void rejectsElectricVehicleWithConsumptionInLiters() throws Exception {
+        mvc.perform(post("/api/veiculos").principal(() -> "provider@example.test")
+                        .contentType("application/json")
+                        .content("""
+                                {"brand":"BYD","model":"Dolphin","year":2024,"plate":"ABC1D23",
+                                 "color":"Branco","type":"passageiros","capacity":4,
+                                 "fuelType":"eletrico","averageConsumptionKmPerLiter":8.5}
+                                """))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

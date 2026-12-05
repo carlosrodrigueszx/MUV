@@ -27,7 +27,7 @@ class EnvioSolicitacaoControllerTest {
         var estimativas = mock(EstimativaFreteService.class);
         var cotacoes = mock(CotacaoCombustivelService.class);
         var mvc = MockMvcBuilders.standaloneSetup(
-                new EnvioSolicitacaoController(solicitacoes, estimativas, percursos, cotacoes, 7)).build();
+                new EnvioSolicitacaoController(solicitacoes, estimativas, percursos, cotacoes, 7, BigDecimal.ONE)).build();
         var distancia = new BigDecimal("196");
         var estimativa = new EstimativaFreteService.Estimativa(distancia, null, null, null, null,
                 null, null, null, new BigDecimal("680"), null, null, null);
@@ -53,7 +53,8 @@ class EnvioSolicitacaoControllerTest {
                 .andExpect(jsonPath("$.percurso.distanciaKm").value(196))
                 .andExpect(jsonPath("$.percurso.segundosPorTrecho[0]").value(13200))
                 .andExpect(jsonPath("$.estimativa.valorEstimado").value(680))
-                .andExpect(jsonPath("$.precosCombustivelPorLitro.diesel").value(7.23));
+                .andExpect(jsonPath("$.precosCombustivelPorLitro.diesel").value(7.23))
+                .andExpect(jsonPath("$.precoEnergiaPorKwh").value(1));
         verify(solicitacoes).consultarEnvioPessoa("cliente", null);
 
         mvc.perform(post(rota).param("estimativa", "")

@@ -49,6 +49,16 @@ test("aplica distância, preço, avaliação e comodidades antes de destacar o m
   assert.equal(bestForGroup(eligible.filter(result => result.price == null)), undefined);
 });
 
+test("filtra permissão para fumar junto das outras características selecionadas", () => {
+  const matches = vehicleResults([
+    provider(1, "Fortaleza", 10, 5, 6, ["pets", "fumar", "wifi"]),
+    provider(2, "Fortaleza", 10, 5, 6, ["pets"]),
+    provider(3, "Fortaleza", 10, 5, 6, ["fumar", "wifi"]),
+  ], [], trip, itinerary);
+
+  assert.deepEqual(keys(filterResults(matches, { features: ["pets", "fumar", "wifi"] })), ["1-1"]);
+});
+
 test("calcula com a cotação do combustível de cada veículo", () => {
   const diesel = provider(1, "Fortaleza", 10);
   const gasolina = provider(2, "Fortaleza", 10);
@@ -56,6 +66,16 @@ test("calcula com a cotação do combustível de cada veículo", () => {
   const quotes = { percurso: { distanciaKm: 100 }, precosCombustivelPorLitro: { diesel: 7.23, gasolina: 6.88 } };
 
   assert.deepEqual(vehicleResults([diesel, gasolina], [], trip, quotes).map(result => result.price), [72.3, 68.8]);
+});
+
+test("calcula a recarga em kWh sem depender de cotação por litro", () => {
+  const electric = provider(1, "Fortaleza", null);
+  Object.assign(electric.veiculosDisponiveis[0], { tipoCombustivel: "eletrico", consumoKmKwh: 6 });
+  const route = { percurso: { distanciaKm: 100 } };
+  const [withQuote] = vehicleResults([electric], [], trip, { ...route, precoEnergiaPorKwh: 1 });
+  const [withoutQuote] = vehicleResults([electric], [], trip, route);
+  assert.equal(withQuote.price, 16.67);
+  assert.equal(withoutQuote.price, undefined);
 });
 
 test("deixa a estimativa indisponível sem consumo, cotação ou trajeto", () => {

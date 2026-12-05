@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { LuArrowUpDown, LuBadgeCheck, LuCarFront, LuChevronDown, LuHeart, LuRoute } from "react-icons/lu";
+import { LuArrowUpDown, LuBadgeCheck, LuCarFront, LuChevronDown, LuHeart, LuImage, LuRoute, LuUsers } from "react-icons/lu";
 import { useDismissDetails } from "../../components/ui/useDismissDetails";
 import { getSession, type Session } from "../auth/api";
 import { AccountNavbar } from "../freight-history/components/AccountNavbar";
@@ -11,6 +11,7 @@ import { ReviewItinerary } from "../trip-planning/ReviewItinerary";
 import { readTripDraft } from "../trip-planning/draft";
 import { formatarEndereco } from "../trip-planning/endereco";
 import type { TripCriteria, TripNavigationState } from "../trip-planning/criteria";
+import { vehicleFeatureIcons } from "../vehicles/vehicleFeatureIcons";
 import ClientePrestadores from "../../pages/ClientePrestadores";
 import { ConsultaItinerarioHttpAdapter, type ConsultaItinerario, type Itinerary } from "./itinerary";
 import { features, prepararResultadosVeiculos, type Feature, type Filters,
@@ -274,7 +275,7 @@ function ResultCard({ result, best, state, routeLoading }: {
   return <article className={`${card} grid gap-3 p-4 ${best ? "ring-2 ring-inset ring-[#17695b]" : ""}`}>
     {best && <p className={`${pill} w-fit`}>Menor custo de combustível</p>}
     <div className="grid gap-3 sm:grid-cols-[minmax(110px,170px)_minmax(0,1fr)]">
-      <VehiclePhoto src={vehicle.fotos?.[0]} alt={model(vehicle)} className="h-32" />
+      <VehiclePhoto src={vehicle.fotos?.[0]} alt={model(vehicle)} className="h-32 object-cover" />
       <div className="grid content-start gap-1">
         <h3 className="font-bold">{model(vehicle)}</h3>
         <p className={muted}>{passengers(vehicle.capacidadePassageiros)}
@@ -293,7 +294,7 @@ function ResultCard({ result, best, state, routeLoading }: {
       </div>
     </div>
     <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#dbe4e5] pt-3">
-      <div><p className="text-xs text-[#536970]">Combustível estimado · ida</p>
+      <div><p className="text-xs text-[#536970]">{vehicle.tipoCombustivel === "eletrico" ? "Recarga estimada · ida" : "Combustível estimado · ida"}</p>
         <p className={price == null ? "font-semibold" : "text-2xl font-bold"}>{routeLoading ? "Calculando…" : money(price)}</p></div>
       <Link className={best ? primary : button} to={`${resultsPath}?veiculo=${result.id}`} state={state}
         aria-label={`Ver detalhes de ${model(vehicle)}`}>Ver detalhes</Link>
@@ -304,7 +305,7 @@ function ResultCard({ result, best, state, routeLoading }: {
 function VehiclePhoto({ src, alt, className }: { src?: string; alt: string; className: string }) {
   const [failed, setFailed] = useState(false);
   return src && !failed
-    ? <img className={`w-full rounded-xl object-cover ${className}`} src={src} alt={alt} onError={() => setFailed(true)} />
+    ? <img className={`w-full rounded-xl ${className}`} src={src} alt={alt} onError={() => setFailed(true)} />
     : <div className={`grid place-content-center justify-items-center gap-2 rounded-xl bg-[#e5efec] text-[#17695b] ${className}`}>
       <LuCarFront size={30} /><span className="text-xs">Foto indisponível</span>
     </div>;
@@ -342,6 +343,32 @@ function RouteSummary({ trip, itinerary, loading }: { trip: TripCriteria; itiner
   </aside>;
 }
 
+function VehicleGallery({ photos, name, onClose }: {
+  photos: string[]; name: string; onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+  }, []);
+
+  return (
+    <dialog ref={dialog} aria-labelledby={title} onClose={onClose}
+      className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-5xl overflow-auto rounded-2xl border border-[#dbe4e5] bg-[#f4f7f8] p-5 text-[#1d2d32] shadow-xl backdrop:bg-slate-950/50 sm:p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 id={title} className="text-xl font-bold">Fotos do veículo</h2>
+        <button type="button" className={button} onClick={() => dialog.current?.close()}>Fechar</button>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {photos.map((src, index) => <VehiclePhoto key={index} src={src}
+          alt={`${name} · Foto ${index + 1}`} className="h-60 object-contain bg-[#e5efec]" />)}
+      </div>
+    </dialog>
+  );
+}
+
 function VehicleDetails({ result, state, accountId, itinerary, routeLoading, routeError }: {
   result: VehicleResult; state: TripNavigationState & { trip: TripCriteria }; accountId: number;
   itinerary?: Itinerary; routeLoading: boolean; routeError: string;
@@ -353,7 +380,12 @@ function VehicleDetails({ result, state, accountId, itinerary, routeLoading, rou
     try { return localStorage.getItem(storageKey) === "true"; } catch { return false; }
   });
   const [saveError, setSaveError] = useState("");
-  const photos = vehicle.fotos?.slice(0, 3) ?? [];
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const photos = vehicle.fotos ?? [];
+  const highlights = (["bagageiro", "ar", "cadeirinha", "wifi", "usb"] as const)
+    .filter(feature => vehicle.comodidades?.includes(feature));
+  const serviceFeatures = (["pets", "fumar"] as const)
+    .filter(feature => vehicle.comodidades?.includes(feature));
   return <>
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div>
@@ -373,33 +405,69 @@ function VehicleDetails({ result, state, accountId, itinerary, routeLoading, rou
         {saveError && <p role="alert" className="text-sm text-red-700">{saveError}</p>}
       </div>
     </header>
-    <div className={`grid gap-4 ${photos.length > 1 ? "md:grid-cols-[2fr_1fr]" : ""}`}>
-      <VehiclePhoto src={photos[0]} alt={model(vehicle)} className="h-52 md:h-[295px]" />
-      {photos.length > 1 && <div className="grid grid-cols-2 gap-4 md:grid-cols-1">
-        {photos.slice(1).map((src, index) => <VehiclePhoto key={index} src={src}
-          alt={`${model(vehicle)} · Foto ${index + 2}`} className="h-[139px]" />)}
-      </div>}
-    </div>
+    <section aria-label="Fotos do veículo" className="space-y-2">
+      <div className={`grid gap-4 ${photos.length > 1 ? "md:grid-cols-[2fr_1fr]" : ""}`}>
+        <VehiclePhoto src={photos[0]} alt={`${model(vehicle)} · Foto 1`} className="h-52 object-cover md:h-[295px]" />
+        {photos.length > 1 && (
+          <div className={`grid gap-4 ${photos.length > 2 ? "grid-cols-2 md:grid-cols-1" : ""}`}>
+            {photos.slice(1, 3).map((src, index) => <VehiclePhoto key={index} src={src}
+              alt={`${model(vehicle)} · Foto ${index + 2}`}
+              className={photos.length > 2 ? "h-[139px] object-cover" : "h-52 object-cover md:h-[295px]"} />)}
+          </div>
+        )}
+      </div>
+      {photos.length > 3 && (
+        <div className="flex justify-end">
+          <button type="button" aria-haspopup="dialog" onClick={() => setGalleryOpen(true)}
+            className={`${actionLink} inline-flex min-h-9 items-center gap-2 rounded-md px-2 text-sm font-semibold`}>
+            <LuImage size={16} aria-hidden /> Ver mais fotos
+          </button>
+        </div>
+      )}
+      {galleryOpen && <VehicleGallery photos={photos} name={model(vehicle)} onClose={() => setGalleryOpen(false)} />}
+    </section>
     <div className="grid items-start gap-6 lg:grid-cols-[2fr_minmax(340px,1fr)]">
       <div className="grid gap-5">
         <section className={`${card} flex gap-4 p-6`}>
           {vehicle.motorista?.foto && <img className="size-16 rounded-full object-cover" src={vehicle.motorista.foto} alt="" />}
           <div>
-            <h2 className="text-xl font-bold">{vehicle.motorista?.nome ?? provider.nome}</h2>
+            <h2 className="flex items-center gap-2 text-xl font-bold">
+              {vehicle.motorista?.nome ?? provider.nome}
+              {vehicle.comodidades?.includes("verificado") && (
+                <LuBadgeCheck title="Motorista verificado" className="shrink-0 text-[#17695b]" />
+              )}
+            </h2>
             <p className={muted}>{vehicle.motorista ? "Motorista do veículo" : "Prestador do serviço"}</p>
             {rating != null && <p className={muted}>★ {rating.toLocaleString("pt-BR")}
               {vehicle.motorista?.viagens != null && ` · ${vehicle.motorista.viagens} viagens`}</p>}
             {vehicle.motorista?.descricao && <p className={`mt-2 ${muted}`}>{vehicle.motorista.descricao}</p>}
           </div>
         </section>
-        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[passengers(vehicle.capacidadePassageiros), ...(vehicle.comodidades ?? []).map(feature => features[feature])]
-            .map(label => <li key={label} className={`${card} p-4 text-sm font-semibold`}>{label}</li>)}
+        <ul aria-label="Características do veículo" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <li className={`${card} grid content-start gap-2 p-4 text-xs font-semibold shadow-sm`}>
+            <LuUsers size={20} className="text-[#17695b]" aria-hidden />
+            {passengers(vehicle.capacidadePassageiros)}
+          </li>
+          {highlights.map(feature => {
+            const Icon = vehicleFeatureIcons[feature];
+            return (
+              <li key={feature} className={`${card} grid content-start gap-2 p-4 text-xs font-semibold shadow-sm`}>
+                <Icon size={20} className="text-[#17695b]" aria-hidden />
+                {feature === "cadeirinha" ? "Cadeirinha a combinar" : features[feature]}
+              </li>
+            );
+          })}
         </ul>
-        {(vehicle.termos?.length || vehicle.combustivelEPedagiosInclusos) && <section className={`${card} p-6`}>
+        {!!(vehicle.termos?.length || vehicle.combustivelEPedagiosInclusos || serviceFeatures.length) && <section className={`${card} p-6`}>
           <h2 className="text-lg font-bold">Tudo combinado antes de sair</h2>
           <ul className={`mt-3 list-disc space-y-2 pl-5 ${muted}`}>
             {vehicle.combustivelEPedagiosInclusos && <li>Combustível e pedágios inclusos no valor</li>}
+            {serviceFeatures.map(feature => {
+              const Icon = vehicleFeatureIcons[feature];
+              return <li key={feature} className="flex items-center gap-2">
+                <Icon size={16} className="text-[#17695b]" aria-hidden /> {features[feature]}
+              </li>;
+            })}
             {vehicle.termos?.map(term => <li key={term}>{term}</li>)}
           </ul>
         </section>}
@@ -407,7 +475,7 @@ function VehicleDetails({ result, state, accountId, itinerary, routeLoading, rou
       <section className={`${card} grid gap-4 p-5 md:p-6`}>
         <ReviewItinerary state={state} />
         <dl className="grid gap-2 border-y border-[#dbe4e5] py-4 text-sm">
-          <div className="flex justify-between gap-2"><dt>Combustível estimado · ida</dt><dd>{routeLoading && price == null ? "Calculando…" : money(price)}</dd></div>
+          <div className="flex justify-between gap-2"><dt>{vehicle.tipoCombustivel === "eletrico" ? "Recarga estimada · ida" : "Combustível estimado · ida"}</dt><dd>{routeLoading && price == null ? "Calculando…" : money(price)}</dd></div>
           {vehicle.combustivelEPedagiosInclusos && <div className="flex justify-between gap-2"><dt>Combustível e pedágios</dt><dd>Inclusos</dd></div>}
         </dl>
         {routeError && <p className={muted}>{routeError}</p>}

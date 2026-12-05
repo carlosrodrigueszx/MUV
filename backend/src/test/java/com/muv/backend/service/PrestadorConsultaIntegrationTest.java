@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -49,6 +50,7 @@ class PrestadorConsultaIntegrationTest {
 
     @Test
     void filtersByPersonModalityAndReturnsOnlyApprovedCompatibleActiveVehicles() {
+        jdbc.update("UPDATE veiculo SET comodidades = ARRAY['pets', 'fumar'] WHERE id = 991001");
         List<PrestadorConsultaResponse> results = service.buscar("PESSOA", null, null, null);
 
         assertThat(results).extracting(PrestadorConsultaResponse::id).containsExactly(991001L);
@@ -60,6 +62,38 @@ class PrestadorConsultaIntegrationTest {
         assertThat(results.getFirst().veiculosDisponiveis())
                 .extracting(PrestadorConsultaResponse.Veiculo::modelo)
                 .containsExactly("Micro-ônibus Ativo Teste");
+        assertThat(results.getFirst().veiculosDisponiveis().getFirst().comodidades())
+                .containsExactly("pets", "fumar");
+    }
+
+    @Test
+    void returnsUploadedPhotosInOrderAndOnlyServesPhotosOfSearchableVehicles() throws Exception {
+        byte[] png = java.util.Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/uJ0AAAAASUVORK5CYII=");
+        jdbc.update("UPDATE veiculo SET foto = ?, foto_tipo = 'image/png' WHERE id IN (991001, 991011, 991002)", png);
+        for (int position : List.of(2, 3, 4)) {
+            jdbc.update("""
+                    INSERT INTO veiculo_foto_adicional (id_veiculo, posicao, foto, foto_tipo)
+                    VALUES (991001, ?, ?, 'image/png')
+                    """, position, png);
+        }
+
+        String route = "/api/prestadores/consulta";
+        String gallery = route + "/veiculos/991001/fotos/";
+        String fotos = "$[0].veiculosDisponiveis[0].fotos";
+        mvc.perform(get(route).param("modalidade", "PESSOA"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(fotos + "[0]").value(gallery + "1"))
+                .andExpect(jsonPath(fotos + "[1]").value(gallery + "2"))
+                .andExpect(jsonPath(fotos + "[2]").value(gallery + "3"))
+                .andExpect(jsonPath(fotos + "[3]").value(gallery + "4"))
+                .andExpect(jsonPath(fotos + "[4]").doesNotExist());
+        mvc.perform(get(gallery + "4")).andExpect(status().isOk())
+                .andExpect(content().contentType("image/png")).andExpect(content().bytes(png));
+        mvc.perform(get(gallery + "1")).andExpect(status().isOk()).andExpect(content().bytes(png));
+        mvc.perform(get(gallery + "5")).andExpect(status().isNotFound());
+        mvc.perform(get(route + "/veiculos/991011/fotos/1")).andExpect(status().isNotFound());
+        mvc.perform(get(route + "/veiculos/991002/fotos/1")).andExpect(status().isNotFound());
     }
 
     @Test
