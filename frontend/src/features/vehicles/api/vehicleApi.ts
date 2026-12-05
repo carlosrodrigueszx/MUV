@@ -19,7 +19,7 @@ interface CsrfResponse {
 const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "")
   .replace(/\/+$/, "");
 
-async function vehiclePayload(payload: NewVehiclePayload) {
+function vehiclePayload(payload: NewVehiclePayload) {
   return {
     type: payload.type,
     brand: payload.brand,
@@ -30,25 +30,15 @@ async function vehiclePayload(payload: NewVehiclePayload) {
     capacity: payload.capacity,
     fuelType: payload.fuelType ?? null,
     averageConsumptionKmPerLiter: payload.averageConsumptionKmPerLiter,
-    photo: payload.photo ? await readPhoto(payload.photo) : null,
+    averageConsumptionKmPerKwh: payload.averageConsumptionKmPerKwh ?? null,
+    photos: payload.photos,
     description: payload.description,
+    features: payload.features,
   };
 }
 
 function toVehicle(vehicle: VehicleResponse): Vehicle {
   return { ...vehicle, id: String(vehicle.id), photo: vehicle.photo ?? null };
-}
-
-function readPhoto(file: File): Promise<string> {
-  if (file.size > 1_048_576) {
-    return Promise.reject(new Error("A foto deve ter no máximo 1 MB."));
-  }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Não foi possível ler a foto."));
-    reader.readAsDataURL(file);
-  });
 }
 
 async function responseError(response: Response): Promise<Error> {
@@ -70,7 +60,7 @@ async function responseError(response: Response): Promise<Error> {
   if (response.status === 403) {
     return new Error("A API recusou a operação (HTTP 403). Entre novamente e tente cadastrar.");
   }
-  return new Error(`Não foi possível concluir a operação (HTTP \${response.status}).`);
+  return new Error(`Não foi possível concluir a operação (HTTP ${response.status}).`);
 }
 
 async function csrf(): Promise<CsrfResponse> {
@@ -107,7 +97,7 @@ export function createVehicleApi(): VehicleApi {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json", [token.headerName]: token.token },
-        body: JSON.stringify(await vehiclePayload(payload)),
+        body: JSON.stringify(vehiclePayload(payload)),
       });
       if (!response.ok) throw await responseError(response);
       return toVehicle(await response.json() as VehicleResponse);
@@ -119,7 +109,7 @@ export function createVehicleApi(): VehicleApi {
         method: "PUT",
         credentials: "include",
         headers: { "Content-Type": "application/json", [token.headerName]: token.token },
-        body: JSON.stringify(await vehiclePayload(payload)),
+        body: JSON.stringify(vehiclePayload(payload)),
       });
       if (!response.ok) throw await responseError(response);
       return toVehicle(await response.json() as VehicleResponse);

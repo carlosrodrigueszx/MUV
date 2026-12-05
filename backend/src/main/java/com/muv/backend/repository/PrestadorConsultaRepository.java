@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.beans.factory.annotation.Value;
@@ -48,6 +49,32 @@ public class PrestadorConsultaRepository {
     public List<Municipio> listarMunicipios() {
         return db.sql("SELECT codigo_ibge, nome, uf, latitude, longitude FROM municipio ORDER BY uf, nome, codigo_ibge")
                 .query((rs, row) -> new Municipio(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getDouble(4), rs.getDouble(5))).list();
+    }
+
+    public record FotoVeiculo(byte[] conteudo, String tipo) {}
+
+    public Optional<FotoVeiculo> buscarFoto(long id, int posicao) {
+        return db.sql(ModalidadesDemonstracao.aplicar("""
+                SELECT f.foto, f.foto_tipo
+                FROM veiculo v
+                JOIN LATERAL (
+                    SELECT v.foto, v.foto_tipo WHERE :posicao = 1
+                    UNION ALL
+                    SELECT a.foto, a.foto_tipo FROM veiculo_foto_adicional a
+                    WHERE a.id_veiculo = v.id AND a.posicao = :posicao
+                ) f ON f.foto IS NOT NULL AND f.foto_tipo IN ('image/png', 'image/jpeg', 'image/gif')
+                WHERE v.id = :id AND v.ativo
+                  AND (EXISTS (SELECT 1 FROM prestador_empresa pe WHERE pe.id = v.id_prestador)
+                    OR EXISTS (SELECT 1 FROM prestador_autonomo pa WHERE pa.id = v.id_prestador))
+                  AND EXISTS (
+                    SELECT 1 FROM autorizacao_modalidade am
+                    WHERE am.id_prestador = v.id_prestador AND am.status = 'APROVADO'
+                      AND v.modalidade IN (am.modalidade, 'AMBOS')
+                  )
+                """, dispensarVerificacao))
+                .param("id", id).param("posicao", posicao)
+                .query((rs, row) -> new FotoVeiculo(rs.getBytes("foto"), rs.getString("foto_tipo")))
+                .optional();
     }
 
     private List<PrestadorConsultaResponse> consultar(String modalidade, String cidade, String estado,
@@ -89,7 +116,17 @@ public class PrestadorConsultaRepository {
                        v.modalidade AS modalidade_veiculo,
                        v.capacidade_passageiros,
                        v.capacidade_carga_kg, v.cor, v.tipo_combustivel, v.consumo_medio_km_litro,
-                       ARRAY(SELECT f.url FROM foto_veiculo f WHERE f.id_veiculo = v.id ORDER BY f.id) AS fotos
+                       v.consumo_medio_km_kwh, v.comodidades,
+                       ARRAY(
+                           SELECT '/api/prestadores/consulta/veiculos/' || v.id || '/fotos/' || f.posicao
+                           FROM (
+                               SELECT 1 AS posicao WHERE v.foto IS NOT NULL
+                               UNION ALL
+                               SELECT a.posicao FROM veiculo_foto_adicional a WHERE a.id_veiculo = v.id
+                           ) f ORDER BY f.posicao
+                       ) || ARRAY(
+                           SELECT f.url FROM foto_veiculo f WHERE f.id_veiculo = v.id ORDER BY f.id
+                       ) AS fotos
                 """);
         if (regional) {
             sql.append(", c.codigo_ibge, c.nome AS municipio, c.uf, c.direta");
@@ -184,6 +221,8 @@ public class PrestadorConsultaRepository {
                 List.of((String[]) rs.getArray("fotos").getArray()),
                 rs.getString("tipo_combustivel"),
                 rs.getBigDecimal("consumo_medio_km_litro"),
+                rs.getBigDecimal("consumo_medio_km_kwh"),
+                List.of((String[]) rs.getArray("comodidades").getArray()),
                 rs.getBigDecimal("avaliacao_media"),
                 rs.getInt("total_avaliacoes"),
                 regional ? new Cobertura(rs.getBoolean("direta") ? "DIRETA" : "PROXIMA",
@@ -195,7 +234,7 @@ public class PrestadorConsultaRepository {
             if (row.cidade() != null) provider.regioes.add(new Regiao(row.cidade(), row.estado()));
             provider.veiculos.add(new Veiculo(row.veiculoId(), row.marca(), row.modelo(), row.ano(),
                     row.modalidadeVeiculo(), row.capacidadePassageiros(), row.capacidadeCargaKg(), row.cor(),
-                    row.fotos(), row.tipoCombustivel(), row.consumoKmLitro()));
+                    row.fotos(), row.tipoCombustivel(), row.consumoKmLitro(), row.consumoKmKwh(), row.comodidades()));
         });
 
         return providers.values().stream().map(ProviderAccumulator::toResponse).toList();
@@ -219,6 +258,8 @@ public class PrestadorConsultaRepository {
             List<String> fotos,
             String tipoCombustivel,
             java.math.BigDecimal consumoKmLitro,
+            java.math.BigDecimal consumoKmKwh,
+            List<String> comodidades,
             java.math.BigDecimal avaliacaoMedia,
             int totalAvaliacoes,
             Cobertura cobertura) {}

@@ -1,6 +1,7 @@
 import type { Municipality, ProviderSearchResult } from "../provider-search/api";
 import type { TripCriteria } from "../trip-planning/criteria";
 import type { Itinerary } from "./itinerary";
+import { vehicleFeatures } from "../vehicles/vehicleFeatures.ts";
 
 type Place = { cidade: string; estado: string };
 type Coordinates = { latitude: number; longitude: number };
@@ -17,10 +18,8 @@ export type Filters = {
 };
 
 export const features: Record<Feature, string> = {
-  ar: "Ar-condicionado",
+  ...vehicleFeatures,
   verificado: "Motorista verificado",
-  pets: "Aceita pets",
-  cadeirinha: "Cadeirinha infantil",
 };
 
 export const normalize = (value: string) =>
@@ -80,14 +79,17 @@ export function proximity(regions: Place[], trip: TripCriteria, catalog: Map<str
     || ascending(a.routeDistance, b.routeDistance))[0];
 }
 
-function estimatedFuelCost(vehicle: Vehicle, itinerary?: Itinerary) {
+function estimatedEnergyCost(vehicle: Vehicle, itinerary?: Itinerary) {
   const distance = itinerary?.percurso.distanciaKm;
-  const consumption = vehicle.consumoKmLitro;
-  const pricePerLiter = vehicle.tipoCombustivel && itinerary?.precosCombustivelPorLitro?.[vehicle.tipoCombustivel];
-  if (!distance || distance <= 0 || !consumption || consumption <= 0 || !pricePerLiter || pricePerLiter <= 0) {
+  const fuel = vehicle.tipoCombustivel;
+  const consumption = fuel === "eletrico" ? vehicle.consumoKmKwh : vehicle.consumoKmLitro;
+  const unitPrice = fuel === "eletrico"
+    ? itinerary?.precoEnergiaPorKwh
+    : fuel && itinerary?.precosCombustivelPorLitro?.[fuel];
+  if (!distance || distance <= 0 || !consumption || consumption <= 0 || !unitPrice || unitPrice <= 0) {
     return undefined;
   }
-  return Math.round((distance / consumption) * pricePerLiter * 100) / 100;
+  return Math.round((distance / consumption) * unitPrice * 100) / 100;
 }
 
 export function vehicleResults(providers: ProviderSearchResult[], municipalities: Municipality[],
@@ -98,7 +100,7 @@ export function vehicleResults(providers: ProviderSearchResult[], municipalities
     return provider.veiculosDisponiveis.filter(vehicle =>
       vehicle.modalidade !== "ENCOMENDA" && vehicle.capacidadePassageiros >= trip.passengers).map(vehicle => ({
       id: `${provider.id}-${vehicle.id}`, provider, vehicle, location,
-      price: estimatedFuelCost(vehicle, itinerary),
+      price: estimatedEnergyCost(vehicle, itinerary),
       rating: vehicle.motorista?.nota ?? (provider.totalAvaliacoes ? provider.avaliacaoMedia : undefined),
     }));
   });
@@ -124,15 +126,44 @@ export function filterResults(results: VehicleResult[], filters: Filters) {
     && filters.features.every(feature => vehicle.comodidades?.includes(feature)));
 }
 
+type ComparadorVeiculo = (a: VehicleResult, b: VehicleResult) => number;
+
+const comparadores: Record<Sort, ComparadorVeiculo> = {
+  recommended,
+  distance: (a, b) => ascending(a.location?.distance, b.location?.distance) || recommended(a, b),
+  price: (a, b) => ascending(a.price, b.price) || recommended(a, b),
+  rating: (a, b) => ratingOrder(a.rating, b.rating) || recommended(a, b),
+};
+
 export function sortResults(results: VehicleResult[], sort: Sort) {
-  return [...results].sort((a, b) => {
-    const order = sort === "distance" ? ascending(a.location?.distance, b.location?.distance)
-      : sort === "price" ? ascending(a.price, b.price)
-      : sort === "rating" ? ratingOrder(a.rating, b.rating) : 0;
-    return order || recommended(a, b);
-  });
+  return [...results].sort(comparadores[sort]);
 }
 
 export function bestForGroup(results: VehicleResult[]) {
   return sortResults(results.filter(result => result.price != null), "price")[0]?.id;
+}
+
+interface ConsultaResultadosVeiculos {
+  providers: ProviderSearchResult[];
+  municipalities: Municipality[];
+  trip: TripCriteria;
+  itinerary?: Itinerary;
+  filters: Filters;
+  sort: Sort;
+  visibleCount: number;
+  selectedId: string | null;
+}
+
+export function prepararResultadosVeiculos({
+  providers, municipalities, trip, itinerary, filters, sort, visibleCount, selectedId,
+}: ConsultaResultadosVeiculos) {
+  const results = vehicleResults(providers, municipalities, trip, itinerary);
+  const filtered = filterResults(results, filters);
+  return {
+    results,
+    filteredCount: filtered.length,
+    best: bestForGroup(filtered),
+    visible: sortResults(filtered, sort).slice(0, visibleCount),
+    selected: results.find(result => result.id === selectedId),
+  };
 }

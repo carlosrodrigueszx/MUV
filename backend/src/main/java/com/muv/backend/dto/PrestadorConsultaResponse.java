@@ -34,5 +34,15 @@ public record PrestadorConsultaResponse(
             String cor,
             List<String> fotos,
             String tipoCombustivel,
-            BigDecimal consumoKmLitro) {}
+            BigDecimal consumoKmLitro,
+            BigDecimal consumoKmKwh,
+            List<String> comodidades) {
+
+        public Veiculo(Long id, String marca, String modelo, int ano, String modalidade,
+                int capacidadePassageiros, BigDecimal capacidadeCargaKg, String cor,
+                List<String> fotos, String tipoCombustivel, BigDecimal consumoKmLitro) {
+            this(id, marca, modelo, ano, modalidade, capacidadePassageiros, capacidadeCargaKg,
+                    cor, fotos, tipoCombustivel, consumoKmLitro, null, List.of());
+        }
+    }
 }

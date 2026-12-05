@@ -28,15 +28,18 @@ public class EnvioSolicitacaoController {
 
     private final CotacaoCombustivelService cotacoes;
     private final int validadeCotacaoDias;
+    private final BigDecimal precoEnergiaPorKwh;
 
     public EnvioSolicitacaoController(EnvioSolicitacaoService service, EstimativaFreteService estimativas,
             PercursoService percursos, CotacaoCombustivelService cotacoes,
-            @Value("${muv.estimativa.combustivel-api-validade-dias:7}") int validadeCotacaoDias) {
+            @Value("${muv.estimativa.combustivel-api-validade-dias:7}") int validadeCotacaoDias,
+            @Value("${muv.estimativa.energia-preco-kwh:1.00}") BigDecimal precoEnergiaPorKwh) {
         this.service = service;
         this.estimativas = estimativas;
         this.percursos = percursos;
         this.cotacoes = cotacoes;
         this.validadeCotacaoDias = validadeCotacaoDias;
+        this.precoEnergiaPorKwh = precoEnergiaPorKwh;
     }
 
     @PostMapping(params = {"estimativa", "!percurso"})
@@ -53,11 +56,12 @@ public class EnvioSolicitacaoController {
         String uf = itinerario.origem().estado();
         var precos = percurso.distanciaKm() == null || percurso.distanciaKm().signum() <= 0
                 ? Map.<String, BigDecimal>of() : cotacoes.precosVigentesPorCombustivel(uf, validadeCotacaoDias);
-        return new ConsultaItinerario(percurso, estimativas.calcular("PESSOA", percurso.distanciaKm(), uf), precos);
+        return new ConsultaItinerario(percurso, estimativas.calcular("PESSOA", percurso.distanciaKm(), uf),
+                precos, precoEnergiaPorKwh);
     }
 
     public record ConsultaItinerario(PercursoService.Percurso percurso, EstimativaFreteService.Estimativa estimativa,
-            Map<String, BigDecimal> precosCombustivelPorLitro) {}
+            Map<String, BigDecimal> precosCombustivelPorLitro, BigDecimal precoEnergiaPorKwh) {}
 
     @PostMapping(params = "!estimativa")
     @ResponseStatus(HttpStatus.CREATED)

@@ -13,7 +13,9 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.slf4j.Logger;
@@ -59,6 +61,16 @@ public class DriverLinkingController {
     @GetMapping("/consulta/municipios")
     public List<PrestadorConsultaResponse.Municipio> listarMunicipios() {
         return prestadorConsultaService.listarMunicipios();
+    }
+
+    @GetMapping("/consulta/veiculos/{id}/fotos/{posicao}")
+    public ResponseEntity<byte[]> buscarFotoVeiculo(@PathVariable long id, @PathVariable int posicao) {
+        var foto = prestadorConsultaService.buscarFoto(id, posicao);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .contentType(MediaType.parseMediaType(foto.tipo()))
+                .body(foto.conteudo());
     }
 
     @GetMapping("/motoristas/perfil")
