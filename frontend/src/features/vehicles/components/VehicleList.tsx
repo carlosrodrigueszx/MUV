@@ -89,7 +89,7 @@ export function VehicleList({ vehicles, onEdit }: VehicleListProps) {
           <button
             type="button"
             onClick={() => onEdit(vehicle)}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-[#17695b] px-4 py-2.5 text-sm font-semibold text-[#17695b] transition-colors hover:bg-[#e5f2ee]"
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-[#17695b] px-4 py-2.5 text-sm font-semibold text-[#17695b] transition-colors enabled:hover:cursor-pointer hover:bg-[#e5f2ee]"
           >
             <LuPencil size={16} />
             Editar veículo
