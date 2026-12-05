@@ -63,6 +63,9 @@ class TransicaoFreteIntegrationTest {
 
     @BeforeEach
     void restaurarFreteEmExecucao() {
+        db.sql("DELETE FROM historico_execucao_frete WHERE solicitacao_alteracao_id IN "
+                + "(SELECT id FROM solicitacao_alteracao_acordo WHERE id_frete IN (910061, 910063))").update();
+        db.sql("DELETE FROM solicitacao_alteracao_acordo WHERE id_frete IN (910061, 910063)").update();
         db.sql("DELETE FROM rf010_recibo_ocorrencia WHERE frete_id = 910061").update();
         db.sql("DELETE FROM rf010_recibo_encerramento WHERE frete_id = 910061").update();
         db.sql("DELETE FROM rf010_recibo_retomada WHERE frete_id = 910061").update();
@@ -72,7 +75,7 @@ class TransicaoFreteIntegrationTest {
         db.sql("DELETE FROM historico_execucao_frete WHERE frete_id = 910061").update();
         db.sql("""
                 UPDATE frete SET status = 'PRONTO_INICIO', revisao_designacao = 1, motorista_atual_id = 910011,
-                    veiculo_atual_id = 910021, data_hora_conclusao = NULL,
+                    veiculo_atual_id = 910021, condicoes_atuais = 'Pessoas', data_hora_conclusao = NULL,
                     responsavel_registro_conclusao_id = NULL WHERE id = 910061
                 """).update();
         db.sql("DELETE FROM rf010_recibo_ocorrencia WHERE frete_id = 910063").update();
@@ -85,6 +88,7 @@ class TransicaoFreteIntegrationTest {
         db.sql("ALTER SEQUENCE historico_execucao_frete_id_seq RESTART WITH 910075").update();
         db.sql("""
                 UPDATE frete SET status = 'EM_EXECUCAO', motorista_atual_id = 910011, revisao_designacao = 1,
+                    condicoes_atuais = 'Encomenda',
                     data_hora_conclusao = NULL, responsavel_registro_conclusao_id = NULL,
                     nome_destinatario = NULL, cpf_destinatario = NULL, identificacao_recebedor = NULL WHERE id = 910063
                 """).update();
@@ -1004,6 +1008,185 @@ class TransicaoFreteIntegrationTest {
                  "interrupcaoId":%d,"descricao":"Relato","data":"2000-01-02","horario":"09:40",
                  "localOcorrencia":"Ponto de parada"}
                 """.formatted(UUID.randomUUID(), interrupcao);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void recusaAcordoVigenteSemEscritasMesmoComRecursoPropostoInelegivel(boolean inicio) throws Exception {
+        var motorista = entrar("atual");
+        var empresa = entrar("empresa");
+        var cliente = entrar("cliente");
+        var execucao = prepararExecucaoComAcordo(inicio, motorista);
+        conferirElegibilidadeAcordo(execucao, motorista, false, true);
+        long acordo = abrirAcordo(execucao, empresa);
+        conferirElegibilidadeAcordo(execucao, motorista, true, false);
+        conferirElegibilidadeAcordo(execucao, empresa, true, false);
+        String antes = snapshotAcordoExecucao(execucao);
+        var recusada = enviarComando(execucao.rota(), motorista, execucao.comando(), 409);
+        assertThat(json.readTree(recusada.getResponse().getContentAsString()).get("detail").asString())
+                .contains("Há uma alteração de acordo pendente.");
+        assertThat(snapshotAcordoExecucao(execucao)).isEqualTo(antes);
+
+        db.sql("UPDATE solicitacao_alteracao_acordo SET novo_veiculo_id = :veiculo WHERE id = :id")
+                .param("veiculo", inicio ? 910022 : 910021).param("id", acordo).update();
+        enviarComando(respostaAcordo(execucao, acordo), cliente, "{\"aceitar\":true}", 422);
+        conferirElegibilidadeAcordo(execucao, motorista, true, false);
+        antes = snapshotAcordoExecucao(execucao);
+        enviarComando(execucao.rota(), motorista, execucao.comando(), 409);
+        assertThat(snapshotAcordoExecucao(execucao)).isEqualTo(antes);
+        if (!inicio) {
+            enviarComando(ROTA + "/ocorrencias", empresa, ocorrenciaInterrompida(910075), 200);
+            enviarComando(ENCERRAMENTO, motorista, dadosEncerramento(UUID.randomUUID(), 910075, true, false), 200);
+            conferirElegibilidadeAcordo(execucao, motorista, false, false);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,true", "true,false", "false,true", "false,false"})
+    void aberturaDeAcordoDisputaBloqueioComInicioOuRetomada(boolean inicio, boolean acordoPrimeiro)
+            throws Exception {
+        var motorista = entrar("atual");
+        var empresa = entrar("empresa");
+        var execucao = prepararExecucaoComAcordo(inicio, motorista);
+        if (acordoPrimeiro) {
+            disputarAcordo(execucao, false, () -> abrirAcordo(execucao, empresa),
+                    () -> enviarComando(execucao.rota(), motorista, execucao.comando(), 409));
+            conferirElegibilidadeAcordo(execucao, motorista, true, false);
+        } else {
+            disputarAcordo(execucao, false, () -> enviarComando(execucao.rota(), motorista, execucao.comando(), 200),
+                    () -> enviarComando(rotaAbertura(execucao), empresa, dadosAbertura(), 409));
+            conferirElegibilidadeAcordo(execucao, motorista, false, false);
+        }
+        assertThat(db.sql("SELECT count(*) FROM solicitacao_alteracao_acordo WHERE id_frete = :id")
+                .param("id", execucao.frete()).query(Integer.class).single()).isEqualTo(acordoPrimeiro ? 1 : 0);
+        assertThat(db.sql("SELECT count(*) FROM " + execucao.tabelaRecibo() + " WHERE frete_id = :id")
+                .param("id", execucao.frete()).query(Integer.class).single()).isEqualTo(acordoPrimeiro ? 0 : 1);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,true,true", "true,true,false", "true,false,true", "true,false,false",
+                "false,true,true", "false,true,false", "false,false,true", "false,false,false"})
+    void resolucaoConcorrenteReavaliaPendenciaERevisao(
+            boolean inicio, boolean aceita, boolean resolucaoPrimeiro) throws Exception {
+        var motorista = entrar("atual");
+        var empresa = entrar("empresa");
+        var cliente = entrar("cliente");
+        var execucao = prepararExecucaoComAcordo(inicio, motorista);
+        long acordo = abrirAcordo(execucao, empresa);
+        String resposta = "{\"aceitar\":" + aceita + "}";
+        testarResolucaoConcorrente(execucao, motorista, cliente, acordo, resposta, aceita, resolucaoPrimeiro);
+        conferirElegibilidadeAcordo(execucao, motorista, false, aceita || !resolucaoPrimeiro);
+        if (aceita || !resolucaoPrimeiro) {
+            String atualizado = aceita
+                    ? execucao.comando().replace("\"revisaoDesignacao\":1", "\"revisaoDesignacao\":2")
+                    : execucao.comando();
+            enviarComando(execucao.rota(), motorista, atualizado, 200);
+        }
+    }
+
+    private void testarResolucaoConcorrente(ExecucaoAcordo execucao, Sessao motorista, Sessao cliente,
+            long acordo, String resposta, boolean aceita, boolean resolucaoPrimeiro) throws Exception {
+        java.util.concurrent.Callable<?> resolver = () ->
+                enviarComando(respostaAcordo(execucao, acordo), cliente, resposta, 200);
+        java.util.concurrent.Callable<?> executar = () -> enviarComando(execucao.rota(), motorista,
+                execucao.comando(), resolucaoPrimeiro && !aceita ? 200 : 409);
+        disputarAcordo(execucao, !resolucaoPrimeiro,
+                resolucaoPrimeiro ? resolver : executar, resolucaoPrimeiro ? executar : resolver);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void acordoObsoletoNaoBloqueiaEReenvioRecuperaReciboMesmoComNovaPendencia(boolean inicio) throws Exception {
+        var motorista = entrar("atual");
+        var empresa = entrar("empresa");
+        var execucao = prepararExecucaoComAcordo(inicio, motorista);
+        abrirAcordo(execucao, empresa);
+        db.sql("UPDATE frete SET revisao_designacao = 2 WHERE id = :id")
+                .param("id", execucao.frete()).update();
+        conferirElegibilidadeAcordo(execucao, motorista, false, true);
+        enviarComando(execucao.rota(), motorista, execucao.comando(), 409);
+        String atualizado = execucao.comando().replace("\"revisaoDesignacao\":1", "\"revisaoDesignacao\":2");
+        String recibo = enviarComando(execucao.rota(), motorista, atualizado, 200).getResponse().getContentAsString();
+        enviarComando(execucao.get() + "/interrupcoes", motorista, dados(UUID.randomUUID(),
+                json.readTree(recibo).get("eventoId").asLong())
+                .replace("\"revisaoDesignacao\":1", "\"revisaoDesignacao\":2"), 200);
+        // O acordo obsoleto ocupa a chave única do RF009. Resolve-o antes de abrir outro.
+        long anterior = db.sql("SELECT id FROM solicitacao_alteracao_acordo WHERE id_frete = :id")
+                .param("id", execucao.frete()).query(Long.class).single();
+        enviarComando(respostaAcordo(execucao, anterior), entrar("cliente"), "{\"aceitar\":false}", 200);
+        enviarComando(rotaAbertura(execucao), empresa, dadosAbertura().replace("\"revisao\":1", "\"revisao\":2"), 200);
+        String antes = snapshotAcordoExecucao(execucao);
+        assertThat(enviarComando(execucao.rota(), motorista, atualizado, 200).getResponse().getContentAsString())
+                .isEqualTo(recibo);
+        assertThat(snapshotAcordoExecucao(execucao)).isEqualTo(antes);
+    }
+
+    private record ExecucaoAcordo(long frete, String get, String rota, String comando, String acao, String tabelaRecibo) {}
+
+    private ExecucaoAcordo prepararExecucaoComAcordo(boolean inicio, Sessao motorista) throws Exception {
+        if (inicio) return new ExecucaoAcordo(910061, PESSOAS, INICIO, dadosInicio(), "INICIO", "rf010_recibo_inicio");
+        enviar(motorista, dados(UUID.randomUUID()), 200);
+        return new ExecucaoAcordo(910063, ROTA, RETOMADA, dadosRetomada(UUID.randomUUID(), 910075, true),
+                "RETOMADA", "rf010_recibo_retomada");
+    }
+
+    private void conferirElegibilidadeAcordo(ExecucaoAcordo execucao, Sessao sessao, boolean pendente, boolean elegivel)
+            throws Exception {
+        var resposta = mvc.perform(get(execucao.get()).session(sessao.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.acordoPendenteAplicavel").value(pendente)).andReturn();
+        var acoes = json.readTree(resposta.getResponse().getContentAsString()).get("acoesElegiveis");
+        assertThat(acoes.toString().contains("\"" + execucao.acao() + "\"")).isEqualTo(elegivel);
+    }
+
+    private long abrirAcordo(ExecucaoAcordo execucao, Sessao empresa) throws Exception {
+        var resposta = enviarComando(rotaAbertura(execucao), empresa, dadosAbertura(), 200);
+        return json.readTree(resposta.getResponse().getContentAsString()).get("solicitacaoAcordoId").asLong();
+    }
+
+    private String rotaAbertura(ExecucaoAcordo execucao) {
+        return "/api/prestador/fretes/" + execucao.frete() + "/substituicoes";
+    }
+
+    private String dadosAbertura() {
+        return """
+                {"justificativa":"Proposta de teste", "novasCondicoes":"Condição proposta", "revisao":1}
+                """;
+    }
+
+    private String respostaAcordo(ExecucaoAcordo execucao, long acordo) {
+        return "/api/cliente/fretes/" + execucao.frete() + "/acordos/" + acordo + "/resposta";
+    }
+
+    private String snapshotAcordoExecucao(ExecucaoAcordo execucao) {
+        return db.sql("""
+                SELECT json_build_array(to_jsonb(f),
+                    (SELECT count(*) FROM historico_execucao_frete WHERE frete_id = f.id),
+                    (SELECT count(*) FROM notificacao WHERE frete_id = f.id),
+                    (SELECT count(*) FROM %s WHERE frete_id = f.id))::text
+                FROM frete f WHERE f.id = :id
+                """.formatted(execucao.tabelaRecibo())).param("id", execucao.frete()).query(String.class).single();
+    }
+
+    private void disputarAcordo(ExecucaoAcordo execucao, boolean primeiraRecusada,
+            java.util.concurrent.Callable<?> primeira,
+            java.util.concurrent.Callable<?> segunda) throws Exception {
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var concorrente = new TransactionTemplate(transacoes).execute(transacao -> {
+                db.sql("SELECT id FROM frete WHERE id = :id FOR UPDATE")
+                        .param("id", execucao.frete()).query(Long.class).single();
+                var fila = executor.submit(segunda);
+                aguardarDisputaNoPostgres();
+                try {
+                    primeira.call();
+                    if (primeiraRecusada) transacao.setRollbackOnly();
+                } catch (Exception erro) {
+                    throw new AssertionError(erro);
+                }
+                return fila;
+            });
+            concorrente.get(10, TimeUnit.SECONDS);
+        }
     }
 
     private void aguardarDisputaNoPostgres() {
