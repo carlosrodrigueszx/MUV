@@ -33,6 +33,7 @@ export type Acompanhamento = {
   interrupcaoId: number | null;
   eventos: EventoExecucao[];
   acoesElegiveis: (AcaoExecucao | "CONCLUSAO")[];
+  acordoPendenteAplicavel: boolean;
   prestadorResponsavel: boolean;
   usuarioAutenticado: string;
   resumo?: {

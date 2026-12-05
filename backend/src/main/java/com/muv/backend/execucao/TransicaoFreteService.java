@@ -88,6 +88,12 @@ public class TransicaoFreteService {
                     original.estadoAnterior(), original.estadoResultante());
         }
 
+        if (acao.exigeRecursosElegiveis() && acompanhamento.temAcordoPendenteAplicavel(frete)) {
+            throw conflito(inicio
+                    ? "Há uma alteração de acordo pendente. O início da execução somente poderá ocorrer após sua resolução."
+                    : "Há uma alteração de acordo pendente. A retomada da execução somente poderá ocorrer após sua resolução.");
+        }
+
         if (comando.estadoEsperado() == null || comando.revisaoDesignacao() == null
                 || (!inicio && comando.referencia(acao) == null)
                 || (acao == Acao.OCORRENCIA && comando.cicloExecucaoId() != null && comando.interrupcaoId() != null)
@@ -106,7 +112,7 @@ public class TransicaoFreteService {
                 usaCiclo ? referencia : null, usaCiclo ? null : referencia);
         var informado = new Contexto(comando.estadoEsperado(), comando.revisaoDesignacao(),
                 comando.cicloExecucaoId(), comando.interrupcaoId());
-        boolean recursosValidos = (!inicio && acao != Acao.RETOMADA) || acompanhamento.recursosValidos(frete);
+        boolean recursosValidos = !acao.exigeRecursosElegiveis() || acompanhamento.recursosValidos(frete);
         if (!RegrasExecucao.novaConfirmacaoElegivel(acao, vinculos, vigente, informado, recursosValidos)
                 || (acao != Acao.OCORRENCIA && !repositorio.atualizarEstado(frete, acao.estadoResultante(frete.estado())))) {
             throw conflito("O frete foi atualizado ou os recursos não são elegíveis. Recarregue o acompanhamento.");

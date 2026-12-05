@@ -36,6 +36,14 @@ public final class RegrasExecucao {
             return this == OCORRENCIA || this == INTERRUPCAO;
         }
 
+        boolean exigeRecursosElegiveis() {
+            return this == INICIO || this == RETOMADA;
+        }
+
+        boolean bloqueadaPorAcordo(boolean acordoPendenteAplicavel) {
+            return acordoPendenteAplicavel && exigeRecursosElegiveis();
+        }
+
         public String estadoResultante(String estadoOrigem) {
             return this == OCORRENCIA ? estadoOrigem : estadoResultante;
         }
@@ -67,8 +75,10 @@ public final class RegrasExecucao {
         }
     }
 
-    public static List<Acao> acoesElegiveis(Vinculos vinculos, Contexto vigente, boolean recursosValidos) {
+    public static List<Acao> acoesElegiveis(
+            Vinculos vinculos, Contexto vigente, boolean recursosValidos, boolean acordoPendenteAplicavel) {
         return Arrays.stream(Acao.values())
+                .filter(acao -> !acao.bloqueadaPorAcordo(acordoPendenteAplicavel))
                 .filter(acao -> novaConfirmacaoElegivel(acao, vinculos, vigente, vigente, recursosValidos))
                 .toList();
     }
@@ -82,7 +92,7 @@ public final class RegrasExecucao {
                 || vigente.revisaoDesignacao() != informado.revisaoDesignacao()) {
             return false;
         }
-        if ((acao == Acao.INICIO || acao == Acao.RETOMADA) && !recursosValidos) {
+        if (acao.exigeRecursosElegiveis() && !recursosValidos) {
             return false;
         }
         Long referencia = vigente.referenciaPara(acao);

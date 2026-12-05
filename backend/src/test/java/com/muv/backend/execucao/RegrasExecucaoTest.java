@@ -78,9 +78,23 @@ class RegrasExecucaoTest {
         var pronto = new Contexto("PRONTO_INICIO", 1, null, null);
         var parado = new Contexto("INTERROMPIDO", 1, null, 15L);
         var legado = new Contexto("EM_EXECUCAO", 1, null, null);
-        assertThat(acoesElegiveis(motorista, pronto, false)).isEmpty();
-        assertThat(acoesElegiveis(motorista, parado, false)).containsExactly(OCORRENCIA, ENCERRAMENTO_SEM_CONCLUSAO);
-        assertThat(acoesElegiveis(motorista, legado, true)).isEmpty();
+        assertThat(acoesElegiveis(motorista, pronto, false, false)).isEmpty();
+        assertThat(acoesElegiveis(motorista, parado, false, false)).containsExactly(OCORRENCIA, ENCERRAMENTO_SEM_CONCLUSAO);
+        assertThat(acoesElegiveis(motorista, legado, true, false)).isEmpty();
+    }
+
+    @Test
+    void acordoAplicavelBloqueiaSomenteInicioERetomada() {
+        var motorista = new Vinculos(false, true);
+        var prestador = new Vinculos(true, false);
+        var pronto = new Contexto("PRONTO_INICIO", 1, null, null);
+        var parado = new Contexto("INTERROMPIDO", 1, null, 15L);
+        assertThat(acoesElegiveis(motorista, pronto, true, false)).containsExactly(INICIO);
+        assertThat(acoesElegiveis(motorista, pronto, true, true)).isEmpty();
+        assertThat(acoesElegiveis(prestador, parado, true, false))
+                .containsExactly(OCORRENCIA, RETOMADA, ENCERRAMENTO_SEM_CONCLUSAO);
+        assertThat(acoesElegiveis(prestador, parado, true, true))
+                .containsExactly(OCORRENCIA, ENCERRAMENTO_SEM_CONCLUSAO);
     }
 
     @Test

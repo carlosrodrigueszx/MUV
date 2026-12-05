@@ -175,6 +175,13 @@ function ResumoExecucao({ dados, recibo, onAcao, onConcluir, concluidoAgora }: {
     <>
       <h1 className="text-2xl font-bold">Acompanhamento da execução</h1>
       <p className="mt-2 text-[#637479]">FR-{dados.freteId} · {estados[dados.estado] ?? dados.estado}</p>
+      {dados.acordoPendenteAplicavel && (
+        <p role="status" className="mt-4 rounded-lg bg-[#fff2dd] p-4 text-[#172b35]">
+          Há uma alteração de acordo pendente. {dados.estado === "PRONTO_INICIO"
+            ? "O início da execução somente poderá ocorrer após sua resolução."
+            : "A retomada da execução somente poderá ocorrer após sua resolução."}
+        </p>
+      )}
       {recibo && <p tabIndex={-1} ref={focarAoMontar} role="status"
         className="mt-4 rounded-lg border border-[#bfd9d1] bg-[#e5f2ee] p-4 font-semibold text-[#104e43]">
         {mensagemRecibo(recibo)} Confira o registro no histórico abaixo.

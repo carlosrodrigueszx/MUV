@@ -38,7 +38,8 @@ public class ExecucaoFreteService {
     public record Acompanhamento(
             long freteId, String modalidade, String estado, long revisaoDesignacao,
             Recursos recursos, Long cicloExecucaoId, Long interrupcaoId, List<Evento> eventos,
-            List<Acao> acoesElegiveis, boolean prestadorResponsavel, String usuarioAutenticado, Resumo resumo) {}
+            List<Acao> acoesElegiveis, boolean acordoPendenteAplicavel,
+            boolean prestadorResponsavel, String usuarioAutenticado, Resumo resumo) {}
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Acompanhamento consultar(long freteId, long contaId, String nomeDaConta) {
@@ -65,11 +66,18 @@ public class ExecucaoFreteService {
         }
         var contexto = new Contexto(frete.estado(), frete.revisaoDesignacao(), ciclo, interrupcao);
         boolean exigeRecursos = "PRONTO_INICIO".equals(frete.estado()) || interrupcao != null;
-        var acoes = RegrasExecucao.acoesElegiveis(vinculos, contexto, exigeRecursos && recursosValidos(frete));
+        boolean acordoPendente = temAcordoPendenteAplicavel(frete);
+        var acoes = RegrasExecucao.acoesElegiveis(
+                vinculos, contexto, exigeRecursos && recursosValidos(frete), acordoPendente);
         var recursos = frete.motoristaId() == null || frete.veiculoId() == null
                 ? null : new Recursos(frete.motorista(), frete.veiculo(), frete.placa());
         return new Acompanhamento(frete.id(), frete.modalidade(), frete.estado(), frete.revisaoDesignacao(),
-                recursos, ciclo, interrupcao, eventos, acoes, vinculos.prestadorResponsavel(), nomeDaConta, frete.resumo());
+                recursos, ciclo, interrupcao, eventos, acoes, acordoPendente,
+                vinculos.prestadorResponsavel(), nomeDaConta, frete.resumo());
+    }
+
+    boolean temAcordoPendenteAplicavel(Frete frete) {
+        return designacoes.temAcordoPendenteAplicavel(frete.id(), frete.revisaoDesignacao());
     }
 
     boolean recursosValidos(Frete frete) {
