@@ -29,19 +29,19 @@ export function Hero() {
                   href="#como-funciona"
                   className="inline-flex items-center gap-2 bg-[#1A5344] hover:bg-[#144236] text-white text-xs sm:text-sm font-semibold px-5 py-3 rounded-lg transition-colors"
                 >
-                  Quero viajar <LuArrowRight size={15} />
+                  Quero viajar <LuArrowRight aria-hidden="true" size={15} />
                 </a>
                 <a
                   href="#motoristas"
                   className="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-xs sm:text-sm font-semibold px-5 py-3 rounded-lg transition-colors"
                 >
-                  Sou motorista <LuArrowRight size={15} />
+                  Sou motorista <LuArrowRight aria-hidden="true" size={15} />
                 </a>
               </div>
             </div>
 
             <div className="flex items-center gap-2 text-xs text-slate-500 pt-2">
-              <LuMapPin size={14} className="text-[#1A5344] flex-shrink-0" />
+              <LuMapPin aria-hidden="true" size={14} className="text-[#1A5344] flex-shrink-0" />
               <span>Fretamento com motorista. Seu grupo, seu roteiro.</span>
             </div>
           </div>
@@ -56,7 +56,7 @@ export function Hero() {
             {/* Card branco no canto inferior esquerdo da imagem */}
             <div className="absolute bottom-5 left-5 bg-white/95 backdrop-blur-xs rounded-xl p-3.5 pr-6 shadow-md border border-slate-100 flex items-center gap-3 max-w-xs">
               <div className="w-8 h-8 rounded-full bg-[#EBF2EF] text-[#1A5344] flex items-center justify-center flex-shrink-0">
-                <LuMapPin size={16} />
+                <LuMapPin aria-hidden="true" size={16} />
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-900">

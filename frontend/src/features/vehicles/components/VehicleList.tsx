@@ -11,7 +11,7 @@ export function VehicleList({ vehicles, onEdit }: VehicleListProps) {
   if (vehicles.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-[#cbd5d7] bg-white p-10 text-center">
-        <LuCarFront className="mx-auto mb-3 text-[#17695b]" size={32} />
+        <LuCarFront aria-hidden="true" className="mx-auto mb-3 text-[#17695b]" size={32} />
         <h2 className="font-semibold text-[#1d2d32]">
           Nenhum veículo cadastrado
         </h2>
@@ -39,9 +39,9 @@ export function VehicleList({ vehicles, onEdit }: VehicleListProps) {
                     className="h-full w-full object-cover"
                   />
                 ) : vehicle.type === "passageiros" ? (
-                  <LuCarFront size={23} />
+                  <LuCarFront aria-hidden="true" size={23} />
                 ) : (
-                  <LuPackage size={23} />
+                  <LuPackage aria-hidden="true" size={23} />
                 )}
               </div>
 
@@ -91,7 +91,7 @@ export function VehicleList({ vehicles, onEdit }: VehicleListProps) {
             onClick={() => onEdit(vehicle)}
             className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-[#17695b] px-4 py-2.5 text-sm font-semibold text-[#17695b] transition-colors enabled:hover:cursor-pointer hover:bg-[#e5f2ee]"
           >
-            <LuPencil size={16} />
+            <LuPencil aria-hidden="true" size={16} />
             Editar veículo
           </button>
         </article>

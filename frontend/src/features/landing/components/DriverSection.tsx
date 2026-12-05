@@ -27,7 +27,7 @@ export function DriverSection() {
             {/* Card branco sobreposto na base */}
             <div className="relative -mt-10 mx-4 sm:mx-6 bg-white rounded-xl p-4 shadow-md border border-slate-200/80 flex items-start gap-3">
               <div className="w-8 h-8 rounded-lg bg-[#EBF2EF] text-[#1A5344] flex items-center justify-center flex-shrink-0 mt-0.5">
-                <LuCarFront size={16} />
+                <LuCarFront aria-hidden="true" size={16} />
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-900">
@@ -59,7 +59,7 @@ export function DriverSection() {
             <div className="space-y-5 mb-8">
               <div className="flex items-start gap-3.5">
                 <div className="w-8 h-8 rounded-lg bg-[#EBF2EF] text-[#1A5344] flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <LuCarFront size={16} />
+                  <LuCarFront aria-hidden="true" size={16} />
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
@@ -74,7 +74,7 @@ export function DriverSection() {
 
               <div className="flex items-start gap-3.5">
                 <div className="w-8 h-8 rounded-lg bg-[#EBF2EF] text-[#1A5344] flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <LuMapPinned size={16} />
+                  <LuMapPinned aria-hidden="true" size={16} />
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
@@ -89,7 +89,7 @@ export function DriverSection() {
 
               <div className="flex items-start gap-3.5">
                 <div className="w-8 h-8 rounded-lg bg-[#EBF2EF] text-[#1A5344] flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <LuHandshake size={16} />
+                  <LuHandshake aria-hidden="true" size={16} />
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
@@ -107,7 +107,7 @@ export function DriverSection() {
               to="/entrar"
               className="inline-flex items-center gap-2 bg-[#1A5344] hover:bg-[#144236] text-white text-xs sm:text-sm font-semibold px-5 py-3 rounded-lg transition-colors"
             >
-              Quero divulgar meu serviço <LuArrowRight size={15} />
+              Quero divulgar meu serviço <LuArrowRight aria-hidden="true" size={15} />
             </Link>
           </div>
         </div>

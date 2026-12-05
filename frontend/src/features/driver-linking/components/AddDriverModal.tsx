@@ -232,10 +232,10 @@ function AddDriverModalContent({
           className="flex h-[140px] w-[140px] shrink-0 flex-col items-center justify-center gap-3 overflow-hidden rounded-full border border-[#dfe7e8] bg-[#d9d9d9] text-[#6d6d6d] transition-colors hover:bg-[#d0d0d0]"
         >
           {photoPreview ? (
-            <img src={photoPreview} alt="Foto do motorista" className="h-full w-full object-cover" />
+            <img src={photoPreview} alt="Prévia da foto do motorista" className="h-full w-full object-cover" />
           ) : (
             <>
-              <LuUpload size={48} strokeWidth={1.5} className="text-[#4d4d4d]" />
+              <LuUpload aria-hidden="true" size={48} strokeWidth={1.5} className="text-[#4d4d4d]" />
               <span className="text-[14px] leading-[17px] font-semibold">Adicionar Foto</span>
             </>
           )}
