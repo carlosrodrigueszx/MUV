@@ -4,7 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { LuBell, LuChevronRight, LuClipboardList, LuHeadset, LuRoute } from "react-icons/lu";
 import { Avatar } from "../ui/Avatar";
-import { driverNavItems, providerNavItems, type ProviderNavItem } from "./providerNav";
+import { autonomousPortal, portalDestination, portalForAccountPath, portalForPath, professionalPortals, type ProfessionalPortal } from "../../features/auth/portals";
+import { autonomousNavItems, driverNavItems, providerNavItems, type ProviderNavItem } from "./providerNav";
 
 interface ProviderLayoutProps {
   children: ReactNode;
@@ -25,7 +26,7 @@ interface ProviderLayoutProps {
   portalLabel?: string;
   areaLabel?: string;
   currentSession?: Session;
-  activePortal?: "/prestador" | "/motorista" | "/admin/prestadores";
+  activePortal?: ProfessionalPortal | "/admin/prestadores";
 }
 
 export function ProviderLayout({
@@ -39,24 +40,28 @@ export function ProviderLayout({
   isOnline = false,
   onOnlineChange,
   navBadges = {},
-  navItems = providerNavItems,
-  supportHref = "#",
+  navItems,
+  supportHref,
   passengerPortalHref = "/cliente/planejar-viagem",
   portalLabel = "PORTAL DO PRESTADOR",
   areaLabel = "Área do prestador",
   currentSession,
   activePortal,
 }: ProviderLayoutProps) {
-  const { pathname, hash } = useLocation();
-  const portalHome = activePortal ?? (pathname === "/motorista" || pathname.startsWith("/motorista/")
-    ? "/motorista" : "/prestador");
+  const { pathname } = useLocation();
   const [loadedSession, setSession] = useState<Session | null | undefined>(readRecentSession);
   const session = currentSession ?? loadedSession;
   const reuseSession = currentSession !== undefined;
-  const companyPortal = session?.empresa && portalLabel === "PORTAL DO PRESTADOR";
+  const routePortal = session ? portalForAccountPath(session, pathname) : portalForPath(pathname);
+  const preferredPortal = session && !routePortal ? portalDestination(session, pathname) : undefined;
+  const preferredProfessional = professionalPortals.find(item => item.path === preferredPortal)?.path;
+  const portalHome = activePortal ?? (routePortal === "/cliente/planejar-viagem" ? undefined : routePortal)
+    ?? (portalLabel === "PORTAL DO MOTORISTA" ? "/motorista" : preferredProfessional ?? "/prestador");
+  const portal = professionalPortals.find(item => item.path === portalHome);
+  const companyPortal = portalHome === "/prestador";
   const inDriverPortal = portalHome === "/motorista";
   const inAdminPortal = portalHome === "/admin/prestadores";
-  const displayPortalLabel = inDriverPortal ? "PORTAL DO MOTORISTA" : companyPortal ? "PORTAL DA EMPRESA" : portalLabel;
+  const displayPortalLabel = portal ? portal.label : portalLabel;
 
   useEffect(() => {
     if (currentSession) return;
@@ -70,22 +75,17 @@ export function ProviderLayout({
   }, [currentSession]);
 
   const providerId = session?.prestador ? session.id : undefined;
-  const requestPath = providerId && !inAdminPortal && (!inDriverPortal || !session?.empresa)
+  const requestPath = providerId && (companyPortal || portalHome === autonomousPortal)
     ? `${portalHome}/solicitacoes` : undefined;
   const [requestCount, setRequestCount] = useState(0);
-  const areaHome = portalLabel === "PORTAL DO MOTORISTA" ? "/motorista" : portalHome;
-  const autonomous = inDriverPortal && session?.prestador && !session.empresa;
-  const portalNav = (inDriverPortal ? driverNavItems : navItems).map(item => {
-    if (autonomous && item.key === "requests") return { ...item, to: "/motorista/solicitacoes" };
-    if (autonomous && item.key === "vehicles") return { ...item, to: "/motorista/veiculos", label: "Veículos" };
-    return item;
-  });
+  const areaHome = portalHome;
+  const portalNav = navItems ?? (portalHome === autonomousPortal ? autonomousNavItems
+    : inDriverPortal ? driverNavItems : providerNavItems);
   const section = portalNav.find(item => item.key === activeNavKey);
   const sectionPath = section?.to;
   const parentSection = sectionPath && sectionPath !== areaHome && pathname.startsWith(sectionPath + "/")
     ? section : undefined;
   const breadcrumbLink = "cursor-pointer rounded-sm hover:text-[#17695b] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
-  const compactDriverBreadcrumb = activePortal === "/motorista" && !requestPath;
 
 
   useEffect(() => {
@@ -137,11 +137,11 @@ export function ProviderLayout({
           </span>
         </Link>
 
-        <span className="hidden w-fit rounded-full bg-[#eff3f4] px-2.5 py-[5px] text-[11px] leading-4 font-semibold text-[#637479] md:inline-flex">
+        <span className="inline-flex w-fit rounded-full bg-[#eff3f4] px-2.5 py-[5px] text-[11px] leading-4 font-semibold text-[#637479] ">
           {displayPortalLabel}
         </span>
 
-        <nav aria-label={displayPortalLabel} className="flex gap-[7px] overflow-x-auto pb-1 md:flex-col md:overflow-visible md:pb-0">
+        <nav aria-label={displayPortalLabel} className="grid grid-cols-2 gap-[7px] sm:grid-cols-3 md:flex md:flex-col">
           {portalNav.map(({ key, label, to, icon: Icon }) => {
             if (!to) {
               return (
@@ -152,18 +152,14 @@ export function ProviderLayout({
                 </span>
               );
             }
-            const anchorNav = portalHome === "/motorista" && activeNavKey === "overview"
-              ? driverNavItems.find((item) => hash && item.to === portalHome + hash)
-              : undefined;
-            const currentKey = anchorNav?.key ?? activeNavKey;
-            const active = key === currentKey;
+            const active = key === activeNavKey;
             const badge = key === "requests" && requestPath ? requestCount : navBadges[key];
             return (
               <Link
                 key={key}
                 to={to}
-                aria-current={active ? (anchorNav ? "location" : "page") : undefined}
-                className={`flex h-[46px] shrink-0 items-center gap-3 rounded-[10px] px-[13px] text-[13px] leading-[19px] font-medium transition-colors ${
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-[46px] min-w-0 items-center gap-2 rounded-[10px] px-2 py-2 text-[13px] leading-[19px] font-medium transition-colors md:gap-3 md:px-[13px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#17695b] ${
                   active
                     ? "bg-[#e5f2ee] text-[#17695b]"
                     : "text-[#637479] hover:bg-[#f5f7f8]"
@@ -181,7 +177,7 @@ export function ProviderLayout({
           })}
         </nav>
 
-        <div className="hidden flex-col gap-2.5 rounded-xl bg-[#f5f7f8] p-[15px] md:flex">
+        {supportHref && <div className="hidden flex-col gap-2.5 rounded-xl bg-[#f5f7f8] p-[15px] md:flex">
           <LuHeadset size={20} className="text-[#17695b]" />
           <p className="text-[13px] leading-[19px] font-semibold text-[#1d2d32]">
             Conte com a gente
@@ -195,7 +191,7 @@ export function ProviderLayout({
           >
             Falar com o suporte ↗
           </a>
-        </div>
+        </div>}
 
         <div className="hidden flex-col gap-3.5 md:flex">
           <div className="h-px bg-[#dfe6e7]" />
@@ -206,7 +202,7 @@ export function ProviderLayout({
                 {organizationName || session?.nome}
               </span>
               <span className="text-[11px] leading-4 text-[#637479]">
-                {inDriverPortal ? "Motorista" : profileLabel ?? (organizationVerified ? "Empresa · Verificada" : "Empresa")}
+                {companyPortal && organizationVerified ? "Empresa · Verificada" : portal?.profile ?? profileLabel}
               </span>
             </div>
           </div>
@@ -220,10 +216,10 @@ export function ProviderLayout({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Barra superior */}
-        <header className={`flex min-h-20 shrink-0 flex-wrap items-center justify-between gap-3 bg-white px-4 py-4 sm:px-6 md:h-20 md:px-9 md:py-0 ${compactDriverBreadcrumb ? "max-sm:gap-x-1" : ""}`}>
-          <nav aria-label="Navegação estrutural" className={`flex flex-wrap items-center gap-2.5 text-[13px] leading-[19px] ${compactDriverBreadcrumb ? "max-sm:flex-nowrap max-sm:whitespace-nowrap" : ""}`}>
+        <header className="flex min-h-20 shrink-0 flex-wrap items-center justify-between gap-3 bg-white px-4 py-4 sm:px-6 md:h-20 md:px-9 md:py-0">
+          <nav aria-label="Navegação estrutural" className="flex flex-wrap items-center gap-2.5 text-[13px] leading-[19px]">
             <Link to={areaHome} className={`text-[#637479] ${breadcrumbLink}`}>
-              {areaHome === "/motorista" ? "Área do motorista" : companyPortal ? "Área da empresa" : areaLabel}
+              {portal?.label ?? areaLabel}
             </Link>
             <LuChevronRight aria-hidden="true" size={14} className="shrink-0 text-[#637479]" />
             {parentSection?.to && (
@@ -270,11 +266,11 @@ export function ProviderLayout({
                 {requestCount > 0 && <span className="absolute right-0 top-0 rounded-full bg-[#17695b] px-1 text-[10px] text-white">{requestCount}</span>}
               </Link>
             )}
-            {!inAdminPortal && <Link to={inDriverPortal ? "/motorista/notificacoes" : "/prestador/notificacoes"}
+            {!inAdminPortal && <Link to={`${portalHome}/notificacoes`}
               aria-label="Notificações" className="grid size-9 place-items-center rounded-lg hover:bg-[#f5f7f8]">
               <LuBell size={20} />
             </Link>}
-            <AccountMenu session={session} avatarUrl={avatarUrl} />
+            <AccountMenu session={session} avatarUrl={avatarUrl} showProfessionalPortal />
           </div>
         </header>
 

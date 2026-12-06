@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { LuArrowRight } from "react-icons/lu";
-import { useLocation, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { ProviderLayout } from "../../components/layout/ProviderLayout";
-import { providerNavItems } from "../../components/layout/providerNav";
 import { focarAoMontar } from "./foco";
 import type { DadosFormulario } from "./FormularioExecucao";
 import { ConclusaoFormulario } from "./ConclusaoFormulario";
@@ -43,21 +42,13 @@ type Consulta =
 
 export default function AcompanhamentoExecucaoPage() {
   const { freteId } = useParams();
-  const pathname = useLocation().pathname;
-  const portalMotorista = pathname.startsWith("/motorista/");
-  const portalPrestador = pathname.startsWith("/prestador/");
   if (!freteId || !/^[1-9]\d*$/.test(freteId)) {
     return <main className="px-4"><p role="alert" className={painelConsulta}>Frete inválido.</p></main>;
   }
-  return <AcompanhamentoDoFrete key={freteId} freteId={freteId}
-    portalMotorista={portalMotorista} portalPrestador={portalPrestador} />;
+  return <AcompanhamentoDoFrete key={freteId} freteId={freteId} />;
 }
 
-function AcompanhamentoDoFrete({ freteId, portalMotorista, portalPrestador }: {
-  freteId: string;
-  portalMotorista: boolean;
-  portalPrestador: boolean;
-}) {
+function AcompanhamentoDoFrete({ freteId }: { freteId: string }) {
   const [consulta, setConsulta] = useState<Consulta>({ tipo: "carregando" });
   const [tentativa, setTentativa] = useState(0);
   const [conclusao, setConclusao] = useState(false);
@@ -112,22 +103,13 @@ function AcompanhamentoDoFrete({ freteId, portalMotorista, portalPrestador }: {
   const prestador = dados.prestadorResponsavel;
   const tituloConclusao = dados.modalidade === "ENCOMENDA" ? "Concluir entrega" : "Concluir transporte de pessoas";
   const titulo = conclusao ? tituloConclusao : acao ? titulosFormulario[acao] : "Acompanhamento da execução";
-  const navItems = providerNavItems.flatMap((item) => {
-    if (item.key === "freights") return [{ ...item, to: portalPrestador
-      ? `/prestador/fretes/${dados.freteId}/execucao`
-      : `/fretes/${dados.freteId}/execucao` }];
-    return prestador ? [item] : [];
-  });
   return (
     <ProviderLayout
       pageTitle={titulo}
       activeNavKey="freights"
       isOnline={null}
-      navItems={portalMotorista ? undefined : navItems}
       organizationName={dados.usuarioAutenticado}
-      portalLabel={portalMotorista || !prestador ? "PORTAL DO MOTORISTA" : undefined}
-      areaLabel={portalMotorista || !prestador ? "Área do motorista" : undefined}
-      profileLabel={portalMotorista || !prestador ? "Motorista" : undefined}
+      activePortal={!prestador ? "/motorista" : undefined}
     >
       {conclusao ? (
         <ConclusaoFormulario dados={dados} onVoltar={atualizar} onConcluido={() => {

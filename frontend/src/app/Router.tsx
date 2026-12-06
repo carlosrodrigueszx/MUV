@@ -1,7 +1,12 @@
 import React from "react";
 import PortalOverview from "../pages/PortalOverview";
 import DriverAgendaPage from "../pages/DriverAgendaPage";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import FretesOperacionaisPage from "../features/execucao/FretesOperacionaisPage";
+import { PortalOperacional } from "../features/execucao/PortalOperacional";
+import { resumoDisponivel } from "../features/execucao/consultaPortal";
+import { autonomousPortal, hasPortal } from "../features/auth/portals";
+import { useSession } from "../features/auth/session";
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { ForgotPage, LoginPage, ResetPage } from "../features/auth/pages";
 import { SessionProvider } from "../features/auth/SessionProvider";
 import { GuestOnly } from "../features/auth/GuestOnly";
@@ -27,6 +32,27 @@ import {
 import { AchadosPerdidosPage, RegistrarAchadoPage } from "../features/achados-perdidos/AchadosPerdidosPages";
 import NotificacoesPage from "../features/notificacoes/NotificacoesPage";
 
+function AgendaMotorista() {
+  const { session } = useSession();
+  if (session.status === "authenticated") {
+    if (!session.account.motorista && hasPortal(session.account, autonomousPortal)) {
+      return <Navigate to={autonomousPortal + "/agenda"} replace />;
+    }
+    if (resumoDisponivel("/motorista", session.account)) return <DriverAgendaPage />;
+  }
+  return <PortalOperacional portal="/motorista" titulo="Agenda" item="agenda">
+    {() => <p role="status">A agenda do motorista vinculado está indisponível para esta conta com atuação autônoma.</p>}
+  </PortalOperacional>;
+}
+
+function RotasDoAutonomo() {
+  const { session } = useSession();
+  if (session.status === "authenticated" && hasPortal(session.account, autonomousPortal)) return <Outlet />;
+  return <PortalOperacional portal={autonomousPortal} titulo="Prestador autônomo" item="overview">
+    {() => <Outlet />}
+  </PortalOperacional>;
+}
+
 export const Router: React.FC = () => {
   return (
     <BrowserRouter>
@@ -50,9 +76,22 @@ export const Router: React.FC = () => {
           <Route path="/admin/prestadores" element={<AdminProviderAuthorizationPage />} />
         </Route>
         <Route path="/prestador/solicitacoes/:id/avaliacao" element={<PaginaAvaliacao />} />
-        <Route path="/prestador" element={<PortalOverview />} />
-        <Route path="/motorista" element={<PortalOverview driver />} />
-        <Route path="/motorista/agenda" element={<DriverAgendaPage />} />
+        <Route path="/prestador" element={<PortalOverview portal="/prestador" />} />
+        <Route path="/motorista" element={<PortalOverview portal="/motorista" />} />
+        <Route path="/motorista/agenda" element={<AgendaMotorista />} />
+        <Route path="/motorista/fretes" element={<FretesOperacionaisPage portal="/motorista" />} />
+        <Route path={autonomousPortal} element={<PortalOverview portal={autonomousPortal} />} />
+        <Route path={autonomousPortal + "/fretes"} element={<FretesOperacionaisPage portal={autonomousPortal} />} />
+        <Route element={<RotasDoAutonomo />}>
+          <Route path={autonomousPortal + "/agenda"} element={<DriverAgendaPage />} />
+          <Route path={autonomousPortal + "/solicitacoes"} element={<Disponiveis />} />
+          <Route path={autonomousPortal + "/solicitacoes/:id/avaliacao"} element={<PaginaAvaliacao />} />
+          <Route path={autonomousPortal + "/veiculos"} element={<Vehicles />} />
+          <Route path={autonomousPortal + "/historico"} element={<FreightHistory />} />
+          <Route path={autonomousPortal + "/notificacoes"} element={<NotificacoesPage />} />
+          <Route path={autonomousPortal + "/fretes/:id/designacao"} element={<DesignarRecursosPage />} />
+          <Route path={autonomousPortal + "/fretes/:freteId/execucao"} element={<AcompanhamentoExecucaoPage />} />
+        </Route>
         <Route path="/motorista/solicitacoes" element={<Disponiveis />} />
         <Route path="/motorista/solicitacoes/:id/avaliacao" element={<PaginaAvaliacao />} />
         <Route path="/motorista/fretes/:id/designacao" element={<DesignarRecursosPage />} />
@@ -68,7 +107,8 @@ export const Router: React.FC = () => {
         <Route path="/prestador/achados-perdidos/novo" element={<RegistrarAchadoPage />} />
         <Route path="/motorista/achados-perdidos" element={<AchadosPerdidosPage />} />
         <Route path="/motorista/achados-perdidos/novo" element={<RegistrarAchadoPage />} />
-        <Route path="/prestador/fretes" element={<FreightHistory fretesEmpresa />} />
+        <Route path="/prestador/fretes" element={<FretesOperacionaisPage portal="/prestador" />} />
+        <Route path="/prestador/fretes/gestao" element={<FreightHistory fretesEmpresa />} />
         <Route path="/prestador/fretes/:id/designacao" element={<DesignarRecursosPage />} />
         <Route path="/prestador/fretes/:id/substituicao" element={<SubstituirRecursosPage />} />
         <Route path="/prestador/fretes/:freteId/execucao" element={<AcompanhamentoExecucaoPage />} />
