@@ -54,13 +54,12 @@ os=openspec/changes/rf010-acompanhamento-execucao-ocorrencias
 
 5. **`docs(rf010): registrar decisões, validações e evidências do checkpoint`**
 
-   Incluir somente os seis artefatos já rastreados do OpenSpec e os quatro arquivos da cópia acadêmica. Os artefatos locais com detalhes do RF014 permanecem no diretório ignorado.
+   O plano histórico incluía os seis artefatos rastreados do OpenSpec e material acadêmico. Os índices e ZIPs foram retirados da árvore de trabalho na preparação manual, com cópia externa. Os artefatos locais com detalhes do RF014 permanecem no diretório ignorado.
 
    ```bash
    git add -u -- "$os/proposal.md" "$os/design.md" "$os/tasks.md" "$os/prompts.md" \
      "$os/implementation-report.md" "$os/specs/acompanhamento-execucao-ocorrencias/spec.md"
-   git add -- docs/rf010-checkpoint/README.md docs/rf010-checkpoint/plano-de-commits.md \
-     docs/rf010-checkpoint/resultados-extraidos.txt docs/rf010-checkpoint/capturas-e-matrizes.zip
+   git add -- docs/rf010-checkpoint/plano-de-commits.md docs/rf010-checkpoint/resultados-extraidos.txt
    ```
 
 Nos blocos mistos de `git add -p`, usar `s` para separar e `e` para editar o patch destinado ao índice. Os blocos do formatador e do estilo do painel podem aparecer juntos. Em cada passo, revisar o conteúdo selecionado e os arquivos que ficaram de fora. Se a divisão dos trechos exigir uma versão intermediária, validar sua compilação antes do commit.
