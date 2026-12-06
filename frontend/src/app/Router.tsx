@@ -12,6 +12,7 @@ import { SessionProvider } from "../features/auth/SessionProvider";
 import { GuestOnly } from "../features/auth/GuestOnly";
 import { AdminOnly } from "../features/auth/AdminOnly";
 import { AdminLoginPage } from "../features/auth/AdminLoginPage";
+import { AdminOverview, AdminUsers, AdminUserDetails, AdminFreights, AdminFreightDetails } from "../features/admin-consultation/pages";
 import { RegistrationFlow } from "../features/registration/RegistrationFlow";
 import { AccountProfilesPage } from "../features/provider-authorization/AccountProfilesPage";
 import { AdminProviderAuthorizationPage } from "../features/provider-authorization/AdminProviderAuthorizationPage";
@@ -76,7 +77,13 @@ export const Router: React.FC = () => {
         <Route path="/conta/acessos" element={<Navigate replace to="/conta#credenciais" />} />
         <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route element={<AdminOnly />}>
-          <Route path="/admin" element={<Navigate to="/admin/prestadores" replace />} />
+          <Route path="/admin" element={<AdminOverview />} />
+          <Route path="/admin/usuarios" element={<AdminUsers />} />
+          <Route path="/admin/usuarios/:id" element={<AdminUserDetails />} />
+          <Route path="/admin/fretes" element={<AdminFreights group="ativos" key="ativos" />} />
+          <Route path="/admin/fretes/:id" element={<AdminFreightDetails group="ativos" />} />
+          <Route path="/admin/historico" element={<AdminFreights group="historico" key="historico" />} />
+          <Route path="/admin/historico/:id" element={<AdminFreightDetails group="historico" />} />
           <Route path="/admin/prestadores" element={<AdminProviderAuthorizationPage />} />
         </Route>
         <Route path="/prestador/solicitacoes/:id/avaliacao" element={<PaginaAvaliacao />} />
