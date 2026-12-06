@@ -52,8 +52,10 @@ class FreightCancellationNavigationTest {
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("justificativa")));
             assertThat(driver.findElement(By.linkText("Meus fretes")).getDomAttribute("href"))
                     .isEqualTo("/cliente/fretes");
-            assertThat(driver.findElement(By.cssSelector("[aria-label='Minha conta']")).getDomAttribute("href"))
-                    .isEqualTo("/conta");
+            assertThat(driver.findElements(By.cssSelector("header nav [aria-current='page']"))).isEmpty();
+            driver.findElement(By.cssSelector("header summary")).click();
+            assertThat(driver.findElement(By.linkText("Minha conta")).getDomAttribute("href")).isEqualTo("/conta");
+            driver.findElement(By.cssSelector("header summary")).click();
             driver.findElement(By.cssSelector("[aria-label='Notificações']")).click();
             wait.until(ExpectedConditions.urlToBe(base + "/cliente/notificacoes"));
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("notifications-title")));
@@ -115,6 +117,7 @@ class FreightCancellationNavigationTest {
 
     @Test
     void rejectsStalePageAfterExecutionStarts() {
+        db.sql("INSERT INTO passageiro(id, cpf) VALUES (11002, '00000011002')").update();
         WebDriver driver = login("prestador");
         try {
             var wait = new WebDriverWait(driver, Duration.ofSeconds(15));
@@ -125,7 +128,17 @@ class FreightCancellationNavigationTest {
                     .isEqualTo("/prestador/autonomo/fretes/11010/execucao");
             assertThat(driver.findElement(By.cssSelector("[aria-label='Notificações']")).getDomAttribute("href"))
                     .isEqualTo("/prestador/autonomo/notificacoes");
-            driver.findElement(By.id("justificativa")).sendKeys("Não será possível atender.");
+            String cancellation = driver.getCurrentUrl();
+            driver.manage().window().setSize(new Dimension(390, 880));
+            driver.findElement(By.cssSelector("[aria-label='Abrir menu']")).click();
+            assertThat(driver.findElements(By.cssSelector("#rf011-mobile-navigation [aria-current='page']"))).isEmpty();
+            driver.findElement(By.cssSelector("[aria-label='Fechar menu']")).click();
+            driver.findElement(By.cssSelector("header summary")).click();
+            wait.until(ExpectedConditions.elementToBeClickable(By.linkText("Portal do Passageiro"))).click();
+            wait.until(ExpectedConditions.urlToBe(base + "/cliente/planejar-viagem"));
+            driver.get(cancellation);
+            driver.manage().window().setSize(new Dimension(1351, 1040));
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("justificativa"))).sendKeys("Não será possível atender.");
             driver.findElement(By.cssSelector("input[type=checkbox]")).click();
             db.sql("UPDATE frete SET status = 'EM_EXECUCAO' WHERE id = 11010").update();
             driver.findElement(By.xpath("//button[normalize-space()='Confirmar cancelamento']")).click();

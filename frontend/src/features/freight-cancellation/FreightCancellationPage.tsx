@@ -145,7 +145,7 @@ function CancellationForm({ id }: { id: string }) {
     ? "Consulte abaixo as informações registradas no cancelamento deste frete."
     : "O cancelamento está disponível somente antes do início. Consulte o acompanhamento para ver a situação do frete.";
   return <>
-    <FreightCancellationHeader containerClass={container} portal={portal} name={sessionExpired ? undefined : data?.autorNome} />
+    <FreightCancellationHeader containerClass={container} portal={portal} hideAccountMenu={sessionExpired} />
     <main className={`${container} pb-9 pt-8 lg:pt-[74px]`}>
       <h1 className="mt-4 text-[26px] font-bold leading-tight tracking-tight lg:mt-6 lg:text-3xl lg:leading-10">{freight?.status === "CANCELADO" ? "Frete cancelado" : "Cancelar frete"}</h1>
       {loading && <p role="status" className="mt-6">Carregando frete…</p>}

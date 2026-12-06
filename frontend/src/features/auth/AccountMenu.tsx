@@ -9,16 +9,17 @@ import { hasPortal, portalForAccountPath, professionalPortals } from "./portals"
 import { usePortalHome, useSession } from "./session";
 import { useContextoMotorista } from "../execucao/useContextoMotorista";
 
-export function AccountMenu({ session, menuRef, avatarUrl, showProfessionalPortal = false }: {
+export function AccountMenu({ session, menuRef, avatarUrl, currentPortal: portal, showProfessionalPortal = false }: {
   session: Session | null | undefined;
   menuRef?: Ref<HTMLDetailsElement>;
   avatarUrl?: string | null;
+  currentPortal?: ReturnType<typeof usePortalHome>;
   showProfessionalPortal?: boolean;
 }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const rememberedPortal = usePortalHome();
-  const currentPortal = session && (portalForAccountPath(session, pathname) ?? rememberedPortal);
+  const currentPortal = session && (portal ?? portalForAccountPath(session, pathname) ?? rememberedPortal);
   const { logout: endSession } = useSession();
   const detailsRef = useDismissDetails();
   const hasSession = Boolean(session);

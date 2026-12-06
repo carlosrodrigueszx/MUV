@@ -70,7 +70,7 @@ Os identificadores A01–A15 são itens desta auditoria. **Conforme** indica evi
 
 ## Base e validações
 
-A branch anterior foi renomeada e avançada por fast-forward na mesma worktree isolada. A main inclui o PR #53 e os PRs de acessibilidade #54/#55. Backend, migrations e artefatos OpenSpec são idênticos ao checkpoint integrado. O banco e os serviços RF011 anteriores foram reutilizados. O worktree e banco manuais foram preservados.
+A base de auditoria incorporava o PR #53 e os PRs de acessibilidade #54/#55. A validação usou PostgreSQL isolado e preservou os dados manuais.
 
 Na base atual, passaram o build frontend, nove testes Node e o ESLint focalizado no RF011 e na acessibilidade. O Vite registrou aviso de tamanho de bundle. Chromium com respostas fictícias constatou ausência de transbordamento nas quatro larguras, rótulo associado à justificativa e os dois desvios de A12/A13. Essa execução não comprova autorização HTTP, entrega da notificação ou fluxo de ponta a ponta. Os três cenários Selenium existentes foram inspecionados. Eles cobrem o fluxo do cliente, estado que muda e acesso sem vínculo ou sem sessão. O Selenium não foi executado nesta rodada.
 
@@ -107,15 +107,13 @@ A revisão deve tratar a autorização da linha do tempo depois de selecionar a 
 
 ### Validação manual no MUV real
 
-O frontend Vite da worktree RF011 usa a porta 15198, com encaminhamento privado do Codespaces. O proxy encaminha `/api` ao Spring Boot na 18098 e o backend usa o PostgreSQL 16 na 15433. A validação externa ocorreu pelo encaminhamento privado do frontend.
-
-O ambiente tem contas fictícias de cliente, empresa e autônomo. Os fretes 31111, 31112 e 31113 estão reservados à validação manual. As credenciais e o script de preparação ficam fora da worktree. Pelo endereço HTTPS privado foram verificados login, sessão e consulta autorizada para as três contas. No navegador, os fluxos reais cancelaram os fretes reservados 31114, 31115 e 31116 e exibiram os registros persistidos.
+Com contas fictícias de cliente, empresa e autônomo, foram verificados login, sessão e consulta autorizada por HTTPS privado. No navegador, as três jornadas cancelaram fretes de teste e exibiram os registros persistidos no PostgreSQL. A validação usou o frontend e a API reais.
 
 ### Resultado das suítes da implementação
 
 A seleção definitiva passou em 58 testes Java em PostgreSQL 16 descartável por esquema, sem falhas ou casos ignorados, e em nove testes Node. O build e o ESLint focalizado passaram. O ESLint geral repetiu os três erros preexistentes em `driver-linking/index.tsx` e `FreightHistory.tsx`. O teste HTTP pontual do RF014 foi executado separadamente e ficou fora da seleção definitiva.
 
-A execução final do Selenium passou nos três cenários com Chrome, backend real e esquema isolado. Foram verificados confirmação e histórico do cliente em desktop e mobile, entrada do autônomo e recusa se o frete já iniciou, e bloqueio de acesso por terceiro e anônimo. As rodadas anteriores identificaram incompatibilidade do navegador no host, destino antigo na asserção do autônomo e sobreposição do controle de acessibilidade. A última rodada usou dependências temporárias do navegador e manteve o VLibras externo fora da execução. O restante da acessibilidade foi exercitado no Chromium com dados simulados.
+A execução final do Selenium passou nos três cenários com Chrome, backend real e esquema isolado. Foram verificados confirmação e histórico do cliente em desktop e mobile, entrada do autônomo e recusa se o frete já iniciou, e bloqueio de acesso por terceiro e anônimo. As rodadas anteriores identificaram incompatibilidade do navegador no host, destino antigo na asserção do autônomo e sobreposição do controle de acessibilidade. A integração externa do VLibras ficou fora da execução. O restante da acessibilidade foi exercitado no Chromium com dados simulados.
 
 
 ## Fechamento da Sprint 3
@@ -137,3 +135,9 @@ A conferência de fidelidade ao frame do Figma fica pendente. A validação da S
 - Os três cenários Selenium passaram na reexecução com Chrome e backend real. A rodada inicial ainda comparava a altura do campo de justificativa com a de um campo do registro. A asserção passou a conferir as cinco linhas e o redimensionamento vertical do formulário refinado.
 - O Chromium com sessão real verificou resumo, justificativa, confirmação desabilitada e retorno do estado terminal a 320, 375, 768 e 1440 px, sem alteração dos fretes de validação manual.
 - Passaram o build do frontend, dez testes Node, ESLint nos arquivos frontend modificados e `git diff --check`. O ESLint geral mantém três erros preexistentes em `driver-linking/index.tsx` e `FreightHistory.tsx`.
+
+### Correção após a revisão do PR #57
+
+O cabeçalho reutiliza o menu de conta do MUV e disponibiliza a troca de portal conforme os perfis autorizados da sessão. A indicação de página atual acompanha a rota. Na tela específica de cancelamento, nenhum link da navegação principal corresponde à página aberta.
+
+Passaram o build, o ESLint dos componentes alterados e os três testes Selenium em PostgreSQL isolado. A cobertura verifica a troca do portal autônomo para o portal do passageiro, a ausência de seleção indevida em desktop e mobile e os fluxos de cancelamento e acesso já exercitados.
