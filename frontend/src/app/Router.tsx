@@ -20,6 +20,7 @@ import FreightCancellationPage from "../features/freight-cancellation/FreightCan
 import PaginaAvaliacao from "../features/propostas/Avaliacao";
 import Disponiveis from "../features/solicitacoes/Disponiveis";
 import { CompararPropostas, FreteContratado } from "../features/contratacao/Contratacao";
+import ClientFreightsPage from "../features/contratacao/ClientFreightsPage";
 import Home from "../pages/Home";
 import Vehicles from "../pages/Vehicles";
 import DriverLinking from "../pages/DriverLinking";
@@ -116,6 +117,7 @@ export const Router: React.FC = () => {
         <Route path="/prestador/fretes/:id/substituicao" element={<SubstituirRecursosPage />} />
         <Route path="/prestador/fretes/:freteId/execucao" element={<AcompanhamentoExecucaoPage />} />
         <Route path="/cliente/solicitacoes/:id/propostas" element={<CompararPropostas />} />
+        <Route path="/cliente/fretes" element={<ClientFreightsPage />} />
         <Route path="/cliente/fretes/:id" element={<FreteContratado />} />
         <Route path="/cliente/historico" element={<FreightHistory />} />
         <Route path="/cliente/notificacoes" element={<NotificacoesPage />} />

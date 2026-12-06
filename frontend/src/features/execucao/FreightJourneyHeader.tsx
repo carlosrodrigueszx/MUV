@@ -4,7 +4,15 @@ import {
   LuCircleDot,
   LuMapPin,
 } from "react-icons/lu";
-import type { Acompanhamento } from "./api";
+type FreightJourneyData = {
+  freteId: number;
+  modalidade: "PESSOA" | "ENCOMENDA";
+  estado: string;
+  resumo?: {
+    origem: string;
+    destino: string;
+  } | null;
+};
 
 const estados: Record<string, string> = {
   AGUARDANDO_DESIGNACAO: "Aguardando designação",
@@ -62,7 +70,7 @@ function estiloEstado(estado: string): string {
 export function FreightJourneyHeader({
   dados,
 }: {
-  dados: Acompanhamento;
+  dados: FreightJourneyData;
 }) {
   const atual = etapaAtual(dados.estado);
   const resumo = dados.resumo;
