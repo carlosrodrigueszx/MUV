@@ -38,7 +38,8 @@ export function useAdminQuery<T>(path: string) {
         if (!controller.signal.aborted) setResponse({ key, result: { data } });
       } catch (failure) {
         if (!controller.signal.aborted) {
-          setResponse({ key, result: { error: failure instanceof Error ? failure.message : "Falha na consulta." } });
+          setResponse({ key, result: { error: failure instanceof Error && !(failure instanceof TypeError || failure instanceof SyntaxError)
+            ? failure.message : "Não foi possível carregar os dados." } });
         }
       }
     }

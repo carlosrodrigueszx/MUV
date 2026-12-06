@@ -2,7 +2,7 @@ import { LuSlidersHorizontal, LuRotateCcw, LuSearch } from "react-icons/lu";
 import { LuPackage, LuMapPin, LuCircle, LuCalendarDays } from "react-icons/lu";
 import { LuUsers, LuShieldCheck, LuTruck, LuCircleCheck, LuArrowRight, LuChartNoAxesColumn } from "react-icons/lu";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useSession } from "../auth/session";
 import { AdminLayout } from "../provider-authorization/AdminLayout";
 import { useAdminQuery, type Event, type Freight, type FreightDetail, type Group, type Overview, type Page, type User, type UserDetail } from "./api";
@@ -31,6 +31,38 @@ const number = new Intl.NumberFormat("pt-BR");
 
 function date(value: string) {
   return dateTime.format(new Date(value));
+}
+
+function useListQuery(filters: readonly string[]) {
+  const [search, setSearch] = useSearchParams();
+  const applied = new URLSearchParams();
+  for (const name of filters) {
+    const value = search.get(name)?.trim();
+    if (value) applied.set(name, value);
+  }
+  const filterKey = applied.toString();
+  const pageText = search.get("pagina") ?? "";
+  const page = /^\d{1,10}$/.test(pageText) && Number(pageText) <= 2147483647 ? Number(pageText) : 0;
+  if (page > 0) applied.set("pagina", String(page));
+  const query = applied.size ? `?${applied}` : "";
+  return {
+    applied,
+    filterKey,
+    query,
+    apply(data: FormData) {
+      const next = new URLSearchParams();
+      for (const name of filters) {
+        const value = data.get(name);
+        if (typeof value === "string" && value.trim()) next.set(name, value.trim());
+      }
+      setSearch(next);
+    },
+    changePage(next: number) {
+      if (next > 0) applied.set("pagina", String(next));
+      else applied.delete("pagina");
+      setSearch(applied);
+    },
+  };
 }
 
 function area(group: Group) {
@@ -77,9 +109,10 @@ function Pagination({ meta, change }: { meta: Page<unknown>; change: (value: num
   </nav>;
 }
 
-function Filters({ children, apply }: {
+function Filters({ children, apply, filterKey }: {
   children: ReactNode;
   apply: (data: FormData) => void;
+  filterKey: string;
 }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -118,7 +151,7 @@ function Filters({ children, apply }: {
         </div>
       </header>
 
-      <div className="grid min-w-0 gap-4 border-t border-[#dfe6e7] pt-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div key={filterKey} className="grid min-w-0 gap-4 border-t border-[#dfe6e7] pt-4 sm:grid-cols-2 xl:grid-cols-3">
         {children}
       </div>
 
@@ -145,32 +178,26 @@ function Filters({ children, apply }: {
   );
 }
 
-function Select({ label, name, values }: { label: string; name: string; values: Record<string, string> }) {
+function Select({ label, name, values, initial }: { label: string; name: string; values: Record<string, string>; initial?: string }) {
   return <label className="grid min-w-0 gap-1 text-sm font-semibold">{label}
-    <select className={`${control} ${focus}`} name={name}>
+    <select className={`${control} ${focus}`} name={name} defaultValue={initial}>
       <option value="">Todas as opções</option>
       {Object.entries(values).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
     </select>
   </label>;
 }
 
-function Input({ label, name, type = "text" }: { label: string; name: string; type?: "text" | "date" | "number" }) {
+function Input({ label, name, type = "text", initial }: { label: string; name: string; type?: "text" | "number"; initial?: string }) {
   return <label className="grid min-w-0 gap-1 text-sm font-semibold">{label}
-    <input className={`${control} ${focus}`} name={name} type={type}
+    <input className={`${control} ${focus}`} name={name} type={type} defaultValue={initial}
       placeholder={name === "id"
         ? "Ex.: 32234"
         : name === "termo"
           ? "Digite o nome ou número"
           : undefined}
       min={type === "number" ? "1" : undefined}
-      maxLength={type === "text" ? 120 : undefined} max={type === "date" ? "9999-12-31" : undefined} />
+      maxLength={type === "text" ? 120 : undefined} />
   </label>;
-}
-
-function filterString(data: FormData) {
-  const params = new URLSearchParams();
-  for (const [key, value] of data) if (typeof value === "string" && value.trim()) params.set(key, value.trim());
-  return params.toString();
 }
 
 export function AdminOverview() {
@@ -366,8 +393,7 @@ function ProfileTags({ values }: { values: string[] }) {
 }
 
 export function AdminUsers() {
-  const [filter, setFilter] = useState("");
-  const [page, setPage] = useState(0);
+  const list = useListQuery(["termo", "perfil"]);
 
   return (
     <Screen title="Usuários" nav="users">
@@ -375,15 +401,12 @@ export function AdminUsers() {
         Consulte as contas e os perfis cadastrados no sistema.
       </p>
 
-      <Filters apply={data => {
-        setFilter(filterString(data));
-        setPage(0);
-      }}>
-        <Input name="termo" label="Nome ou número do usuário" />
-        <Select name="perfil" label="Perfil" values={profiles} />
+      <Filters filterKey={list.filterKey} apply={list.apply}>
+        <Input name="termo" label="Nome ou número do usuário" initial={list.applied.get("termo") ?? ""} />
+        <Select name="perfil" label="Perfil" values={profiles} initial={list.applied.get("perfil") ?? ""} />
       </Filters>
 
-      <Query<Page<User>> path={`/usuarios?pagina=${page}&${filter}`}>
+      <Query<Page<User>> path={`/usuarios${list.query}`}>
         {data => (
           <>
             <p className="text-sm font-semibold">
@@ -423,7 +446,7 @@ export function AdminUsers() {
 
                     <Link
                       className={`${action} gap-2`}
-                      to={`/admin/usuarios/${user.id}`}
+                      to={`/admin/usuarios/${user.id}${list.query}`}
                       aria-label={`Consultar usuário ${user.nome}, nº ${user.id}`}
                     >
                       Consultar
@@ -434,7 +457,7 @@ export function AdminUsers() {
               ))}
             </ul>
 
-            <Pagination meta={data} change={setPage} />
+            <Pagination meta={data} change={list.changePage} />
           </>
         )}
       </Query>
@@ -444,10 +467,11 @@ export function AdminUsers() {
 
 export function AdminUserDetails() {
   const { id } = useParams();
+  const list = useListQuery(["termo", "perfil"]);
 
   return (
     <Screen title="Detalhes do usuário" nav="users">
-      <Link className={action} to="/admin/usuarios">
+      <Link className={action} to={`/admin/usuarios${list.query}`}>
         Voltar aos usuários
       </Link>
 
@@ -533,9 +557,7 @@ export function AdminUserDetails() {
 export function AdminFreights({ group }: { group: Group }) {
   const { title, key, route } = area(group);
   const history = group === "historico";
-  const initialStatus = history && new URLSearchParams(window.location.search).get("situacao") === "CONCLUIDO" ? "CONCLUIDO" : "";
-  const [filter, setFilter] = useState(initialStatus ? `situacao=${initialStatus}` : "");
-  const [page, setPage] = useState(0);
+  const list = useListQuery(["id", "modalidade", "situacao"]);
   const availableStates = Object.fromEntries(Object.entries(states).filter(([state]) =>
     history === ["CONCLUIDO", "CANCELADO", "ENCERRADO_SEM_CONCLUSAO"].includes(state)));
   return <Screen title={title} nav={key}>
@@ -544,18 +566,18 @@ export function AdminFreights({ group }: { group: Group }) {
         ? "Consulte os serviços finalizados e seus registros."
         : "Acompanhe os serviços contratados em andamento."}
     </p>
-    <Filters apply={data => { setFilter(filterString(data)); setPage(0); }}>
-      <Input name="id" label="Número do frete" type="number" />
-      <Select name="modalidade" label="Modalidade" values={modes} />
+    <Filters filterKey={list.filterKey} apply={list.apply}>
+      <Input name="id" label="Número do frete" type="number" initial={list.applied.get("id") ?? ""} />
+      <Select name="modalidade" label="Modalidade" values={modes} initial={list.applied.get("modalidade") ?? ""} />
       <label className="grid gap-1 text-sm font-semibold">Situação
-        <select name="situacao" defaultValue={initialStatus} className={`${control} ${focus}`}>
+        <select name="situacao" defaultValue={list.applied.get("situacao") ?? ""} className={`${control} ${focus}`}>
           <option value="">Todas as situações</option>
           {Object.entries(availableStates).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
         </select>
       </label>
 
     </Filters>
-    <Query<Page<Freight>> path={`/fretes/${group}?pagina=${page}&${filter}`}>{data => <>
+    <Query<Page<Freight>> path={`/fretes/${group}${list.query}`}>{data => <>
       {data.itens.length === 0 && <p className={card}>Nenhum frete encontrado.</p>}
       <p className="text-sm font-semibold">
         {number.format(data.total)} {data.total === 1
@@ -569,11 +591,11 @@ export function AdminFreights({ group }: { group: Group }) {
             key={freight.id}
             freight={freight}
             history={history}
-            route={route}
+            route={`${route}/${freight.id}${list.query}`}
           />
         ))}
       </ul>
-      <Pagination meta={data} change={setPage} />
+      <Pagination meta={data} change={list.changePage} />
     </>}</Query>
   </Screen>;
 }
@@ -683,7 +705,7 @@ function FreightCard({
       </div>
 
       <Link
-        to={`${route}/${freight.id}`}
+        to={route}
         aria-label={`Consultar frete nº ${freight.id}`}
         className={`mt-auto flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#1D695B] px-4 py-3 text-center text-sm font-semibold text-white hover:bg-[#155247] ${focus}`}
       >
@@ -784,9 +806,10 @@ function FreightSummary({ freight, history }: {
 export function AdminFreightDetails({ group }: { group: Group }) {
   const { id } = useParams();
   const { key, route, title } = area(group);
+  const list = useListQuery(["id", "modalidade", "situacao"]);
   const [page, setPage] = useState(0);
   return <Screen title={`Frete nº ${id}`} nav={key}>
-    <Link className={action} to={route}>Voltar a {title.toLocaleLowerCase("pt-BR")}</Link>
+    <Link className={action} to={`${route}${list.query}`}>Voltar a {title.toLocaleLowerCase("pt-BR")}</Link>
     <Query<FreightDetail> path={`/fretes/${group}/${encodeURIComponent(id ?? "")}?pagina=${page}`}>{data => <>
       <section className={card}>
         <h2 className="mb-4 text-lg font-bold">Detalhes do frete</h2>
