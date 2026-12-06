@@ -110,6 +110,11 @@ public class AuthenticationSecurity {
                                 paths.matcher(HttpMethod.GET, RegistrationController.PATH + "/professional"),
                                 paths.matcher(HttpMethod.GET, auth + "/sessao"),
                                 paths.matcher(HttpMethod.GET, auth + "/visao-geral"),
+                                paths.matcher(HttpMethod.GET, auth + "/agenda-motorista"),
+                                paths.matcher(HttpMethod.POST, auth + "/agenda-motorista/bloqueios/*"),
+                                paths.matcher(HttpMethod.PUT, auth + "/agenda-motorista/bloqueios/*"),
+                                paths.matcher(HttpMethod.DELETE, auth + "/agenda-motorista/bloqueios/*"),
+                                paths.matcher(HttpMethod.PUT, auth + "/agenda-motorista/disponibilidade"),
                                 paths.matcher(HttpMethod.POST, auth + "/perfil/autonomo")).authenticated()
                         .anyRequest().denyAll())
                 .build();

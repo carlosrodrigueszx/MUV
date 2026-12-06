@@ -33,7 +33,7 @@ class DesignacaoServiceTest {
         publisher = mock(ApplicationEventPublisher.class);
         service = new DesignacaoService(repositorio, new CompatibilidadeDesignacaoService(),
                 motoristaAutonomo,
-                new NotificacaoInternaService(publisher));
+                new NotificacaoInternaService(publisher), mock(AgendaMotoristaService.class));
     }
 
     @Test

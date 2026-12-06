@@ -385,9 +385,7 @@ function VehicleDetails({ result, state, accountId, itinerary, routeLoading, rou
   const [saveError, setSaveError] = useState("");
   const [galleryOpen, setGalleryOpen] = useState(false);
   const photos = vehicle.fotos ?? [];
-  const highlights = (["bagageiro", "ar", "cadeirinha", "wifi", "usb"] as const)
-    .filter(feature => vehicle.comodidades?.includes(feature));
-  const serviceFeatures = (["pets", "fumar"] as const)
+  const highlights = (["bagageiro", "ar", "cadeirinha", "wifi", "usb", "pets", "fumar"] as const)
     .filter(feature => vehicle.comodidades?.includes(feature));
   return <>
     <header className="flex flex-wrap items-center justify-between gap-4">
@@ -464,16 +462,10 @@ function VehicleDetails({ result, state, accountId, itinerary, routeLoading, rou
             );
           })}
         </ul>
-        {!!(vehicle.termos?.length || vehicle.combustivelEPedagiosInclusos || serviceFeatures.length) && <section className={`${card} p-6`}>
+        {!!(vehicle.termos?.length || vehicle.combustivelEPedagiosInclusos) && <section className={`${card} p-6`}>
           <h2 className="text-lg font-bold">Tudo combinado antes de sair</h2>
           <ul className={`mt-3 list-disc space-y-2 pl-5 ${muted}`}>
             {vehicle.combustivelEPedagiosInclusos && <li>Combustível e pedágios inclusos no valor</li>}
-            {serviceFeatures.map(feature => {
-              const Icon = vehicleFeatureIcons[feature];
-              return <li key={feature} className="flex items-center gap-2">
-                <Icon size={16} className="text-[#17695b]" aria-hidden /> {features[feature]}
-              </li>;
-            })}
             {vehicle.termos?.map(term => <li key={term}>{term}</li>)}
           </ul>
         </section>}

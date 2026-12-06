@@ -1,0 +1,180 @@
+html[data-muv-scaled-font] {
+  font-size: var(--muv-font-size);
+  overflow-wrap: anywhere;
+}
+
+/* Match existing pixel-based Tailwind text utilities to the root font scale. */
+html[data-muv-scaled-font] {
+  [class~="text-[9px]"] { font-size: 0.5625rem; }
+  [class~="text-[10px]"] { font-size: 0.625rem; }
+  [class~="text-[11px]"] { font-size: 0.6875rem; }
+  [class~="text-[12px]"] { font-size: 0.75rem; }
+  [class~="text-[13px]"] { font-size: 0.8125rem; }
+  [class~="text-[14px]"] { font-size: 0.875rem; }
+  [class~="text-[16px]"] { font-size: 1rem; }
+  [class~="text-[17px]"] { font-size: 1.0625rem; }
+  [class~="text-[19px]"] { font-size: 1.1875rem; }
+  [class~="text-[20px]"] { font-size: 1.25rem; }
+  [class~="text-[25px]"] { font-size: 1.5625rem; }
+  [class~="text-[26px]"] { font-size: 1.625rem; }
+  [class~="text-[30px]"] { font-size: 1.875rem; }
+
+  @media (min-width: 40rem) {
+    [class~="sm:text-[13px]"] { font-size: 0.8125rem; }
+    [class~="sm:text-[15px]"] { font-size: 0.9375rem; }
+    [class~="sm:text-[22px]"] { font-size: 1.375rem; }
+    [class~="sm:text-[30px]"] { font-size: 1.875rem; }
+    [class~="sm:text-[34px]"] { font-size: 2.125rem; }
+  }
+
+  @media (min-width: 64rem) {
+    [class~="lg:text-[42px]"] { font-size: 2.625rem; }
+  }
+}
+
+.muv-accessibility {
+  --muv-accessibility-surface: #fff;
+  --muv-accessibility-ink: #123d35;
+  --muv-accessibility-active: #174f45;
+  --muv-accessibility-active-ink: #fff;
+  --muv-accessibility-focus: #174f45;
+  --muv-accessibility-border: #567770;
+}
+
+.muv-accessibility-trigger,
+.muv-accessibility-panel {
+  position: fixed;
+  inset: auto auto 1rem 1rem;
+  max-inline-size: calc(100vw - 2rem);
+  border: 1px solid var(--muv-accessibility-border);
+  border-radius: 0.75rem;
+  color: var(--muv-accessibility-ink);
+  background: var(--muv-accessibility-surface);
+  box-shadow: 0 2px 12px #0003;
+}
+
+.muv-accessibility-trigger {
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  min-block-size: 44px;
+  padding: 0.35rem 0.65rem;
+  font-weight: 700;
+}
+
+.muv-accessibility-panel {
+  inline-size: 16rem;
+  max-block-size: calc(100dvh - 2rem);
+  overflow: auto;
+  margin: 0;
+  padding: 0.75rem;
+}
+
+.muv-accessibility-panel h2 {
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+}
+
+.muv-accessibility-actions {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.muv-accessibility-actions button {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
+  align-items: center;
+  gap: 0.4em;
+  min-block-size: 44px;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--muv-accessibility-border);
+  border-radius: 0.4rem;
+  text-align: start;
+}
+
+.muv-accessibility-symbol {
+  justify-self: center;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.muv-accessibility button {
+  cursor: pointer;
+}
+
+.muv-accessibility-actions button[aria-pressed="true"] {
+  color: var(--muv-accessibility-active-ink);
+  background: var(--muv-accessibility-active);
+}
+
+.muv-accessibility-actions button[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.muv-accessibility button:focus-visible {
+  outline: 2px solid var(--muv-accessibility-focus);
+  outline-offset: 2px;
+}
+
+html[data-muv-high-contrast] {
+  color-scheme: dark;
+  accent-color: #ffea00;
+  background: #000;
+  color: #fff;
+
+  .muv-accessibility {
+    --muv-accessibility-surface: #000;
+    --muv-accessibility-ink: #fff;
+    --muv-accessibility-active: #ffea00;
+    --muv-accessibility-active-ink: #000;
+    --muv-accessibility-focus: #ffea00;
+    --muv-accessibility-border: #fff;
+  }
+
+  /* Keep photos and map tiles visible while overriding interface colors. */
+  body,
+  body :where(*):not(:where(svg *, img, .leaflet-tile-pane *)) {
+    color: #fff !important;
+    border-color: #ccc !important;
+    text-shadow: none !important;
+    background-color: transparent !important;
+  }
+
+  body :where(*):not(:where(.leaflet-tile-pane *)) {
+    background-image: none !important;
+  }
+
+  body,
+  body :is(header, footer, nav, dialog, [role="dialog"], [popover], button,
+    input, select, option, textarea, [class*="bg-"]):not(:where(.leaflet-tile-pane *)) {
+    background-color: #000 !important;
+  }
+
+  body :is(a, [role="link"]) {
+    color: #ffea00 !important;
+    text-decoration: underline;
+  }
+
+  body :is(button, input:not([type="hidden"]), select, textarea, [role="button"]) {
+    outline: 1px solid #ccc;
+    outline-offset: -1px;
+  }
+
+  body :is([aria-pressed="true"], [aria-selected="true"], [aria-current]) {
+    outline: 2px solid #ffea00;
+    outline-offset: -2px;
+  }
+
+  body :focus-visible {
+    outline: 3px solid #ffea00 !important;
+    outline-offset: 2px !important;
+  }
+
+  body ::placeholder {
+    color: #ddd !important;
+    opacity: 1;
+  }
+}

@@ -22,16 +22,19 @@ public class DesignacaoService {
     private final CompatibilidadeDesignacaoService compatibilidade;
     private final MotoristaAutonomoService motoristaAutonomo;
     private final NotificacaoInternaService notificacoes;
+    private final AgendaMotoristaService agenda;
 
     public DesignacaoService(
             DesignacaoRepository repositorio,
             CompatibilidadeDesignacaoService compatibilidade,
             MotoristaAutonomoService motoristaAutonomo,
-            NotificacaoInternaService notificacoes) {
+            NotificacaoInternaService notificacoes,
+            AgendaMotoristaService agenda) {
         this.repositorio = repositorio;
         this.compatibilidade = compatibilidade;
         this.motoristaAutonomo = motoristaAutonomo;
         this.notificacoes = notificacoes;
+        this.agenda = agenda;
     }
 
     @Transactional(readOnly = true)
@@ -138,6 +141,7 @@ public class DesignacaoService {
         if (!resultado.compativel()) {
             throw regra(String.join(",", resultado.motivos()));
         }
+        agenda.verificarNovaAtribuicao(freteId, motoristaId);
         long novaRevisao = repositorio.registrarDesignacao(
                 freteId,
                 prestadorId,
@@ -235,6 +239,7 @@ public class DesignacaoService {
         if (motoristaId == frete.motoristaAtualId() && veiculoId == frete.veiculoAtualId()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecione um recurso diferente.");
         }
+        agenda.verificarNovaAtribuicao(freteId, motoristaId);
         long novaRevisao = repositorio.registrarSubstituicao(
                 freteId,
                 prestadorId,
@@ -299,6 +304,7 @@ public class DesignacaoService {
                 acordo.novasCondicoes());
         validarRecursos(acordo.prestadorId(), frete,
                 acordo.novoMotoristaId(), acordo.novoVeiculoId());
+        agenda.verificarNovaAtribuicao(freteId, acordo.novoMotoristaId());
         long revisao = repositorio.aplicarAcordo(freteId, acordo);
         if (revisao < 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
