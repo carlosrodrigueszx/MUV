@@ -55,16 +55,28 @@ public class AdminConsultationService {
             LEFT JOIN veiculo v ON v.id = f.veiculo_atual_id
             """;
 
-    private static final String TERMINAL_DATE = """
-            COALESCE(
-                (SELECT h.data_hora FROM historico_execucao_frete h
-                 WHERE h.frete_id = f.id AND h.tipo_evento = CASE f.status
-                     WHEN 'CONCLUIDO' THEN 'CONCLUSAO'
-                     WHEN 'CANCELADO' THEN 'CANCELAMENTO'
-                     WHEN 'ENCERRADO_SEM_CONCLUSAO' THEN 'ENCERRAMENTO_SEM_CONCLUSAO'
-                 END ORDER BY h.data_hora DESC, h.id DESC LIMIT 1),
-                CASE WHEN f.status = 'CONCLUIDO' THEN f.data_hora_conclusao END, f.criado_em)
+    // RF010 receipts identify automatic UTC records. RF011 cancellation and RF012
+    // conclusion also write UTC explicitly. Other historical timestamps lack that guarantee.
+    private static final String EVENT_UTC = """
+            (h.tipo_evento IN ('CANCELAMENTO', 'CONCLUSAO')
+             OR EXISTS (SELECT 1 FROM rf010_recibo_inicio r WHERE r.evento_id = h.id AND r.frete_id = h.frete_id)
+             OR EXISTS (SELECT 1 FROM rf010_recibo_ocorrencia r WHERE r.evento_id = h.id AND r.frete_id = h.frete_id)
+             OR EXISTS (SELECT 1 FROM rf010_recibo_interrupcao r WHERE r.evento_id = h.id AND r.frete_id = h.frete_id)
+             OR EXISTS (SELECT 1 FROM rf010_recibo_retomada r WHERE r.evento_id = h.id AND r.frete_id = h.frete_id)
+             OR EXISTS (SELECT 1 FROM rf010_recibo_encerramento r WHERE r.evento_id = h.id AND r.frete_id = h.frete_id))
             """;
+    private static final String TERMINAL_EVENT = """
+            LEFT JOIN LATERAL (
+                SELECT h.data_hora, %s AS utc FROM historico_execucao_frete h
+                WHERE h.frete_id = f.id AND h.tipo_evento = CASE f.status
+                    WHEN 'CONCLUIDO' THEN 'CONCLUSAO'
+                    WHEN 'CANCELADO' THEN 'CANCELAMENTO'
+                    WHEN 'ENCERRADO_SEM_CONCLUSAO' THEN 'ENCERRAMENTO_SEM_CONCLUSAO'
+                END ORDER BY h.data_hora DESC, h.id DESC LIMIT 1
+            ) terminal ON true
+            """.formatted(EVENT_UTC);
+    private static final String CIVIL_COMPLETION =
+            "CASE WHEN f.status = 'CONCLUIDO' THEN f.data_hora_conclusao END";
 
     private final JdbcClient db;
 
@@ -79,8 +91,9 @@ public class AdminConsultationService {
     public record UserDetail(User usuario, List<Authorization> autorizacoes) {}
     public record Freight(long id, String modalidade, String situacao, String origem, String destino,
                           LocalDateTime previstoEm, LocalDateTime contratadoEm, LocalDateTime referenciaEm,
-                          String cliente, String prestador, String motorista, String veiculo, String placa) {}
-    public record Event(long id, String tipo, String autor, LocalDateTime registradoEmUtc) {}
+                          String cliente, String prestador, String motorista, String veiculo, String placa,
+                          LocalDateTime conclusaoInformadaEm, String origemReferencia, boolean referenciaUtc) {}
+    public record Event(long id, String tipo, String autor, LocalDateTime registradoEmUtc, boolean horarioUtc) {}
     public record FreightDetail(Freight frete, Page<Event> registros) {}
 
     public Overview overview() {
@@ -159,24 +172,34 @@ public class AdminConsultationService {
         long total = db.sql("SELECT count(*) FROM historico_execucao_frete WHERE frete_id = :id")
                 .param("id", id).query(Long.class).single();
         var events = db.sql("""
-                SELECT h.id, h.tipo_evento AS tipo, u.nome AS autor, h.data_hora AS "registradoEmUtc"
+                SELECT h.id, h.tipo_evento AS tipo, u.nome AS autor, h.data_hora AS "registradoEmUtc",
+                       %s AS "horarioUtc"
                 FROM historico_execucao_frete h JOIN usuario u ON u.id = h.usuario_autor_id
                 WHERE h.frete_id = :id ORDER BY h.data_hora DESC, h.id DESC LIMIT :size OFFSET :offset
-                """).param("id", id).param("size", size).param("offset", (long) page * size).query(Event.class).list();
+                """.formatted(EVENT_UTC)).param("id", id).param("size", size).param("offset", (long) page * size).query(Event.class).list();
         return new FreightDetail(freight, new Page<>(events, page, size, total));
     }
 
     private static String freightSelection(boolean history) {
+        String reference = history ? "COALESCE(terminal.data_hora, " + CIVIL_COMPLETION + ", f.criado_em)"
+                : "s.data_hora_pretendida";
+        String source = history ? """
+                CASE WHEN terminal.data_hora IS NOT NULL THEN 'EVENTO_TERMINAL'
+                     WHEN f.status = 'CONCLUIDO' AND f.data_hora_conclusao IS NOT NULL THEN 'CONCLUSAO_INFORMADA'
+                     ELSE 'CONTRATACAO' END
+                """ : "'PREVISAO'";
         return """
                 WITH selecao AS (
                   SELECT f.id, s.modalidade, f.status AS situacao,
                          o.cidade || ' / ' || o.estado AS origem, d.cidade || ' / ' || d.estado AS destino,
                          s.data_hora_pretendida AS "previstoEm", f.criado_em AS "contratadoEm",
                          %s AS "referenciaEm", c.nome AS cliente, p.nome AS prestador,
-                         m.nome AS motorista, v.marca || ' ' || v.modelo AS veiculo, v.placa
-                  %s WHERE f.status IN (:states)
+                         m.nome AS motorista, v.marca || ' ' || v.modelo AS veiculo, v.placa,
+                         %s AS "conclusaoInformadaEm", %s AS "origemReferencia", %s AS "referenciaUtc"
+                  %s %s WHERE f.status IN (:states)
                 )
-                """.formatted(history ? TERMINAL_DATE : "s.data_hora_pretendida", FREIGHT_FROM);
+                """.formatted(reference, CIVIL_COMPLETION, source, history ? "COALESCE(terminal.utc, false)" : "false",
+                        FREIGHT_FROM, history ? TERMINAL_EVENT : "");
     }
 
     private static User mapUser(ResultSet rs, int row) throws SQLException {

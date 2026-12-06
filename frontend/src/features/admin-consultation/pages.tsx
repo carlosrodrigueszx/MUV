@@ -26,11 +26,21 @@ const events: Record<string, string> = {
   CANCELAMENTO: "Cancelamento", CONCLUSAO: "Conclusão", ENCERRAMENTO_SEM_CONCLUSAO: "Encerramento sem conclusão",
 };
 const authorization: Record<string, string> = { PENDENTE: "Pendente", APROVADO: "Aprovado", REJEITADO: "Rejeitado" };
-const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" });
 const number = new Intl.NumberFormat("pt-BR");
 
 function date(value: string) {
-  return dateTime.format(new Date(value));
+  // The API sends offset-free timestamp components. Preserve their wall-clock values.
+  const timestamp = new Date(`${value}Z`);
+  return Number.isNaN(timestamp.valueOf()) ? "Não informado" : dateTime.format(timestamp);
+}
+
+function historyDate(freight: Freight): [string, string] {
+  if (freight.conclusaoInformadaEm) return ["Conclusão informada", date(freight.conclusaoInformadaEm)];
+  if (freight.origemReferencia === "EVENTO_TERMINAL") {
+    return ["Registro do encerramento", date(freight.referenciaEm) + (freight.referenciaUtc ? " (UTC)" : "")];
+  }
+  return ["Referência do histórico (contratação)", date(freight.referenciaEm)];
 }
 
 function useListQuery(filters: readonly string[]) {
@@ -630,6 +640,8 @@ function FreightCard({
 }) {
   const people = freight.modalidade === "PESSOA";
   const ModeIcon = people ? LuUsers : LuPackage;
+  const [dateLabel, dateValue] = history ? historyDate(freight)
+    : [people ? "Embarque previsto" : "Coleta prevista", date(freight.previstoEm)];
 
   return (
     <li className={`${card} flex min-w-0 flex-col gap-4`}>
@@ -694,12 +706,10 @@ function FreightCard({
         <LuCalendarDays aria-hidden="true" className="mt-1 size-5 shrink-0 text-[#1D695B]" />
         <div className="min-w-0">
           <p className="text-xs text-[#56696e]">
-            {history
-              ? "Data de referência do histórico"
-              : people ? "Embarque previsto" : "Coleta prevista"}
+            {dateLabel}
           </p>
           <p className="mt-1 text-sm font-semibold">
-            {date(history ? freight.referenciaEm : freight.previstoEm)}
+            {dateValue}
           </p>
         </div>
       </div>
@@ -771,10 +781,7 @@ function FreightSummary({ freight, history }: {
           [people ? "Embarque previsto" : "Coleta prevista",
             date(freight.previstoEm)],
           ["Contratação", date(freight.contratadoEm)],
-          ...(history ? [
-            ["Data de referência do histórico",
-              date(freight.referenciaEm)] as [string, ReactNode]
-          ] : []),
+          ...(history ? [historyDate(freight)] : []),
         ]} />
       </div>
 
@@ -840,9 +847,9 @@ function EventItem({ event }: { event: Event }) {
       <div className="min-w-0 flex-1 space-y-2 rounded-xl bg-[#f4f6f7] p-4">
         <time
           className="block text-xs font-semibold text-[#1D695B]"
-          dateTime={`${event.registradoEmUtc}Z`}
+          dateTime={event.registradoEmUtc + (event.horarioUtc ? "Z" : "")}
         >
-          {event.registradoEmUtc.slice(0, 16).replace("T", " ")} (UTC)
+          {date(event.registradoEmUtc)}{event.horarioUtc ? " (UTC)" : ""}
         </time>
         <p className="font-semibold">
           {events[event.tipo] ?? event.tipo}

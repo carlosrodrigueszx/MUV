@@ -13,9 +13,10 @@ export type UserDetail = { usuario: User; autorizacoes: { modalidade: string; si
 export type Freight = {
   id: number; modalidade: string; situacao: string; origem: string; destino: string;
   previstoEm: string; contratadoEm: string; referenciaEm: string;
+  conclusaoInformadaEm: string | null; origemReferencia: string; referenciaUtc: boolean;
   cliente: string; prestador: string; motorista: string | null; veiculo: string | null; placa: string | null;
 };
-export type Event = { id: number; tipo: string; autor: string; registradoEmUtc: string };
+export type Event = { id: number; tipo: string; autor: string; registradoEmUtc: string; horarioUtc: boolean };
 export type FreightDetail = { frete: Freight; registros: Page<Event> };
 
 type Result<T> = { data: T } | { error: string };
