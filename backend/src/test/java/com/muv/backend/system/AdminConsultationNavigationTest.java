@@ -48,6 +48,12 @@ class AdminConsultationNavigationTest {
     @Test
     void opensRealModulesFiltersWithoutLosingKeyboardAccessAndDeniesOtherProfiles() {
         AdminConsultationFixture.insert(db, passwords.encode(fixturePassword));
+        db.sql("""
+                INSERT INTO usuario (id, nome, telefone, email, senha)
+                SELECT 32500+n, 'Perfil muito longo ' || repeat('Z', 65) || n,
+                       '85900325' || lpad(n::text, 3, '0'), 'perfil-' || n || '@example.test', 'fixture'
+                FROM generate_series(1, 21) n
+                """).update();
         var driver = drivers.getObject();
         try {
             var wait = new WebDriverWait(driver, Duration.ofSeconds(15));
@@ -71,7 +77,20 @@ class AdminConsultationNavigationTest {
                         .as("overflow at %s px", width).isEqualTo(true);
             }
 
-            driver.get(base + "/admin/usuarios");
+            wait.until(elementToBeClickable(By.cssSelector("main a[href='/admin/usuarios']"))).click();
+            wait.until(textToBePresentInElementLocated(By.tagName("main"), "usuários encontrados"));
+            driver.findElement(By.name("termo")).sendKeys("Perfil muito longo");
+            driver.findElement(By.cssSelector("form button[type=submit]")).click();
+            wait.until(textToBePresentInElementLocated(By.tagName("main"), "21 usuários encontrados"));
+            wait.until(elementToBeClickable(By.xpath("//button[.='Próxima']"))).click();
+            wait.until(urlContains("pagina=1"));
+            wait.until(elementToBeClickable(By.cssSelector("main [aria-label^='Consultar usuário']"))).click();
+            wait.until(elementToBeClickable(By.linkText("Voltar aos usuários"))).click();
+            wait.until(urlContains("pagina=1"));
+            wait.until(textToBePresentInElementLocated(By.tagName("main"), "Página 2 de 2"));
+            assertThat(driver.findElement(By.name("termo")).getDomProperty("value")).isEqualTo("Perfil muito longo");
+            driver.findElement(By.cssSelector("form button[type=reset]")).click();
+            wait.until(urlToBe(base + "/admin/usuarios"));
             wait.until(textToBePresentInElementLocated(By.tagName("main"), "Autônomo Fictício"));
             var search = driver.findElement(By.name("termo"));
             search.sendKeys("Empresa");
@@ -90,13 +109,29 @@ class AdminConsultationNavigationTest {
             wait.until(textToBePresentInElementLocated(By.tagName("main"), "Motorista Fictício"));
             assertThat(driver.findElement(By.tagName("main")).getText()).doesNotContain("Descrição privada");
 
-            driver.get(base + "/admin/historico?situacao=CONCLUIDO");
+            driver.get(base + "/admin");
+            wait.until(elementToBeClickable(By.cssSelector("main a[href$='situacao=CONCLUIDO']"))).click();
             wait.until(elementToBeClickable(By.cssSelector("[aria-label='Consultar frete nº 32235']")));
             assertThat(driver.findElements(By.cssSelector("[aria-label='Consultar frete nº 32236']"))).isEmpty();
+            assertThat(driver.findElements(By.cssSelector("form input[type=date]"))).isEmpty();
+            assertThat(new Select(driver.findElement(By.name("situacao"))).getFirstSelectedOption()
+                    .getDomProperty("value")).isEqualTo("CONCLUIDO");
+            wait.until(elementToBeClickable(By.cssSelector("[aria-label='Consultar frete nº 32235']"))).click();
+            wait.until(textToBePresentInElementLocated(By.tagName("main"), "Conclusão informada"));
+            wait.until(elementToBeClickable(By.cssSelector("main a[href$='situacao=CONCLUIDO']"))).click();
+            wait.until(urlToBe(base + "/admin/historico?situacao=CONCLUIDO"));
+            driver.findElement(By.cssSelector("form button[type=reset]")).click();
+            wait.until(urlToBe(base + "/admin/historico"));
+            wait.until(elementToBeClickable(By.cssSelector("[aria-label='Consultar frete nº 32236']")));
             wait.until(elementToBeClickable(By.cssSelector("aside a[href='/admin/prestadores']")))
                     .sendKeys(Keys.ENTER);
             wait.until(urlToBe(base + "/admin/prestadores"));
             wait.until(textToBePresentInElementLocated(By.tagName("main"), "Autorizações"));
+            wait.until(elementToBeClickable(By.cssSelector("header summary"))).sendKeys(Keys.ENTER);
+            wait.until(elementToBeClickable(By.xpath("//button[normalize-space(.)='Sair']"))).sendKeys(Keys.ENTER);
+            wait.until(urlToBe(base + "/admin/login"));
+            driver.get(base + "/admin");
+            wait.until(urlToBe(base + "/admin/login"));
         } finally {
             driver.quit();
         }

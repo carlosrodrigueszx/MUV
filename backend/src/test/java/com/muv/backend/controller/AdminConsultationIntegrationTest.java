@@ -121,4 +121,45 @@ class AdminConsultationIntegrationTest {
                 .andExpect(jsonPath("$.registros.itens[0].descricao").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.registros.itens[0].justificativa").doesNotHaveJsonPath());
     }
+
+    @Test
+    void distinguishesCivilCompletionUtcRegistrationAndLegacyReference() throws Exception {
+        mvc.perform(get(ROOT + "/fretes/historico/32235").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.frete.origemReferencia").value("EVENTO_TERMINAL"))
+                .andExpect(jsonPath("$.frete.conclusaoInformadaEm").exists())
+                .andExpect(jsonPath("$.frete.referenciaUtc").value(true));
+        mvc.perform(get(ROOT + "/fretes/historico/32236").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.frete.referenciaUtc").value(true))
+                .andExpect(jsonPath("$.registros.itens[0].horarioUtc").value(true));
+        mvc.perform(get(ROOT + "/fretes/historico/32237").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.frete.referenciaUtc").value(false));
+        db.sql("DELETE FROM historico_execucao_frete WHERE frete_id = 32236").update();
+        mvc.perform(get(ROOT + "/fretes/historico/32236").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.frete.origemReferencia").value("CONTRATACAO"))
+                .andExpect(jsonPath("$.frete.referenciaUtc").value(false));
+    }
+
+    @Test
+    void reflectsCancellationByTheContractingClientInListsIndicatorsAndTimeline() throws Exception {
+        mvc.perform(get(ROOT + "/fretes/ativos/32232").session(admin)).andExpect(status().isOk());
+        var csrf = csrf(client);
+        mvc.perform(post("/api/fretes/32232/cancelamento").session(client)
+                        .header(csrf.header(), csrf.token()).contentType("application/json")
+                        .content("""
+                                {"justificativa":"Cancelamento fictício de auditoria."}
+                                """))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(ROOT + "/visao-geral").session(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fretesAtivos").value(3))
+                .andExpect(jsonPath("$.situacoes.CANCELADO").value(2));
+        mvc.perform(get(ROOT + "/fretes/ativos/32232").session(admin)).andExpect(status().isNotFound());
+        mvc.perform(get(ROOT + "/fretes/historico/32232").session(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.frete.situacao").value("CANCELADO"))
+                .andExpect(jsonPath("$.registros.itens[0].tipo").value("CANCELAMENTO"))
+                .andExpect(jsonPath("$.registros.itens[0].justificativa").doesNotHaveJsonPath());
+    }
 }
