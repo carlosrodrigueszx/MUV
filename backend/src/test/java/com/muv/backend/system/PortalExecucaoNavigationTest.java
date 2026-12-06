@@ -93,10 +93,13 @@ class PortalExecucaoNavigationTest extends NavegacaoExecucaoFixture {
         assertThat(atalho.getText()).isEqualTo("Acompanhar execução");
         atalho.click();
         espera(motorista).until(ExpectedConditions.urlToBe(base + rota));
-        esperarTexto(motorista, "FR-" + id + " · " + estado);
+        var contexto = espera(motorista).until(ExpectedConditions.visibilityOfElementLocated(
+                By.cssSelector("main section[aria-label='Contexto do frete']")));
+        assertThat(contexto.findElement(By.tagName("h2")).getText()).isEqualTo("Frete nº " + id);
+        assertThat(contexto.findElement(By.cssSelector("header > span")).getText()).isEqualTo(estado);
         for (String acao : acoes) {
             espera(motorista).until(ExpectedConditions.elementToBeClickable(
-                    By.xpath("//main//button[normalize-space()='" + acao + "']")));
+                    By.cssSelector("main button[aria-label='" + acao + "']")));
         }
     }
 

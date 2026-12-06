@@ -6,23 +6,23 @@ type AcaoFormulario = Exclude<AcaoExecucao, "INICIO">;
 
 const rotulos = {
   OCORRENCIA: {
-    titulo: "Registre uma ocorrência", texto: "Descrição da ocorrência",
-    efeito: "O frete permanece em execução.", confirmar: "Registrar ocorrência",
+    titulo: "Registrar ocorrência", texto: "Descrição da ocorrência",
+    efeito: "A situação do frete permanece inalterada.", confirmar: "Registrar ocorrência",
     voltar: "Voltar sem registrar", aceite: null,
   },
   INTERRUPCAO: {
-    titulo: "Registre uma ocorrência", texto: "Justificativa obrigatória",
-    efeito: "A situação mudará para Interrompido.", confirmar: "Registrar e interromper execução",
+    titulo: "Registrar interrupção", texto: "Motivo da interrupção",
+    efeito: "O frete ficará interrompido após a confirmação.", confirmar: "Registrar e interromper execução",
     voltar: "Voltar sem registrar", aceite: null,
   },
   RETOMADA: {
-    titulo: "Retome a execução com segurança", texto: "Justificativa da retomada",
-    efeito: "Após confirmar: Em execução", confirmar: "Confirmar retomada",
+    titulo: "Retomar execução", texto: "Justificativa da retomada",
+    efeito: "O frete voltará à situação Em execução.", confirmar: "Confirmar retomada",
     voltar: "Voltar ao acompanhamento", aceite: "Confirmo que é possível prosseguir com o serviço.",
   },
   ENCERRAMENTO_SEM_CONCLUSAO: {
-    titulo: "Encerre sem marcar como concluído", texto: "Justificativa obrigatória",
-    efeito: "Esta ação não é uma conclusão",
+    titulo: "Encerrar frete sem conclusão", texto: "Motivo do encerramento",
+    efeito: "O frete será encerrado sem conclusão.",
     confirmar: "Encerrar sem conclusão",
     voltar: "Voltar e manter interrompido", aceite: "Confirmo que o frete não foi concluído.",
   },
@@ -108,7 +108,7 @@ export function FormularioExecucao({
     <>
       <h1 tabIndex={-1} ref={focarAoMontar} className="text-2xl font-bold">{exigeAtualizacao ? "Confirmação recusada" : textos.titulo}</h1>
       <p className="mt-2 text-sm text-[#637479]">
-        FR-{contexto.freteId}
+        Frete nº {contexto.freteId}
         {!exigeAtualizacao && <>
           {" · "}{interrompido || ocorrenciaEmInterrupcao ? "Interrompido" : "Em execução"}
           {!interrompido && ` · Usuário autorizado: ${contexto.usuarioAutenticado}`}
@@ -147,13 +147,13 @@ export function FormularioExecucao({
             <textarea className={campo} name="texto" defaultValue={rascunho?.texto} required rows={3} disabled={enviando} readOnly={somenteReenvio} />
           </label>
           {!interrompido && <label className="block text-sm font-medium">
-            Local da ocorrência
+            Local da ocorrência (opcional)
             <input name="localOcorrencia" className={campo} defaultValue={rascunho?.localOcorrencia}
               disabled={enviando} readOnly={somenteReenvio} />
           </label>}
           {acao === "RETOMADA" && !exigeAtualizacao && contexto.recursos && (
             <div className="rounded-lg bg-[#e5f2ee] p-3 text-sm">
-              <p className="font-medium">Recursos confirmados</p>
+              <p className="font-medium">Recursos designados</p>
               <p>{contexto.recursos.motorista} · {contexto.recursos.veiculo} · {contexto.recursos.placa} · Compatíveis com {contexto.modalidade === "ENCOMENDA" ? "encomendas" : "transporte de pessoas"}</p>
             </div>
           )}
@@ -188,18 +188,18 @@ export function FormularioExecucao({
         </form>
         <aside className="min-w-0 space-y-3 self-start rounded-xl border border-[#dfe6e7] bg-white p-5 text-sm">
           <h2 className="font-semibold">{
-            exigeAtualizacao ? "Contexto do frete" : acao === "RETOMADA" ? "Interrupção em aberto"
-              : acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "Revise antes de confirmar" : "Efeito deste registro"
+            exigeAtualizacao ? "Contexto do frete" : acao === "RETOMADA" ? "Interrupção atual"
+              : acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "Revise antes de confirmar" : "Efeito da operação"
           }</h2>
           {exigeAtualizacao && <p>Atualize o acompanhamento para consultar a situação e as ações disponíveis.</p>}
           {acao === "RETOMADA" && !exigeAtualizacao && interrupcao && (
             <div className="break-words rounded-lg bg-[#f5f7f8] p-3">
               {interrupcao.horarioRegistro && (
-                <p>Horário do registro: <time dateTime={interrupcao.horarioRegistro}>{
+                <p>Data e hora do registro (UTC): <time dateTime={interrupcao.horarioRegistro}>{
                   new Intl.DateTimeFormat("pt-BR", {
                     dateStyle: "short", timeStyle: "short", timeZone: "UTC",
                   }).format(new Date(interrupcao.horarioRegistro))
-                } UTC</time></p>
+                }</time></p>
               )}
               <p className="font-medium">{interrupcao.justificativa}</p>
               <p>Por {interrupcao.autor}</p>
@@ -213,8 +213,7 @@ export function FormularioExecucao({
               {acao === "RETOMADA" && "A retomada e sua justificativa serão adicionadas ao histórico."}
             </p>
           )}
-          {!interrompido && !exigeAtualizacao && <p>O registro preserva autor, data, horário e {acao === "OCORRENCIA" ? "descrição" : "justificativa"} no histórico. O serviço não será marcado como concluído.</p>}
-          {encerramento && !exigeAtualizacao && <p>Nenhuma entrega será registrada como realizada.</p>}
+          {!interrompido && !exigeAtualizacao && <p>O histórico incluirá o responsável, a data e a hora do registro e a {acao === "OCORRENCIA" ? "descrição" : "justificativa"}.</p>}
           {encerramento && !exigeAtualizacao && (
             <div className="rounded-lg bg-[#f5f7f8] p-3">
               <p className="font-medium">Responsável pelo registro</p>
@@ -223,7 +222,7 @@ export function FormularioExecucao({
           )}
           {!interrompido && !exigeAtualizacao && contexto.recursos && (
             <div className="rounded-lg bg-[#f5f7f8] p-3">
-              <p className="font-medium">Recursos atuais</p>
+              <p className="font-medium">Recursos designados</p>
               <p>{contexto.recursos.motorista}</p>
               <p>{contexto.recursos.veiculo} · {contexto.recursos.placa}</p>
             </div>

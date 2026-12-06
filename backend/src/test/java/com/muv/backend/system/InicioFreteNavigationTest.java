@@ -67,15 +67,16 @@ class InicioFreteNavigationTest extends NavegacaoExecucaoFixture {
                     };
                     """);
             clicar(driver, "Confirmar início");
-            esperarTexto(driver, "A confirmação ficou sem resposta");
+            esperarTexto(driver, "Não foi possível confirmar o resultado da operação");
             clicar(driver, "Tentar novamente");
             esperarTexto(driver, "Execução iniciada.");
             WebElement inicio = espera(driver).until(d -> d.findElement(
                     By.cssSelector("section[aria-labelledby='registros-execucao'] li")));
-            assertThat(inicio.getText()).contains("Execução iniciada", "Por Motorista Atual", "Horário de registro (UTC)")
-                    .doesNotContain("Horário informado");
+            assertThat(inicio.getText()).contains("Execução iniciada", "Por Motorista Atual", "Data e hora do registro (UTC)")
+                    .doesNotContain("Data e hora informadas");
             assertThat(inicio.findElements(By.tagName("time"))).hasSize(1);
             assertThat(js(driver).executeScript("return inicios.length === 2 && inicios[0] === inicios[1]")).isEqualTo(true);
+            abrirExecucao(driver);
             clicar(driver, "Registrar ocorrência");
             esperarTexto(driver, "A data e a hora serão registradas automaticamente ao confirmar.");
             assertThat(driver.findElements(By.cssSelector("input[name=data], input[name=horario]"))).isEmpty();
@@ -85,28 +86,31 @@ class InicioFreteNavigationTest extends NavegacaoExecucaoFixture {
             clicar(driver, "Registrar ocorrência");
             esperarTexto(driver, "Ocorrência registrada.");
             driver.navigate().refresh();
-            esperarTexto(driver, "FR-910061 · Em execução");
+            esperarEstado(driver, 910061, "Em execução");
+            abrirRegistros(driver);
             esperarTexto(driver, "Parada informada aos passageiros");
             By eventos = By.cssSelector("section[aria-labelledby='registros-execucao'] ol > li");
             var historico = driver.findElements(eventos);
             assertThat(historico).hasSize(2);
             assertThat(historico.get(0).getText()).contains("Ocorrência registrada", "Por Motorista Atual",
-                    "Horário de registro (UTC)").doesNotContain("Horário informado");
+                    "Data e hora do registro (UTC)").doesNotContain("Data e hora informadas");
             assertThat(historico.get(0).findElements(By.tagName("time")))
                     .extracting(horario -> horario.getDomAttribute("datetime"))
                     .satisfiesExactly(registro -> assertThat(registro).endsWith("Z"));
             WebElement registro = historico.get(0).findElement(By.tagName("time"));
             assertThat(registro.getText()).endsWith(registro.getDomAttribute("datetime").substring(11, 16));
             assertThat(historico.get(1).getText()).contains("Execução iniciada", "Por Motorista Atual");
+            abrirExecucao(driver);
             WebElement acaoOcorrencia = driver.findElement(
-                    By.xpath("//button[normalize-space()='Registrar ocorrência']"));
+                    By.cssSelector("button[aria-label='Registrar ocorrência']"));
             js(driver).executeScript("arguments[0].focus()", acaoOcorrencia);
             acaoOcorrencia.sendKeys(Keys.TAB);
-            assertThat(driver.switchTo().activeElement().getText()).isEqualTo("Registrar interrupção");
+            assertThat(driver.switchTo().activeElement().getAccessibleName()).isEqualTo("Registrar interrupção");
             assertThat(js(driver).executeScript("""
                     const acao = document.activeElement;
                     return acao.matches(':focus-visible') && getComputedStyle(acao).outlineStyle !== 'none';
                     """)).isEqualTo(true);
+            abrirRegistros(driver);
             Path capturas = Files.createDirectories(Path.of("target", "rf010-incremento-a"));
             for (int largura : new int[]{1360, 390, 320}) {
                 ((ChromiumDriver) driver).executeCdpCommand("Emulation.setDeviceMetricsOverride",

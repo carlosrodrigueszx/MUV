@@ -69,7 +69,7 @@ class AcordoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
         capturar(motorista, prefixo + "-formulario-recusado");
         clicar(motorista, "Atualizar acompanhamento");
         esperarTexto(motorista, "Há uma alteração de acordo pendente.");
-        assertThat(motorista.findElements(By.xpath("//button[normalize-space()='" + acao + "']"))).isEmpty();
+        assertThat(motorista.findElements(By.xpath("//button[@aria-label='" + acao + "']"))).isEmpty();
         if (!inicio) {
             esperarTexto(motorista, "Registrar ocorrência");
             esperarTexto(motorista, "Encerrar sem conclusão");
@@ -81,9 +81,9 @@ class AcordoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
         motorista.navigate().refresh();
         clicar(motorista, acao);
         confirmar(motorista, inicio);
-        esperarTexto(motorista, "FR-" + frete + " · Em execução");
+        esperarEstado(motorista, frete, "Em execução");
         motorista.navigate().refresh();
-        esperarTexto(motorista, "FR-" + frete + " · Em execução");
+        esperarEstado(motorista, frete, "Em execução");
     }
 
     private void confirmar(WebDriver motorista, boolean inicio) {

@@ -60,7 +60,7 @@ export function TransicaoFormulario({ contexto, acao, onConfirmada, onVoltar, on
         throw erro;
       }
       setSomenteReenvio(true);
-      throw new Error("A confirmação ficou sem resposta. Tente novamente para recuperar o mesmo registro.", {
+      throw new Error("Não foi possível confirmar o resultado da operação. Tente novamente para verificar o mesmo registro.", {
         cause: erro,
       });
     }
@@ -84,7 +84,7 @@ export function TransicaoFormulario({ contexto, acao, onConfirmada, onVoltar, on
     return (
       <section className="space-y-4 rounded-xl border border-[#dfe6e7] bg-white p-5">
         <h1 ref={focarAoMontar} tabIndex={-1} className="text-2xl font-bold">{exigeAtualizacao ? "Confirmação recusada" : "Iniciar execução"}</h1>
-        <p>FR-{contexto.freteId}{!exigeAtualizacao && " · Após confirmar, o frete ficará em execução."}</p>
+        <p>Frete nº {contexto.freteId}{!exigeAtualizacao && " · Após confirmar, o frete ficará em execução."}</p>
         {!exigeAtualizacao && <p>A data e a hora serão registradas automaticamente ao confirmar.</p>}
         {erroInicio && <p ref={focarAoMontar} tabIndex={-1} role="alert"
           className="rounded-lg bg-[#fff2dd] p-3 text-[#172b35]">{exigeAtualizacao && "A operação não foi realizada. "}{erroInicio}</p>}

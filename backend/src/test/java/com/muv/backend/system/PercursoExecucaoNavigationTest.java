@@ -75,10 +75,11 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
                     empresa.get(rota);
                     clicar(empresa, "Registrar interrupção");
                     new Select(empresa.findElement(By.name("tipo"))).selectByValue("OCORRENCIA");
-                    esperarTexto(empresa, "O frete permanece em execução.");
+                    esperarTexto(empresa, "A situação do frete permanece inalterada.");
                     preencher(empresa, "Aviso do prestador");
                     clicar(empresa, "Registrar ocorrência");
                     esperarTexto(empresa, "Ocorrência registrada.");
+                    abrirExecucao(motorista);
                     clicar(motorista, "Registrar interrupção");
                     preencher(motorista, "Via bloqueada");
                     clicar(motorista, "Registrar e interromper execução");
@@ -94,18 +95,19 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
                     preencher(empresa, "Relato durante a interrupção");
                     clicar(empresa, "Registrar ocorrência");
                     esperarTexto(empresa, "Ocorrência registrada.");
-                    esperarTexto(empresa, "FR-" + id + " · Interrompido");
+                    esperarEstado(empresa, id, "Interrompido");
                     assertThat(db.sql("""
                             SELECT count(*) FROM rf010_recibo_ocorrencia o JOIN rf010_recibo_interrupcao i
                             ON i.evento_id = o.interrupcao_id AND i.frete_id = o.frete_id
                             WHERE o.frete_id = :id AND o.estado_resultante = 'INTERROMPIDO'
                             """).param("id", id).query(Long.class).single()).isEqualTo(1L);
+                    abrirExecucao(empresa);
                     clicar(empresa, retomar ? "Retomar execução" : "Encerrar sem conclusão");
                     if (retomar) {
                         esperarTexto(empresa, "Via bloqueada");
                         esperarTexto(empresa, "Motorista Atual");
                     } else {
-                        esperarTexto(empresa, "Esta ação não é uma conclusão");
+                        esperarTexto(empresa, "O frete será encerrado sem conclusão.");
                     }
                     preencher(empresa, retomar ? "Via liberada" : "Não foi possível prosseguir");
                     empresa.findElement(By.name("confirmou")).click();
@@ -113,7 +115,7 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
                     esperarTexto(empresa, retomar ? "Retomada registrada." : "Encerramento sem conclusão registrado.");
                     assertThat(empresa.switchTo().activeElement().getDomAttribute("role")).isEqualTo("status");
                     empresa.navigate().refresh();
-                    esperarTexto(empresa, "FR-" + id + " · " + (retomar ? "Em execução" : "Encerrado sem conclusão"));
+                    esperarEstado(empresa, id, retomar ? "Em execução" : "Encerrado sem conclusão");
                     assertThat(db.sql("""
                             SELECT tipo_evento || '/' || usuario_autor_id FROM historico_execucao_frete
                             WHERE frete_id = :id ORDER BY id
@@ -166,10 +168,12 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
         try {
             String rota = base + "/fretes/910063/execucao";
             driver.get(rota);
+            abrirRegistros(driver);
             esperarTexto(driver, "Trânsito lento");
             var legado = driver.findElement(By.xpath(
                     "//section[@aria-labelledby='registros-execucao']//li[p='Trânsito lento']"));
             assertThat(legado.findElements(By.tagName("time"))).isEmpty();
+            abrirExecucao(driver);
             clicar(driver, "Registrar ocorrência");
             preencher(driver, "Texto do ciclo anterior");
             String ocorrencia = driver.getWindowHandle();
@@ -211,13 +215,14 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
             }
             navegador.executeCdpCommand("Emulation.clearDeviceMetricsOverride", Map.of());
             driver.switchTo().window(principal);
+            abrirExecucao(driver);
             clicar(driver, "Encerrar sem conclusão");
             tecladoECaptura(driver, "encerramento", List.of("texto","situacaoEncomenda","confirmou","submit","voltar"));
             clicar(driver, "Voltar e manter interrompido");
             clicar(driver, "Retomar execução");
             esperarTexto(driver, "Interrupção de teste");
             esperarTexto(driver, "Motorista Atual");
-            esperarTexto(driver, "Recursos confirmados");
+            esperarTexto(driver, "Recursos designados");
             tecladoECaptura(driver, "retomada", List.of("texto","confirmou","submit","voltar"));
             preencher(driver, "Via liberada");
             driver.findElement(By.name("confirmou")).click();
@@ -236,9 +241,9 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
             esperarTexto(driver, "Não foi possível consultar o frete");
             assertThat(driver.switchTo().activeElement().getDomAttribute("role")).isEqualTo("alert");
             clicar(driver, "Tentar novamente");
-            esperarTexto(driver, "FR-910063 · Em execução");
+            esperarEstado(driver, 910063, "Em execução");
             assertThat(driver.switchTo().activeElement().getText())
-                    .isEqualTo("Retomada registrada. Confira o registro no histórico abaixo.");
+                    .isEqualTo("Retomada registrada. Consulte os detalhes na aba Registros.");
             driver.switchTo().window(ocorrenciaInterrompida);
             clicar(driver, "Registrar ocorrência");
             esperarTexto(driver, "Atualizar acompanhamento");
@@ -257,7 +262,7 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
             assertThat(db.sql("SELECT tipo_evento FROM historico_execucao_frete WHERE frete_id=910063 ORDER BY id")
                     .query(String.class).list()).containsExactly("INICIO","OCORRENCIA","INTERRUPCAO","RETOMADA");
             driver.get(base + "/fretes/910061/execucao");
-            esperarTexto(driver, "FR-910061 · Pronto para início");
+            esperarEstado(driver, 910061, "Pronto para início");
             assertThat(driver.findElement(By.tagName("main")).getText()).doesNotContain("Texto do ciclo anterior", "Via liberada");
             assertThat(driver.findElements(By.name("texto"))).isEmpty();
         } finally { driver.quit(); }
@@ -268,22 +273,22 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
         WebDriver driver = entrar("atual");
         try {
             driver.get(base + "/fretes/910063/execucao");
-            esperarTexto(driver, "FR-910063 · Em execução");
+            esperarEstado(driver, 910063, "Em execução");
             String antes = snapshotExecucao();
             for (String acao : List.of("ocorrência", "interrupção")) {
                 clicar(driver, "Registrar " + acao);
                 preencher(driver, "Preenchimento sem confirmação");
                 assertThat(snapshotExecucao()).isEqualTo(antes);
                 if ("interrupção".equals(acao)) {
-                    esperarTexto(driver, "A situação mudará para Interrompido.");
-                    esperarTexto(driver, "O registro preserva autor, data, horário e justificativa");
+                    esperarTexto(driver, "O frete ficará interrompido após a confirmação.");
+                    esperarTexto(driver, "O histórico incluirá o responsável, a data e a hora do registro e a justificativa.");
                     esperarTexto(driver, "O motorista e o veículo atualmente designados serão mantidos.");
                     esperarTexto(driver, "A interrupção não cancela nem conclui o frete.");
-                    esperarTexto(driver, "Recursos atuais");
+                    esperarTexto(driver, "Recursos designados");
                     capturarLacuna(driver, "interrupcao-antes-da-confirmacao");
                 }
                 clicar(driver, "Voltar sem registrar");
-                esperarTexto(driver, "FR-910063 · Em execução");
+                esperarEstado(driver, 910063, "Em execução");
                 assertThat(snapshotExecucao()).isEqualTo(antes);
             }
         } finally {
@@ -312,7 +317,7 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
             preencher(driver, "Retomada de teste");
             driver.findElement(By.name("confirmou")).click();
             clicar(driver, "Confirmar retomada");
-            esperarTexto(driver, "FR-910062 · Em execução");
+            esperarEstado(driver, 910062, "Em execução");
 
             for (int i = 0; i < formulariosAntigos.size(); i++) {
                 driver.switchTo().window(formulariosAntigos.get(i));
@@ -321,11 +326,11 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
                 esperarTexto(driver, "Para encerrar o frete sem conclusão, registre primeiro uma interrupção da execução.");
                 assertThat(driver.switchTo().activeElement().getDomAttribute("role")).isEqualTo("alert");
                 assertThat(driver.findElement(By.tagName("main")).getText())
-                        .doesNotContain("FR-910062 · Interrompido", "Voltar e manter interrompido");
+                        .doesNotContain("Frete nº 910062 · Interrompido", "Voltar e manter interrompido");
                 assertThat(driver.findElement(By.name("texto")).getDomProperty("value")).isEqualTo("Encerramento de teste");
                 if (i == 0) capturarLacuna(driver, "encerramento-recusado");
                 clicar(driver, i == 0 ? "Atualizar acompanhamento" : "Voltar ao acompanhamento");
-                esperarTexto(driver, "FR-910062 · Em execução");
+                esperarEstado(driver, 910062, "Em execução");
             }
             assertThat(db.sql("SELECT count(*) FROM rf010_recibo_encerramento WHERE frete_id = 910062")
                     .query(Long.class).single()).isZero();
