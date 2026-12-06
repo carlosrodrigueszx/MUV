@@ -14,10 +14,13 @@ import org.springframework.web.server.ResponseStatusException;
 public class ContratacaoService {
     private final ContratacaoRepository repositorio;
     private final ApplicationEventPublisher eventos;
+    private final AgendaMotoristaService agenda;
 
-    public ContratacaoService(ContratacaoRepository repositorio, ApplicationEventPublisher eventos) {
+    public ContratacaoService(ContratacaoRepository repositorio, ApplicationEventPublisher eventos,
+            AgendaMotoristaService agenda) {
         this.repositorio = repositorio;
         this.eventos = eventos;
+        this.agenda = agenda;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -56,6 +59,7 @@ public class ContratacaoService {
         if (!"ENVIADA".equals(proposta.status())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A proposta não está disponível para aceite.");
         }
+        agenda.verificarNegociacao(proposta.prestadorId(), id);
         long frete = repositorio.registrar(id, proposta);
         eventos.publishEvent(new ContratacaoConfirmada(proposta.prestadorId(), id, frete));
         return new Aceite(frete, true);

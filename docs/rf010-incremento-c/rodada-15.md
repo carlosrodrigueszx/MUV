@@ -6,7 +6,7 @@ Após uma recusa que exige atualização, o formulário exibe “Confirmação r
 
 ## Diagnóstico do cadastro de veículos
 
-O navegador anterior acessou a aplicação por `http://127.0.0.1:15191`. A API de veículos usa uma URL relativa por padrão. O preview Vite encaminha `/api` para o destino configurado por `MUV_API_PROXY_TARGET`. No ambiente normal de desenvolvimento a origem padrão aceita pela cadeia de segurança de veículos é `http://localhost:5173` e o destino padrão do proxy é `http://127.0.0.1:8080`. O banco e backend desta verificação eram descartáveis, e o proxy foi direcionado ao backend local na porta 18095.
+O navegador anterior usou uma origem diferente do padrão do projeto. Foi usado um backend descartável para verificar a API de veículos por meio do proxy Vite.
 
 A comparação controlada enviou `OPTIONS /api/veiculos` diretamente ao backend com `Access-Control-Request-Method: POST` e `Access-Control-Request-Headers: content-type,x-csrf-token`. Com a origem antiga, o servidor retornou 403 e `Invalid CORS request`. Com `http://localhost:5173`, retornou 200, `Access-Control-Allow-Origin` para essa origem, `Access-Control-Allow-Credentials: true`, os métodos GET/HEAD/POST/PUT e os cabeçalhos solicitados.
 

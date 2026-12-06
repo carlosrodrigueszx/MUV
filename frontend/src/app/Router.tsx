@@ -87,7 +87,7 @@ export const Router: React.FC = () => {
         <Route path={autonomousPortal} element={<PortalOverview portal={autonomousPortal} />} />
         <Route path={autonomousPortal + "/fretes"} element={<FretesOperacionaisPage portal={autonomousPortal} />} />
         <Route element={<RotasDoAutonomo />}>
-          <Route path={autonomousPortal + "/agenda"} element={<DriverAgendaPage />} />
+          <Route path={autonomousPortal + "/agenda"} element={<DriverAgendaPage portal={autonomousPortal} />} />
           <Route path={autonomousPortal + "/solicitacoes"} element={<Disponiveis />} />
           <Route path={autonomousPortal + "/solicitacoes/:id/avaliacao"} element={<PaginaAvaliacao />} />
           <Route path={autonomousPortal + "/veiculos"} element={<Vehicles />} />

@@ -11,14 +11,14 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
 
 class ReciboOcorrenciaMigrationTest {
     @Test
-    void atualizaBancoV25ComReciboSemReescreverHistorico() throws Exception {
+    void atualizaBancoDaMainComAgendaEReciboSemReescreverHistorico() throws Exception {
         var url = System.getenv("MUV_RF010_DB_URL");
         if (url == null) throw new IllegalStateException("Configure o PostgreSQL isolado do RF010.");
         var usuario = System.getenv("MUV_RF010_DB_USER");
         var senha = System.getenv().getOrDefault("MUV_RF010_DB_PASSWORD", "");
         var esquema = "rf010_upgrade_" + UUID.randomUUID().toString().replace("-", "");
         var flyway = Flyway.configure().dataSource(url, usuario, senha).schemas(esquema);
-        flyway.target("25").load().migrate();
+        flyway.target("29").load().migrate();
         try (var conexao = DriverManager.getConnection(url, usuario, senha);
              var sql = conexao.createStatement()) {
             conexao.setSchema(esquema);
@@ -30,7 +30,14 @@ class ReciboOcorrenciaMigrationTest {
                     VALUES (910063, '366f8afc-ada4-4c16-90a9-693f10270bbb', 910074, 910073, 1,
                             'EM_EXECUCAO', 'EM_EXECUCAO', '2026-11-23 08:08', 'Ponto anterior')
                     """);
-            flyway.target("30").load().migrate();
+            sql.executeUpdate("INSERT INTO agenda_disponibilidade (usuario_id, online) VALUES (910003, false)");
+            var migracao = flyway.target("30").load();
+            assertThat(migracao.migrate().migrationsExecuted).isEqualTo(2);
+            migracao.validate();
+            try (var agenda = sql.executeQuery("SELECT online FROM agenda_disponibilidade WHERE usuario_id = 910003")) {
+                assertThat(agenda.next()).isTrue();
+                assertThat(agenda.getBoolean(1)).isFalse();
+            }
             try (var recibos = sql.executeQuery("""
                     SELECT r.interrupcao_id, r.ciclo_execucao_id, h.usuario_autor_id,
                            r.chave_operacao::text, r.local_ocorrencia, r.revisao_designacao,
