@@ -30,7 +30,7 @@ class ReciboOcorrenciaMigrationTest {
                     VALUES (910063, '366f8afc-ada4-4c16-90a9-693f10270bbb', 910074, 910073, 1,
                             'EM_EXECUCAO', 'EM_EXECUCAO', '2026-11-23 08:08', 'Ponto anterior')
                     """);
-            flyway.target("29").load().migrate();
+            flyway.target("30").load().migrate();
             try (var recibos = sql.executeQuery("""
                     SELECT r.interrupcao_id, r.ciclo_execucao_id, h.usuario_autor_id,
                            r.chave_operacao::text, r.local_ocorrencia, r.revisao_designacao,

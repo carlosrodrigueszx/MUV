@@ -20,10 +20,6 @@ abstract class NavegacaoExecucaoFixture {
     @Value("${selenium.base-url:http://localhost:5173}") String base;
 
     void preencher(WebDriver driver, String justificativa) {
-        js(driver).executeScript("""
-                document.querySelector('[name=data]').value = '2000-01-02';
-                document.querySelector('[name=horario]').value = '09:55';
-                """);
         driver.findElement(By.name("texto")).sendKeys(justificativa);
     }
 

@@ -219,3 +219,12 @@ Em `838f8d4`, o RF013 já recebe avisos das cinco ações para cliente e prestad
 Os riscos principais são recibo incompatível com dados existentes, pendência interpretada com uma regra divergente do RF009, bloqueios em ordem concorrente, referência de formulário antiga e exposição de campos operacionais. Verificar o contrato antes de implementar o bloqueio, rodar atualização de esquema e testes de concorrência em PostgreSQL isolado, e comparar permissões do GET, POST e tela. Proteger rotas de origem e preservar a leitura de legados.
 
 Em reversão, retirar a oferta das novas operações antes de alterar o caminho de escrita. Preservar todos os eventos e recibos já registrados e manter sua leitura e reenvio autorizado. Verificar compatibilidade antes de reimplantar uma versão anterior, pois ela não entende a nova referência. Caso seja necessário ajustar o esquema, usar migração compensatória que conserve os dados. P07, P08, P09, P10 e P11 seguem com o status da [proposta](proposal.md#decisões-humanas-desta-revisão).
+
+
+## Correção 01 — Horário automático do RF010
+
+Esta seção substitui, para novos registros, as descrições anteriores de campos obrigatórios de data e hora, incluindo os contratos e as referências visuais históricas.
+
+A aprovação substitui o preenchimento de data e hora nas novas confirmações do RF010. Preserva P03 para o histórico. O instante em `historico_execucao_frete.data_hora` continua vindo do relógio do PostgreSQL, em UTC, dentro da transação da confirmação. A consulta mantém o formato brasileiro com indicação UTC para auditoria e exibe horários civis históricos sem conversão, quando disponíveis.
+
+A V30 permite ausência de `data_hora_informada` nos quatro recibos operacionais do RF010 que exigiam esse campo. Preserva os valores anteriores, os vínculos e as chaves. Novos formulários omitem `data` e `horario`. Para compatibilidade, o POST aceita o par legado válido, sem usá-lo como horário de novas operações. Recibos anteriores com horário civil continuam exigindo correspondência com o par original no replay. Para recibos novos, o relógio do cliente fica fora da comparação e o replay retorna o evento original. A conclusão do RF012 e suas projeções permanecem sob aprovação própria.

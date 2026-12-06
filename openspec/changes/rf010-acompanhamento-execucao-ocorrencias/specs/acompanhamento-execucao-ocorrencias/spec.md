@@ -94,12 +94,12 @@ O sistema SHALL permitir ao motorista atualmente designado iniciar um frete em `
 
 ### Requirement: Registrar ocorrência sem mudar o estado do frete
 
-O sistema SHALL permitir ao prestador responsável ou ao motorista designado registrar uma ocorrência em `EM_EXECUCAO` ou `INTERROMPIDO`, exigindo descrição, data e horário. A ação MUST acrescentar `OCORRENCIA` ao histórico e manter o estado vigente, com referência ao ciclo de execução ou à interrupção em aberto, conforme o estado.
+O sistema SHALL permitir ao prestador responsável ou ao motorista designado registrar uma ocorrência em `EM_EXECUCAO` ou `INTERROMPIDO`, exigindo descrição. A ação MUST acrescentar `OCORRENCIA` ao histórico e manter o estado vigente, com referência ao ciclo de execução ou à interrupção em aberto, conforme o estado.
 
 #### Scenario: Registrar um atraso sem parar o serviço
 
 - **GIVEN** um frete em `EM_EXECUCAO`
-- **WHEN** um dos dois responsáveis autorizados confirma uma ocorrência com descrição, data e horário válidos
+- **WHEN** um dos dois responsáveis autorizados confirma uma ocorrência com descrição válida
 - **THEN** o estado anterior e o resultante são `EM_EXECUCAO`
 - **AND** o histórico identifica tipo `OCORRENCIA`, descrição, data, horário e conta autora.
 
@@ -143,12 +143,12 @@ O sistema SHALL permitir ao prestador responsável ou ao motorista designado reg
 
 ### Requirement: Interromper a execução mediante justificativa
 
-O sistema SHALL permitir ao prestador responsável ou ao motorista designado interromper um frete em `EM_EXECUCAO`, com justificativa, data e horário obrigatórios. A confirmação MUST mudar a situação para `INTERROMPIDO` e acrescentar `INTERRUPCAO` ao histórico sem concluir ou cancelar o frete.
+O sistema SHALL permitir ao prestador responsável ou ao motorista designado interromper um frete em `EM_EXECUCAO`, com justificativa obrigatória. A confirmação MUST mudar a situação para `INTERROMPIDO` e acrescentar `INTERRUPCAO` ao histórico sem concluir ou cancelar o frete.
 
 #### Scenario: Confirmar a interrupção
 
 - **GIVEN** um frete em `EM_EXECUCAO`
-- **WHEN** um responsável autorizado confirma a interrupção com justificativa, data e horário válidos
+- **WHEN** um responsável autorizado confirma a interrupção com justificativa válida
 - **THEN** o estado anterior é `EM_EXECUCAO` e o resultante é `INTERROMPIDO`
 - **AND** o histórico registra `INTERRUPCAO`, motivo, conta autora, data e horário
 - **AND** motorista e veículo continuam designados.
@@ -167,12 +167,12 @@ O sistema SHALL permitir ao prestador responsável ou ao motorista designado int
 
 ### Requirement: Retomar um frete interrompido
 
-O sistema SHALL permitir ao prestador responsável ou ao motorista designado retomar um frete em `INTERROMPIDO`, exigindo justificativa, data, horário, recursos válidos conforme RF009, ausência de alteração de acordo pendente aplicável e confirmação de que é possível prosseguir. A confirmação MUST produzir `EM_EXECUCAO` e um evento `RETOMADA`, preservando a interrupção anterior.
+O sistema SHALL permitir ao prestador responsável ou ao motorista designado retomar um frete em `INTERROMPIDO`, exigindo justificativa, recursos válidos conforme RF009, ausência de alteração de acordo pendente aplicável e confirmação de que é possível prosseguir. A confirmação MUST produzir `EM_EXECUCAO` e um evento `RETOMADA`, preservando a interrupção anterior.
 
 #### Scenario: Confirmar a retomada da interrupção em aberto
 
 - **GIVEN** um frete em `INTERROMPIDO` com motorista e veículo válidos e sem alteração de acordo pendente aplicável
-- **WHEN** um responsável autorizado informa justificativa, data e horário e confirma que é possível prosseguir
+- **WHEN** um responsável autorizado informa justificativa e confirma que é possível prosseguir
 - **THEN** o estado anterior é `INTERROMPIDO` e o resultante é `EM_EXECUCAO`
 - **AND** o histórico registra `RETOMADA` com conta autora, justificativa, data e horário, vinculada à interrupção em aberto
 - **AND** conserva o registro original da interrupção.
@@ -186,12 +186,12 @@ O sistema SHALL permitir ao prestador responsável ou ao motorista designado ret
 
 #### Scenario: Retomada sem condições de prosseguir
 
-- **WHEN** falta justificativa, data, horário ou confirmação explícita, os recursos são inválidos ou o frete já não está `INTERROMPIDO`
+- **WHEN** falta justificativa ou confirmação explícita, os recursos são inválidos ou o frete já não está `INTERROMPIDO`
 - **THEN** o sistema rejeita a retomada e preserva a situação atual, sem evento ou notificação novos.
 
 ### Requirement: Encerrar sem registrar conclusão
 
-O sistema SHALL permitir ao prestador responsável ou ao motorista designado encerrar um frete em `INTERROMPIDO`, exigindo justificativa, data, horário e confirmação de que o serviço não foi concluído. A confirmação MUST produzir `ENCERRADO_SEM_CONCLUSAO` e `ENCERRAMENTO_SEM_CONCLUSAO`, sem registrar entrega, conclusão ou cancelamento.
+O sistema SHALL permitir ao prestador responsável ou ao motorista designado encerrar um frete em `INTERROMPIDO`, exigindo justificativa e confirmação de que o serviço não foi concluído. A confirmação MUST produzir `ENCERRADO_SEM_CONCLUSAO` e `ENCERRAMENTO_SEM_CONCLUSAO`, sem registrar entrega, conclusão ou cancelamento.
 
 #### Scenario: Confirmar impossibilidade de retomar
 
@@ -229,22 +229,29 @@ O sistema MUST manter um histórico cronológico e imutável com identificador d
 
 ### Requirement: Validar os dados temporais e os textos obrigatórios
 
-O sistema SHALL rejeitar textos obrigatórios ausentes, vazios ou compostos somente por espaços, inclusive Unicode, e datas ou horários ausentes ou com formato ou valor de calendário inválido, quando exigidos no formulário. O sistema SHALL guardar a data e hora civis informadas nos formulários separadamente do instante de auditoria em UTC e exibi-las no RF010 sem conversão de fuso.
+O sistema SHALL rejeitar textos obrigatórios vazios ou compostos somente por espaços, inclusive Unicode. A Correção 01 determina que o sistema MUST obter o horário UTC das novas operações do RF010 pelo relógio do servidor na confirmação bem-sucedida. A interface SHALL informar que o horário será registrado automaticamente. Horários civis legados MUST ser preservados e exibidos sem conversão, distintos da auditoria UTC conforme P03.
 
 #### Scenario: Dados obrigatórios inválidos
 
-- **WHEN** o usuário tenta confirmar uma ação com descrição ou justificativa obrigatória sem conteúdo, data inexistente ou horário inválido ou ausente
+- **WHEN** o usuário tenta confirmar uma ação com descrição ou justificativa obrigatória sem conteúdo
 - **THEN** o sistema informa os campos a corrigir e não muda a situação nem acrescenta eventos ou notificações.
 
 #### Scenario: Preencher os dados antes da confirmação
 
-- **WHEN** o usuário informa data e horário válidos no formulário
-- **THEN** o preenchimento não altera o estado do frete nem grava um evento sem confirmação.
+- **WHEN** o usuário abre ou preenche o formulário sem confirmar
+- **THEN** o sistema preserva o estado e não grava evento.
+
+#### Scenario: Confirmar com horário automático e recuperar o mesmo evento
+
+- **GIVEN** uma ação autorizada e um contexto vigente
+- **WHEN** a confirmação é aceita sem data ou horário enviados pelo navegador
+- **THEN** o histórico exibe o instante UTC registrado pelo servidor
+- **AND** o reenvio idempotente recupera o mesmo evento com o horário original, sem nova gravação nem notificação.
 
 #### Scenario: Consultar horário informado e campos operacionais opcionais
 
 - **WHEN** uma conta autorizada consulta uma ocorrência ou interrupção com local informado ou um encerramento de encomenda com situação informada
-- **THEN** o acompanhamento exibe o horário civil informado e o respectivo campo opcional
+- **THEN** o acompanhamento exibe o respectivo campo opcional e, quando houver horário civil histórico, exibe-o separadamente da auditoria
 - **AND** o local e a situação da encomenda ficam restritos à consulta operacional do RF010.
 
 ### Requirement: Confirmar o efeito da ação e permitir voltar sem registrar
@@ -398,7 +405,7 @@ A linha do tempo SHALL exibir tipo, conta autora e horários disponíveis. A aud
 
 #### Scenario: Início com horário de auditoria e ocorrência com horário civil
 
-- **GIVEN** um início registrado pelo servidor e uma ocorrência com horário civil informado
+- **GIVEN** um início registrado pelo servidor e uma ocorrência legada com horário civil informado
 - **WHEN** uma conta autorizada abre a linha do tempo
 - **THEN** o início exibe seu horário de auditoria e a ocorrência distingue horário civil de registro quando ambos estão disponíveis
 - **AND** um horário legado indisponível não é preenchido por inferência.

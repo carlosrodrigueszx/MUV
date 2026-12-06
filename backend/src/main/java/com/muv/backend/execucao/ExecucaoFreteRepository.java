@@ -220,7 +220,7 @@ public class ExecucaoFreteRepository {
     }
 
     void gravarRecibo(long freteId, Acao acao, UUID chave, long eventoId, Contexto contexto,
-                      Long referencia, LocalDateTime dataHoraInformada, String situacaoEncomenda, String localOcorrencia) {
+                      Long referencia, String situacaoEncomenda, String localOcorrencia) {
         if (acao == Acao.INICIO) {
             db.sql("""
                     INSERT INTO rf010_recibo_inicio
@@ -243,14 +243,13 @@ public class ExecucaoFreteRepository {
         var insert = db.sql("""
                 INSERT INTO %s
                     (frete_id, chave_operacao, evento_id, %s, revisao_designacao,
-                     estado_anterior, estado_resultante, data_hora_informada%s)
-                VALUES (:freteId, :chave, :eventoId, :referencia, :revisao, :anterior, :resultante, :dataHora%s)
+                     estado_anterior, estado_resultante%s)
+                VALUES (:freteId, :chave, :eventoId, :referencia, :revisao, :anterior, :resultante%s)
                 """.formatted(tabela, colunaReferencia, encerramento ? ", situacao_encomenda" : acao.aceitaLocal() ? ", local_ocorrencia" : "",
                               encerramento ? ", :situacao" : acao.aceitaLocal() ? ", :local" : ""))
                 .param("freteId", freteId).param("chave", chave).param("eventoId", eventoId)
                 .param("referencia", referencia).param("revisao", contexto.revisaoDesignacao())
-                .param("anterior", contexto.estado()).param("resultante", acao.estadoResultante(contexto.estado()))
-                .param("dataHora", dataHoraInformada);
+                .param("anterior", contexto.estado()).param("resultante", acao.estadoResultante(contexto.estado()));
         if (encerramento) insert = insert.param("situacao", situacaoEncomenda, java.sql.Types.VARCHAR);
         if (acao.aceitaLocal()) insert = insert.param("local", localOcorrencia, java.sql.Types.VARCHAR);
         insert.update();

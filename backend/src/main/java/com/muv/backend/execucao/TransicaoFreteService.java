@@ -81,7 +81,8 @@ public class TransicaoFreteService {
                     || !Objects.equals(original.texto(), comando.texto(acao))
                     || !Objects.equals(original.localOcorrencia(), comando.localOcorrencia())
                     || !Objects.equals(original.situacaoEncomenda(), comando.situacaoEncomenda())
-                    || !Objects.equals(original.dataHoraInformada(), comando.dataHoraInformada())) {
+                    || (original.dataHoraInformada() != null
+                        && !original.dataHoraInformada().equals(comando.dataHoraInformada()))) {
                 throw conflito("A chave já foi usada em outra confirmação.");
             }
             return new Resultado(original.eventoId(), original.autorId(),
@@ -97,9 +98,8 @@ public class TransicaoFreteService {
         if (comando.estadoEsperado() == null || comando.revisaoDesignacao() == null
                 || (!inicio && comando.referencia(acao) == null)
                 || (acao == Acao.OCORRENCIA && comando.cicloExecucaoId() != null && comando.interrupcaoId() != null)
-                || !RegrasExecucao.dadosValidos(acao, comando.texto(acao), comando.data(),
-                        comando.horario(), Boolean.TRUE.equals(comando.confirmou()))
-                || (!inicio && comando.horario().getNano() % 1_000 != 0)
+                || !RegrasExecucao.dadosValidos(acao, comando.texto(acao), Boolean.TRUE.equals(comando.confirmou()))
+                || (comando.data() == null) != (comando.horario() == null)
                 || (comando.localOcorrencia() != null && !acao.aceitaLocal())
                 || (comando.situacaoEncomenda() != null
                     && (acao != Acao.ENCERRAMENTO_SEM_CONCLUSAO || !"ENCOMENDA".equals(frete.modalidade())))) {
@@ -124,7 +124,7 @@ public class TransicaoFreteService {
 
         long eventoId = repositorio.gravarEvento(frete, autorId, acao, comando.texto(acao));
         repositorio.gravarRecibo(freteId, acao, comando.chaveOperacao(), eventoId, vigente,
-                referencia, comando.dataHoraInformada(), comando.situacaoEncomenda(), comando.localOcorrencia());
+                referencia, comando.situacaoEncomenda(), comando.localOcorrencia());
         notificarEnvolvidos(frete, acao);
         return new Resultado(eventoId, autorId, vigente.estado(), acao.estadoResultante(frete.estado()));
     }

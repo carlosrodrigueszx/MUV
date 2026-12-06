@@ -77,11 +77,13 @@ class InicioFreteNavigationTest extends NavegacaoExecucaoFixture {
             assertThat(inicio.findElements(By.tagName("time"))).hasSize(1);
             assertThat(js(driver).executeScript("return inicios.length === 2 && inicios[0] === inicios[1]")).isEqualTo(true);
             clicar(driver, "Registrar ocorrência");
+            esperarTexto(driver, "A data e a hora serão registradas automaticamente ao confirmar.");
+            assertThat(driver.findElements(By.cssSelector("input[name=data], input[name=horario]"))).isEmpty();
+            ((ChromiumDriver) driver).executeCdpCommand("Emulation.setTimezoneOverride",
+                    Map.of("timezoneId", "America/Los_Angeles"));
             preencher(driver, "Parada informada aos passageiros");
             clicar(driver, "Registrar ocorrência");
             esperarTexto(driver, "Ocorrência registrada.");
-            ((ChromiumDriver) driver).executeCdpCommand("Emulation.setTimezoneOverride",
-                    Map.of("timezoneId", "America/Los_Angeles"));
             driver.navigate().refresh();
             esperarTexto(driver, "FR-910061 · Em execução");
             esperarTexto(driver, "Parada informada aos passageiros");
@@ -89,11 +91,10 @@ class InicioFreteNavigationTest extends NavegacaoExecucaoFixture {
             var historico = driver.findElements(eventos);
             assertThat(historico).hasSize(2);
             assertThat(historico.get(0).getText()).contains("Ocorrência registrada", "Por Motorista Atual",
-                    "Horário de registro (UTC)", "Horário informado", "09:55");
+                    "Horário de registro (UTC)").doesNotContain("Horário informado");
             assertThat(historico.get(0).findElements(By.tagName("time")))
                     .extracting(horario -> horario.getDomAttribute("datetime"))
-                    .satisfiesExactly(registro -> assertThat(registro).endsWith("Z"),
-                            informado -> assertThat(informado).startsWith("2000-01-02T09:55"));
+                    .satisfiesExactly(registro -> assertThat(registro).endsWith("Z"));
             WebElement registro = historico.get(0).findElement(By.tagName("time"));
             assertThat(registro.getText()).endsWith(registro.getDomAttribute("datetime").substring(11, 16));
             assertThat(historico.get(1).getText()).contains("Execução iniciada", "Por Motorista Atual");

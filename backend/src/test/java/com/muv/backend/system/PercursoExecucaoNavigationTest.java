@@ -181,7 +181,7 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
             driver.switchTo().newWindow(org.openqa.selenium.WindowType.TAB);
             driver.get(rota);
             clicar(driver, "Registrar interrupção");
-            tecladoECaptura(driver, "interrupcao", List.of("tipo","data","horario","texto","localOcorrencia","submit","voltar"));
+            tecladoECaptura(driver, "interrupcao", List.of("tipo","texto","localOcorrencia","submit","voltar"));
             preencher(driver, "Interrupção de teste");
             String designacaoVigente = designacaoAtual();
             clicar(driver, "Registrar e interromper execução");
@@ -212,13 +212,13 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
             navegador.executeCdpCommand("Emulation.clearDeviceMetricsOverride", Map.of());
             driver.switchTo().window(principal);
             clicar(driver, "Encerrar sem conclusão");
-            tecladoECaptura(driver, "encerramento", List.of("data","horario","texto","situacaoEncomenda","confirmou","submit","voltar"));
+            tecladoECaptura(driver, "encerramento", List.of("texto","situacaoEncomenda","confirmou","submit","voltar"));
             clicar(driver, "Voltar e manter interrompido");
             clicar(driver, "Retomar execução");
             esperarTexto(driver, "Interrupção de teste");
             esperarTexto(driver, "Motorista Atual");
             esperarTexto(driver, "Recursos confirmados");
-            tecladoECaptura(driver, "retomada", List.of("data","horario","texto","confirmou","submit","voltar"));
+            tecladoECaptura(driver, "retomada", List.of("texto","confirmou","submit","voltar"));
             preencher(driver, "Via liberada");
             driver.findElement(By.name("confirmou")).click();
             js(driver).executeScript("""
@@ -383,7 +383,7 @@ class PercursoExecucaoNavigationTest extends NavegacaoExecucaoFixture {
         assertThat(vistos).containsExactlyElementsOf(ordem);
         new org.openqa.selenium.interactions.Actions(driver).keyDown(Keys.SHIFT).sendKeys(Keys.TAB)
                 .keyUp(Keys.SHIFT).sendKeys(Keys.ENTER).perform();
-        assertThat(driver.switchTo().activeElement().getDomAttribute("name")).isEqualTo("data");
+        assertThat(driver.switchTo().activeElement().getDomAttribute("name")).isEqualTo("texto");
         for (int largura : new int[]{1360, 390}) {
             driver.manage().window().setSize(new Dimension(largura, 1000));
             if (largura == 390) assertThat(js(driver).executeScript("""

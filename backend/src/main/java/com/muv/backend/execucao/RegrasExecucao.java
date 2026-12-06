@@ -1,7 +1,5 @@
 package com.muv.backend.execucao;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -101,9 +99,9 @@ public final class RegrasExecucao {
     }
 
     public static boolean dadosValidos(
-            Acao acao, String texto, LocalDate data, LocalTime horario, boolean confirmou) {
+            Acao acao, String texto, boolean confirmou) {
         if (acao == Acao.INICIO) return true;
-        if (data == null || horario == null || texto == null
+        if (texto == null
                 || ESPACOS.matcher(texto).matches()) {
             return false;
         }

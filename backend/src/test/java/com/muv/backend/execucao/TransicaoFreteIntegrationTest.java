@@ -269,7 +269,7 @@ class TransicaoFreteIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void ocorrenciaExigeDescricaoDataEHorarioNasDuasModalidades(boolean pessoas) throws Exception {
+    void ocorrenciaRegistraHorarioDoServidorNasDuasModalidades(boolean pessoas) throws Exception {
         var motorista = entrar("atual");
         long ciclo = 910073;
         if (pessoas) {
@@ -282,7 +282,11 @@ class TransicaoFreteIntegrationTest {
         enviarComando(rota, motorista, dados.replace("\"2000-01-02\"", "null"), 400);
         enviarComando(rota, motorista, dados.replace("\"09:15\"", "null"), 400);
         enviarComando(rota, motorista, dados.replace("09:15", "25:15"), 400);
-        var resposta = enviarComando(rota, motorista, dados, 200);
+        mvc.perform(get(pessoas ? PESSOAS : ROTA).session(motorista.session())).andExpect(status().isOk());
+        assertThat(db.sql("SELECT count(*) FROM rf010_recibo_ocorrencia WHERE ciclo_execucao_id = :id")
+                .param("id", ciclo).query(Integer.class).single()).isZero();
+        String semHorario = dados.replace(",\"data\":\"2000-01-02\",\"horario\":\"09:15\"", "");
+        var resposta = enviarComando(rota, motorista, semHorario, 200);
         var evento = json.readTree(resposta.getResponse().getContentAsString());
         assertThat(evento.get("estadoAnterior").asString()).isEqualTo("EM_EXECUCAO");
         assertThat(evento.get("estadoResultante").asString()).isEqualTo("EM_EXECUCAO");
@@ -357,6 +361,9 @@ class TransicaoFreteIntegrationTest {
         var comando = dados(UUID.randomUUID()).replace("justificativa", "descricao")
                 .replace("}", ", \"localOcorrencia\":\"Km 44\"}");
         var original = enviarComando(rota, motorista, comando, 200).getResponse().getContentAsString();
+        // Simula um recibo gravado antes da atualização para validar sua leitura e seu replay.
+        db.sql("UPDATE rf010_recibo_ocorrencia SET data_hora_informada = timestamp '2000-01-02 09:15' WHERE frete_id = 910063").update();
+        enviarComando(rota, motorista, comando.replace("09:15", "09:16"), 409);
         assertThat(enviarComando(rota, motorista, comando, 200).getResponse().getContentAsString()).isEqualTo(original);
         assertThat(db.sql("""
                 SELECT count(*) FROM notificacao WHERE frete_id = 910063 AND titulo = 'Ocorrência registrada'
@@ -439,7 +446,11 @@ class TransicaoFreteIntegrationTest {
         Sessao sessao = entrar("atual");
         String comando = dados(UUID.randomUUID());
         var primeira = enviar(sessao, comando, 200);
+        var horarioOriginal = db.sql("SELECT data_hora FROM historico_execucao_frete WHERE id = 910075")
+                .query(LocalDateTime.class).single();
         var repetida = enviar(sessao, comando, 200);
+        assertThat(db.sql("SELECT data_hora FROM historico_execucao_frete WHERE id = 910075")
+                .query(LocalDateTime.class).single()).isEqualTo(horarioOriginal);
         assertThat(repetida.getResponse().getContentAsString())
                 .isEqualTo(primeira.getResponse().getContentAsString());
         var resultado = json.readTree(repetida.getResponse().getContentAsString());
@@ -449,8 +460,8 @@ class TransicaoFreteIntegrationTest {
         assertThat(resultado.get("estadoResultante").asString()).isEqualTo("INTERROMPIDO");
         conferirBanco("INTERROMPIDO", 1);
         assertThat(db.sql("""
-                SELECT data_hora_informada FROM rf010_recibo_interrupcao WHERE evento_id = 910075
-                """).query(LocalDateTime.class).single()).isEqualTo(LocalDateTime.of(2000, 1, 2, 9, 15));
+                SELECT data_hora_informada IS NULL FROM rf010_recibo_interrupcao WHERE evento_id = 910075
+                """).query(Boolean.class).single()).isTrue();
         assertThat(db.sql("""
                 SELECT data_hora BETWEEN timezone('UTC', clock_timestamp()) - interval '1 minute'
                                      AND timezone('UTC', clock_timestamp())
@@ -592,7 +603,7 @@ class TransicaoFreteIntegrationTest {
                     AND e.usuario_autor_id = 910002 AND e.tipo_evento = 'RETOMADA'
                     AND e.justificativa = 'Via liberada'
                     AND e.data_hora >= i.data_hora
-                    AND r.data_hora_informada = timestamp '2000-01-02 09:45'
+                    AND r.data_hora_informada IS NULL
                 FROM rf010_recibo_retomada r
                 JOIN historico_execucao_frete i ON i.id = r.interrupcao_id AND i.frete_id = r.frete_id
                 JOIN historico_execucao_frete e ON e.id = r.evento_id AND e.frete_id = r.frete_id
@@ -683,7 +694,7 @@ class TransicaoFreteIntegrationTest {
                     AND e.usuario_autor_id = :autor AND e.tipo_evento = 'ENCERRAMENTO_SEM_CONCLUSAO'
                     AND e.justificativa = 'Impossível prosseguir' AND e.descricao IS NULL
                     AND r.situacao_encomenda = 'No veículo'
-                    AND r.data_hora_informada = timestamp '2000-01-02 09:55'
+                    AND r.data_hora_informada IS NULL
                     AND e.data_hora >= i.data_hora
                 FROM rf010_recibo_encerramento r
                 JOIN historico_execucao_frete i ON i.id = r.interrupcao_id AND i.frete_id = r.frete_id

@@ -74,3 +74,8 @@ Em `PRONTO_INICIO` e `INTERROMPIDO`, um acordo do frete em `PENDENTE` com revis�
 | P04 | Apresentar linha do tempo operacional e horários de auditoria. Cenários de ordem de registro e tela estreita. | Interface, horários e pontos de entrada. | R6, R9, R10 |
 | P05 | Autorizar as ações pelo vínculo atual com o frete. Cenários de autor autorizado, colega, substituído e tentativa de falsificação. | Domínio, API e componentes. | R2, R5, R7 a R10 |
 | P06 | Preservar os pontos de entrada e os contratos entre requisitos. Cenários de atalhos, rota direta e autônomo habilitado. | Interface, horários e pontos de entrada. Integrações, riscos e reversão. | R1, R5, R6, R8 a R10 |
+
+
+## Correção 01 — Horários operacionais
+
+A decisão aprovada durante os testes manuais retira o preenchimento de data e hora das novas confirmações do RF010. O horário de auditoria em UTC passa a ser o único horário desses novos registros. A distinção prevista em P03 permanece para registros legados. A adoção na conclusão do RF012 depende da autorização do responsável.

@@ -1,4 +1,3 @@
-import { DateTimeInput } from "../../components/ui/DateTimeInput";
 import { type FormEvent, useRef, useState } from "react";
 import { focarAoMontar } from "./foco";
 import type { AcaoExecucao, Acompanhamento } from "./api";
@@ -34,8 +33,6 @@ const rotulos = {
 export type DadosFormulario = {
   acao: AcaoFormulario;
   texto: string;
-  data: string;
-  horario: string;
   confirmou: boolean;
   situacaoEncomenda?: string;
   localOcorrencia?: string;
@@ -73,8 +70,7 @@ export function FormularioExecucao({
     const campos = new FormData(form);
     const situacao = String(campos.get("situacaoEncomenda") ?? "");
     return {
-      acao, texto: String(campos.get("texto") ?? ""), data: String(campos.get("data") ?? ""),
-      horario: String(campos.get("horario") ?? ""), confirmou: campos.has("confirmou"),
+      acao, texto: String(campos.get("texto") ?? ""), confirmou: campos.has("confirmou"),
       situacaoEncomenda: situacao.trim() ? situacao : undefined,
       localOcorrencia: String(campos.get("localOcorrencia") ?? "").trim() || undefined,
     };
@@ -145,10 +141,7 @@ export function FormularioExecucao({
             {!exigeAtualizacao && <p className="text-xs text-[#637479]">Retomada e encerramento sem conclusão ficam disponíveis quando o frete está interrompido.</p>}
             </>
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm font-medium">Data * <DateTimeInput className={campo} name="data" defaultValue={rascunho?.data} type="date" required disabled={enviando} readOnly={somenteReenvio} /></label>
-            <label className="block text-sm font-medium">Horário * <DateTimeInput className={campo} name="horario" defaultValue={rascunho?.horario} type="time" required disabled={enviando} readOnly={somenteReenvio} /></label>
-          </div>
+          <p className="text-sm">A data e a hora serão registradas automaticamente ao confirmar.</p>
           <label className="block text-sm font-medium">
             {textos.texto} *
             <textarea className={campo} name="texto" defaultValue={rascunho?.texto} required rows={3} disabled={enviando} readOnly={somenteReenvio} />
