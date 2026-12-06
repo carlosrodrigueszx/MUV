@@ -74,9 +74,16 @@ class ExecucaoFreteIntegrationTest {
                 .andExpect(jsonPath("$.recursos.telefone").doesNotExist())
                 .andExpect(jsonPath("$.recursos.cnh").doesNotExist())
                 .andExpect(jsonPath("$.cpf").doesNotExist())
+                .andExpect(jsonPath("$.prestadorResponsavel").value(false))
+                .andExpect(jsonPath("$.resumo.valor").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.resumo.quantidadePessoas").value(4))
+                .andExpect(jsonPath("$.resumo.origem").isNotEmpty())
+                .andExpect(jsonPath("$.resumo.destino").isNotEmpty())
                 .andExpect(jsonPath("$.acoesElegiveis[0]").value("INICIO"));
         mvc.perform(get(execucao(910061)).session(login("empresa")))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.prestadorResponsavel").value(true))
+                .andExpect(jsonPath("$.resumo.valor").value(100))
                 .andExpect(jsonPath("$.acoesElegiveis").isEmpty());
     }
 
@@ -111,6 +118,7 @@ class ExecucaoFreteIntegrationTest {
         for (String conta : List.of("cliente", "colega", "outra", "externo")) {
             mvc.perform(get(execucao(910062)).param("autorId", "910002").session(login(conta)))
                     .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.resumo").doesNotHaveJsonPath())
                     .andExpect(jsonPath("$.eventos").doesNotExist());
         }
         var motoristaAnterior = login("atual");
@@ -129,7 +137,38 @@ class ExecucaoFreteIntegrationTest {
         mvc.perform(get(execucao(910064)).session(login("autonomo")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("AGUARDANDO_DESIGNACAO"))
+                .andExpect(jsonPath("$.resumo.valor").value(100))
                 .andExpect(jsonPath("$.acoesElegiveis").isEmpty());
+    }
+
+    @Test
+    void separaValorDoFreteProprioEDoFreteDesignadoNaMesmaSessao() throws Exception {
+        db.sql("""
+                INSERT INTO motorista(id,nome,telefone,cnh,categoria_cnh,usuario_id)
+                VALUES (910014,'Autônomo Teste','85910000007','91000000014','D',910007)
+                """).update();
+        db.sql("""
+                INSERT INTO vinculo_motorista(prestador_id,motorista_id,status_verificacao)
+                VALUES (910007,910014,'VERIFICADO'), (910002,910014,'VERIFICADO')
+                """).update();
+        db.sql("UPDATE frete SET motorista_atual_id=910014 WHERE id=910063").update();
+        var sessao = login("autonomo");
+
+        mvc.perform(get(execucao(910064)).session(sessao))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.prestadorResponsavel").value(true))
+                .andExpect(jsonPath("$.resumo.valor").value(100));
+        mvc.perform(get(execucao(910063)).session(sessao))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.prestadorResponsavel").value(false))
+                .andExpect(jsonPath("$.resumo.valor").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.resumo.origem").isNotEmpty())
+                .andExpect(jsonPath("$.recursos.placa").value("RF1A022"))
+                .andExpect(jsonPath("$.eventos[0].descricao").value("Trânsito lento"))
+                .andExpect(jsonPath("$.acoesElegiveis[0]").value("OCORRENCIA"));
+        mvc.perform(get(execucao(910062)).session(sessao))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.resumo").doesNotHaveJsonPath());
     }
 
     @Test

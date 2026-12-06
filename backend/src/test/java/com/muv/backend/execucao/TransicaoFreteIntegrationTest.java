@@ -98,6 +98,9 @@ class TransicaoFreteIntegrationTest {
     void rf012ConcluiEncomendaSomenteComMotoristaAtualSemDuplicarEventoOuNotificacao() throws Exception {
         var motorista = entrar("atual");
         var prestador = entrar("empresa");
+        mvc.perform(get(ROTA).session(motorista.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.modalidade").value("ENCOMENDA"))
+                .andExpect(jsonPath("$.resumo.valor").doesNotHaveJsonPath());
         String rota = ROTA + "/conclusao";
         String comando = """
                 {"revisaoDesignacao":1,"cicloExecucaoId":910073,"data":"2026-11-23","horario":"09:00",
@@ -154,6 +157,9 @@ class TransicaoFreteIntegrationTest {
         var motorista = entrar("atual");
         var resultado = enviarComando(INICIO, motorista, dadosInicio(), 200);
         long ciclo = json.readTree(resultado.getResponse().getContentAsString()).get("eventoId").asLong();
+        mvc.perform(get(PESSOAS).session(motorista.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.modalidade").value("PESSOA"))
+                .andExpect(jsonPath("$.resumo.valor").doesNotHaveJsonPath());
         String comando = """
                 {"revisaoDesignacao":1,"cicloExecucaoId":%d,"data":"2026-11-23","horario":"09:00",
                  "observacoes":"Grupo desembarcou no retorno."}

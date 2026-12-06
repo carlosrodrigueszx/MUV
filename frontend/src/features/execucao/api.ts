@@ -41,7 +41,7 @@ export type Acompanhamento = {
     destino: string;
     cliente: string;
     prestador: string;
-    valor: number;
+    valor?: number;
     quantidadePessoas: number | null;
     ida: string | null;
     retorno: string | null;

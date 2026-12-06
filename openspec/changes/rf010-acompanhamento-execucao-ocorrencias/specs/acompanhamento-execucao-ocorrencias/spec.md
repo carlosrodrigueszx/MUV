@@ -76,6 +76,17 @@ O sistema SHALL permitir ao prestador responsável e ao motorista atualmente des
 - **WHEN** a conta abre `/fretes/:freteId/execucao`
 - **THEN** o sistema consulta o contexto do frete e apresenta as ações elegíveis para a sessão.
 
+### Requirement: Restringir o valor contratado no acompanhamento
+
+O servidor SHALL incluir `resumo.valor` exclusivamente para o prestador responsável pelo frete consultado, empresa ou autônomo. Para o motorista designado que não é o prestador responsável, o servidor MUST omitir a propriedade do JSON. A regra preserva o acesso do cliente nos endpoints próprios.
+
+#### Scenario: Conta com múltiplos perfis consulta fretes em papéis distintos
+
+- **GIVEN** uma conta que é prestadora responsável por um frete e motorista designada em outro
+- **WHEN** a conta consulta o acompanhamento dos dois fretes
+- **THEN** somente a resposta do frete sob sua responsabilidade contém `resumo.valor`
+- **AND** a resposta do frete em que atua como motorista mantém o contexto operacional autorizado.
+
 ### Requirement: Registrar o início somente após designação válida
 
 O sistema SHALL permitir ao motorista atualmente designado iniciar um frete em `PRONTO_INICIO` com motorista e veículo devidamente designados e elegíveis conforme RF009 e sem alteração de acordo pendente aplicável. A confirmação MUST mudar a situação para `EM_EXECUCAO` e acrescentar um evento `INICIO` com autor, data, horário e estados anterior e resultante.

@@ -1,5 +1,6 @@
 package com.muv.backend.execucao;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.muv.backend.execucao.ExecucaoFreteRepository.Frete;
 import com.muv.backend.execucao.RegrasExecucao.Acao;
 import com.muv.backend.execucao.RegrasExecucao.Contexto;
@@ -34,7 +35,12 @@ public class ExecucaoFreteService {
                          OffsetDateTime horarioRegistro, java.time.LocalDateTime horarioInformado,
                          String localOcorrencia, String situacaoEncomenda) {}
     public record Resumo(String origem, String destino, String cliente, String prestador,
-                         BigDecimal valor, Integer quantidadePessoas, LocalDateTime ida, LocalDateTime retorno) {}
+                         @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal valor,
+                         Integer quantidadePessoas, LocalDateTime ida, LocalDateTime retorno) {
+        Resumo semValor() {
+            return new Resumo(origem, destino, cliente, prestador, null, quantidadePessoas, ida, retorno);
+        }
+    }
     public record Acompanhamento(
             long freteId, String modalidade, String estado, long revisaoDesignacao,
             Recursos recursos, Long cicloExecucaoId, Long interrupcaoId, List<Evento> eventos,
@@ -71,9 +77,10 @@ public class ExecucaoFreteService {
                 vinculos, contexto, exigeRecursos && recursosValidos(frete), acordoPendente);
         var recursos = frete.motoristaId() == null || frete.veiculoId() == null
                 ? null : new Recursos(frete.motorista(), frete.veiculo(), frete.placa());
+        var resumo = vinculos.prestadorResponsavel() ? frete.resumo() : frete.resumo().semValor();
         return new Acompanhamento(frete.id(), frete.modalidade(), frete.estado(), frete.revisaoDesignacao(),
                 recursos, ciclo, interrupcao, eventos, acoes, acordoPendente,
-                vinculos.prestadorResponsavel(), nomeDaConta, frete.resumo());
+                vinculos.prestadorResponsavel(), nomeDaConta, resumo);
     }
 
     boolean temAcordoPendenteAplicavel(Frete frete) {
