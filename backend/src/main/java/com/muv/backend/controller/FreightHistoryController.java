@@ -41,7 +41,32 @@ public class FreightHistoryController {
             @RequestParam(required = false) String modalidade,
             @RequestParam(required = false) String situacao,
             @RequestParam(required = false)
-            @DateTimeFormat(pattern = "yyyy-MM") YearMonth periodo) {
+            @DateTimeFormat(pattern = "yyyy-MM") YearMonth periodo,
+            @RequestParam(required = false)
+            @DateTimeFormat(pattern = "yyyy-MM") YearMonth periodoInicio,
+            @RequestParam(required = false)
+            @DateTimeFormat(pattern = "yyyy-MM") YearMonth periodoFim) {
+        long userId = authenticatedUserId(principal);
+        try {
+            if (periodo != null && (periodoInicio != null || periodoFim != null)) {
+                throw new IllegalArgumentException("Use o período mensal ou o intervalo, não ambos.");
+            }
+            YearMonth start = periodo != null ? periodo : periodoInicio;
+            YearMonth end = periodo != null ? periodo : periodoFim;
+            return service.list(userId, perfil, modalidade, situacao, start, end);
+        } catch (AccessDeniedException exception) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, exception.getMessage(), exception);
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage(), exception);
+        }
+    }
+
+    List<FreightHistoryResponse> list(
+            Principal principal,
+            FreightHistoryProfile perfil,
+            String modalidade,
+            String situacao,
+            YearMonth periodo) {
         long userId = authenticatedUserId(principal);
         try {
             return service.list(userId, perfil, modalidade, situacao, periodo);

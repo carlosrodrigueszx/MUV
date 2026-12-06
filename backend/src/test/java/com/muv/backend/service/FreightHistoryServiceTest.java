@@ -128,6 +128,28 @@ class FreightHistoryServiceTest {
     }
 
     @Test
+    void passesInclusivePeriodRangeToRepository() {
+        var start = YearMonth.of(2026, 1);
+        var end = YearMonth.of(2026, 6);
+        when(repository.hasProfile(20L, FreightHistoryProfile.PRESTADOR)).thenReturn(true);
+        when(repository.findHistory(20L, FreightHistoryProfile.PRESTADOR, null, null, start, end))
+                .thenReturn(List.of());
+
+        service.list(20L, FreightHistoryProfile.PRESTADOR, null, null, start, end);
+
+        verify(repository).findHistory(20L, FreightHistoryProfile.PRESTADOR, null, null, start, end);
+    }
+
+    @Test
+    void rejectsIncompleteOrInvertedPeriodRange() {
+        assertThrows(IllegalArgumentException.class, () -> service.list(
+                20L, FreightHistoryProfile.PRESTADOR, null, null, YearMonth.of(2026, 1), null));
+        assertThrows(IllegalArgumentException.class, () -> service.list(
+                20L, FreightHistoryProfile.PRESTADOR, null, null,
+                YearMonth.of(2026, 6), YearMonth.of(2026, 1)));
+    }
+
+    @Test
     void normalizesContractedFilterWithoutNarrowingItsActiveStatuses() {
         when(repository.hasProfile(20L, FreightHistoryProfile.PRESTADOR)).thenReturn(true);
         when(repository.findHistory(20L, FreightHistoryProfile.PRESTADOR, null, "CONTRATADO", null))

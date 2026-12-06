@@ -20,12 +20,14 @@ function isActiveRequest(record: FreightHistoryRecord) {
     && (record.proposals.length === 0 || record.proposals.some(proposal => proposal.status === "Enviada"));
 }
 
-function initialFilters(profile: FreightHistoryFilters["profile"], month = "2026-11"): FreightHistoryFilters {
+function initialFilters(profile: FreightHistoryFilters["profile"], month?: string): FreightHistoryFilters {
   return {
     profile,
     modality: "todas",
     status: "todas",
-    month,
+    periodPreset: month ? "custom" : "all",
+    periodStart: month ?? "",
+    periodEnd: month ?? "",
   };
 }
 
@@ -76,8 +78,8 @@ function FreightHistoryContent({
     [],
   );
   const [draftFilters, setDraftFilters] = useState<FreightHistoryFilters>(() => fretesEmpresa
-    ? { ...initialFilters(routeProfile, ""), status: "Contratado" }
-    : propostasAtivas ? initialFilters(routeProfile, "")
+    ? { ...initialFilters(routeProfile), status: "Contratado" }
+    : propostasAtivas ? initialFilters(routeProfile)
     : initialFilters(routeProfile, period));
   const [appliedFilters, setAppliedFilters] = useState(draftFilters);
   const [records, setRecords] = useState<FreightHistoryRecord[]>([]);

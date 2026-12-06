@@ -22,7 +22,9 @@ export function consultarHistoricoCliente(signal: AbortSignal, ativos = false) {
     profile: "cliente",
     modality: "todas",
     status: ativos ? "Contratado" : "todas",
-    month: "",
+    periodPreset: "all",
+    periodStart: "",
+    periodEnd: "",
   }, prazo(signal));
 }
 

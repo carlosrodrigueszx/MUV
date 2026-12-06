@@ -36,7 +36,7 @@ class FreightHistoryControllerTest {
         when(accounts.findAccount("cliente@example.test"))
                 .thenReturn(Optional.of(new AuthRepository.Account(
                         10L, "Cliente", "cliente@example.test", "senha")));
-        when(service.list(10L, FreightHistoryProfile.CLIENTE, "Encomendas", "Concluído", month))
+        when(service.list(10L, FreightHistoryProfile.CLIENTE, "Encomendas", "Concluído", month, month))
                 .thenReturn(List.of());
 
         var response = controller.list(
@@ -44,10 +44,42 @@ class FreightHistoryControllerTest {
                 FreightHistoryProfile.CLIENTE,
                 "Encomendas",
                 "Concluído",
-                month);
+                month, null, null);
 
         assertEquals(List.of(), response);
-        verify(service).list(10L, FreightHistoryProfile.CLIENTE, "Encomendas", "Concluído", month);
+        verify(service).list(10L, FreightHistoryProfile.CLIENTE, "Encomendas", "Concluído", month, month);
+    }
+
+    @Test
+    void delegatesInclusivePeriodRangeToService() {
+        var controller = new FreightHistoryController(service, accounts);
+        var start = YearMonth.of(2026, 1);
+        var end = YearMonth.of(2026, 6);
+        var principal = (java.security.Principal) () -> "cliente@example.test";
+        when(accounts.findAccount("cliente@example.test"))
+                .thenReturn(Optional.of(new AuthRepository.Account(
+                        10L, "Cliente", "cliente@example.test", "senha")));
+        when(service.list(10L, FreightHistoryProfile.CLIENTE, null, null, start, end))
+                .thenReturn(List.of());
+
+        assertEquals(List.of(), controller.list(
+                principal, FreightHistoryProfile.CLIENTE, null, null, null, start, end));
+        verify(service).list(10L, FreightHistoryProfile.CLIENTE, null, null, start, end);
+    }
+
+    @Test
+    void rejectsMonthlyPeriodCombinedWithRange() {
+        var controller = new FreightHistoryController(service, accounts);
+        var month = YearMonth.of(2026, 6);
+        var principal = (java.security.Principal) () -> "cliente@example.test";
+        when(accounts.findAccount("cliente@example.test"))
+                .thenReturn(Optional.of(new AuthRepository.Account(
+                        10L, "Cliente", "cliente@example.test", "senha")));
+
+        var exception = assertThrows(ResponseStatusException.class, () -> controller.list(
+                principal, FreightHistoryProfile.CLIENTE, null, null, month, month, month));
+
+        assertEquals(400, exception.getStatusCode().value());
     }
 
     @Test

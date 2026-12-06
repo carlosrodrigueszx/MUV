@@ -18,6 +18,14 @@ public interface FreightHistoryQueryRepository {
             String status,
             YearMonth month);
 
+    List<HistoryRow> findHistory(
+            Long userId,
+            FreightHistoryProfile profile,
+            String modality,
+            String status,
+            YearMonth periodStart,
+            YearMonth periodEnd);
+
     List<ProposalRow> findProposals(
             Long solicitationId,
             Long userId,

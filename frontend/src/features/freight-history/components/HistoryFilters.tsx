@@ -1,4 +1,5 @@
 import type { AccountProfile, FreightHistoryFilters } from "../types";
+import { currentYearMonth } from "../period";
 
 interface HistoryFiltersProps {
   filters: FreightHistoryFilters;
@@ -16,7 +17,66 @@ const profileLabels: Record<AccountProfile, string> = {
   prestador: "Prestador",
 };
 
+const monthLabels = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+];
+
+function periodYears(...values: string[]) {
+  const currentYear = Number(currentYearMonth().slice(0, 4));
+  const years = new Set(Array.from({ length: 12 }, (_, index) => currentYear + 1 - index));
+  values.forEach((value) => {
+    const year = Number(value.slice(0, 4));
+    if (Number.isInteger(year)) years.add(year);
+  });
+  return [...years].sort((first, second) => second - first);
+}
+
+function MonthYearSelect({
+  label,
+  value,
+  years,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  years: number[];
+  onChange: (value: string) => void;
+}) {
+  const [year, month] = value.split("-");
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-xs font-semibold text-slate-500">{label}</legend>
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(6rem,1fr)] gap-2">
+        <select
+          aria-label={`${label}: mês`}
+          className={fieldClassName}
+          value={month}
+          onChange={(event) => onChange(`${year}-${event.target.value}`)}
+        >
+          {monthLabels.map((monthLabel, index) => (
+            <option key={monthLabel} value={String(index + 1).padStart(2, "0")}>{monthLabel}</option>
+          ))}
+        </select>
+        <select
+          aria-label={`${label}: ano`}
+          className={fieldClassName}
+          value={year}
+          onChange={(event) => onChange(`${event.target.value}-${month}`)}
+        >
+          {years.map((availableYear) => (
+            <option key={availableYear} value={availableYear}>{availableYear}</option>
+          ))}
+        </select>
+      </div>
+    </fieldset>
+  );
+}
+
 export function HistoryFilters({ filters, fretesEmpresa, allowedProfiles, onChange, onSubmit }: HistoryFiltersProps) {
+  const customPeriod = filters.periodPreset === "custom";
+  const years = periodYears(filters.periodStart, filters.periodEnd);
+
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
       <h2 className="mb-5 text-lg font-bold text-slate-800">{fretesEmpresa ? "Filtre os fretes ativos" : "Encontre um registro"}</h2>
@@ -75,14 +135,51 @@ export function HistoryFilters({ filters, fretesEmpresa, allowedProfiles, onChan
           <span>Período</span>
           <select
             className={fieldClassName}
-            value={filters.month}
-            onChange={(event) => onChange({ ...filters, month: event.target.value })}
+            value={filters.periodPreset}
+            onChange={(event) => {
+              const periodPreset = event.target.value as FreightHistoryFilters["periodPreset"];
+              const currentMonth = currentYearMonth();
+              onChange({
+                ...filters,
+                periodPreset,
+                periodStart: periodPreset === "custom" ? filters.periodStart || currentMonth : "",
+                periodEnd: periodPreset === "custom" ? filters.periodEnd || currentMonth : "",
+              });
+            }}
           >
-            {fretesEmpresa && <option value="">Todos os períodos</option>}
-            <option value="2026-11">Novembro de 2026</option>
-            <option value="2026-10">Outubro de 2026</option>
+            <option value="all">Todos os períodos</option>
+            <option value="current-month">Este mês</option>
+            <option value="last-3-months">Últimos 3 meses</option>
+            <option value="last-6-months">Últimos 6 meses</option>
+            <option value="current-year">Este ano</option>
+            <option value="custom">Período personalizado</option>
           </select>
         </label>
+
+        {customPeriod && (
+          <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2 lg:col-span-full">
+            <MonthYearSelect
+              label="De"
+              value={filters.periodStart}
+              years={years}
+              onChange={(periodStart) => onChange({
+                ...filters,
+                periodStart,
+                periodEnd: periodStart > filters.periodEnd ? periodStart : filters.periodEnd,
+              })}
+            />
+            <MonthYearSelect
+              label="Até"
+              value={filters.periodEnd}
+              years={years}
+              onChange={(periodEnd) => onChange({
+                ...filters,
+                periodStart: periodEnd < filters.periodStart ? periodEnd : filters.periodStart,
+                periodEnd,
+              })}
+            />
+          </div>
+        )}
 
         <button
           type="submit"
