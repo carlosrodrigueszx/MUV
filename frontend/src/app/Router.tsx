@@ -11,6 +11,7 @@ import { ForgotPage, LoginPage, ResetPage } from "../features/auth/pages";
 import { SessionProvider } from "../features/auth/SessionProvider";
 import { GuestOnly } from "../features/auth/GuestOnly";
 import { AdminOnly } from "../features/auth/AdminOnly";
+import { AdminLoginPage } from "../features/auth/AdminLoginPage";
 import { RegistrationFlow } from "../features/registration/RegistrationFlow";
 import { AccountProfilesPage } from "../features/provider-authorization/AccountProfilesPage";
 import { AdminProviderAuthorizationPage } from "../features/provider-authorization/AdminProviderAuthorizationPage";
@@ -72,7 +73,9 @@ export const Router: React.FC = () => {
         <Route path="/fretes/:freteId/cancelar" element={<FreightCancellationPage />} />
         <Route path="/conta" element={<AccountProfilesPage />} />
         <Route path="/conta/acessos" element={<Navigate replace to="/conta#credenciais" />} />
+        <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route element={<AdminOnly />}>
+          <Route path="/admin" element={<Navigate to="/admin/prestadores" replace />} />
           <Route path="/admin/prestadores" element={<AdminProviderAuthorizationPage />} />
         </Route>
         <Route path="/prestador/solicitacoes/:id/avaliacao" element={<PaginaAvaliacao />} />
