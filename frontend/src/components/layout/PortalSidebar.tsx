@@ -28,7 +28,7 @@ export function PortalSidebar({
     <aside className="flex w-full shrink-0 flex-col gap-4 overflow-hidden border-b border-[#dfe6e7] bg-white px-4 py-4 md:sticky md:top-0 md:h-screen md:w-[232px] md:gap-[30px] md:overflow-y-auto md:border-r md:border-b-0 md:pt-7 md:pr-5 md:pb-6 md:pl-5">
       <Link to={portalHome} aria-label="Início do portal MUV" className="flex items-center gap-[9px]">
         <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#17695b] text-white">
-          <LuRoute size={20} />
+          <LuRoute aria-hidden="true" size={20} />
         </span>
         <span className="text-[25px] leading-[30px] font-bold tracking-[-0.01em] text-[#104e43]">
           MUV
@@ -63,7 +63,7 @@ export function PortalSidebar({
                   : "text-[#637479] hover:bg-[#f5f7f8]"
               }`}
             >
-              <Icon size={19} className="shrink-0" />
+              <Icon aria-hidden="true" size={19} className="shrink-0" />
               <span>{label}</span>
               {badge ? (
                 <span className="flex h-[19px] min-w-[19px] items-center justify-center rounded-[6px] bg-[#17695b] px-1.5 text-[10px] leading-[15px] text-white">
@@ -76,7 +76,7 @@ export function PortalSidebar({
       </nav>
 
       {supportHref && <div className="hidden flex-col gap-2.5 rounded-xl bg-[#f5f7f8] p-[15px] md:flex">
-        <LuHeadset size={20} className="text-[#17695b]" />
+        <LuHeadset aria-hidden="true" size={20} className="text-[#17695b]" />
         <p className="text-[13px] leading-[19px] font-semibold text-[#1d2d32]">
           Conte com a gente
         </p>

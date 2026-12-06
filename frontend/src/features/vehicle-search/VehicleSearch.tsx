@@ -281,7 +281,10 @@ function ResultCard({ result, best, state, routeLoading }: {
         <p className={muted}>{passengers(vehicle.capacidadePassageiros)}
           {vehicle.comodidades?.includes("ar") && " · Ar-condicionado"}</p>
         <p className="flex items-center gap-2 text-sm">
-          {vehicle.comodidades?.includes("verificado") && <LuBadgeCheck title="Motorista verificado" className="text-[#17695b]" />}
+          {vehicle.comodidades?.includes("verificado") && <>
+            <LuBadgeCheck aria-hidden="true" className="text-[#17695b]" />
+            <span className="sr-only">Motorista verificado</span>
+          </>}
           {vehicle.motorista?.nome ?? provider.nome}
         </p>
         {rating != null && <p className={muted}>★ {rating.toLocaleString("pt-BR")}
@@ -307,7 +310,7 @@ function VehiclePhoto({ src, alt, className }: { src?: string; alt: string; clas
   return src && !failed
     ? <img className={`w-full rounded-xl ${className}`} src={src} alt={alt} onError={() => setFailed(true)} />
     : <div className={`grid place-content-center justify-items-center gap-2 rounded-xl bg-[#e5efec] text-[#17695b] ${className}`}>
-      <LuCarFront size={30} /><span className="text-xs">Foto indisponível</span>
+      <LuCarFront aria-hidden="true" size={30} /><span className="text-xs">Foto indisponível</span>
     </div>;
 }
 
@@ -432,7 +435,10 @@ function VehicleDetails({ result, state, accountId, itinerary, routeLoading, rou
             <h2 className="flex items-center gap-2 text-xl font-bold">
               {vehicle.motorista?.nome ?? provider.nome}
               {vehicle.comodidades?.includes("verificado") && (
-                <LuBadgeCheck title="Motorista verificado" className="shrink-0 text-[#17695b]" />
+                <>
+                  <LuBadgeCheck aria-hidden="true" className="shrink-0 text-[#17695b]" />
+                  <span className="sr-only">Motorista verificado</span>
+                </>
               )}
             </h2>
             <p className={muted}>{vehicle.motorista ? "Motorista do veículo" : "Prestador do serviço"}</p>

@@ -83,7 +83,7 @@ export function PortalTopbar({
         )}
         {notificationsPath && <Link to={notificationsPath}
           aria-label="Notificações" className="grid size-9 place-items-center rounded-lg hover:bg-[#f5f7f8]">
-          <LuBell size={20} />
+          <LuBell aria-hidden="true" size={20} />
         </Link>}
         <AccountMenu session={session} avatarUrl={avatarUrl} showProfessionalPortal />
       </div>

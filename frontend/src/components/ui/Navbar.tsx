@@ -68,7 +68,7 @@ export function Navbar({ links = [], showAuthButtons = true }: { links?: NavLink
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
         <Link to="/" className="flex items-center gap-2.5 group" onClick={closeMenu}>
           <span className="w-8 h-8 rounded-lg bg-[#1A5344] text-white flex items-center justify-center shadow-xs">
-            <LuCompass size={18} strokeWidth={2.2} />
+            <LuCompass aria-hidden="true" size={18} strokeWidth={2.2} />
           </span>
           <span className="text-lg font-extrabold tracking-tight text-slate-900">MUV</span>
         </Link>
@@ -79,7 +79,7 @@ export function Navbar({ links = [], showAuthButtons = true }: { links?: NavLink
         <div className="hidden md:flex items-center gap-5">{actions(false)}</div>
         <button ref={toggle} type="button" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           className="md:hidden text-slate-700 p-1" aria-label="Menu" aria-expanded={mobileMenuOpen} aria-controls={menuId}>
-          {mobileMenuOpen ? <LuX size={22} /> : <LuMenu size={22} />}
+          {mobileMenuOpen ? <LuX aria-hidden="true" size={22} /> : <LuMenu aria-hidden="true" size={22} />}
         </button>
       </div>
       <nav id={menuId} aria-label="Navegação móvel" hidden={!mobileMenuOpen}
