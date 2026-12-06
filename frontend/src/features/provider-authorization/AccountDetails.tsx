@@ -415,7 +415,7 @@ export function ProfessionalDetails({ data, profile, refresh, cancel, onEdit, na
     {name && <div className="reg-prof-summary"><strong>{name}</strong><p>{profiles[profile].title}</p></div>}
     <form onSubmit={submit} className="space-y-4">
       <ProfessionalFields profile={profile} value={draft} disabled={busy} errors={fields} fixedIdentity={Boolean(data)}
-        onChange={(key, value) => setDraft({ ...draft, [key]: value })} />
+        onChange={(key, value) => setDraft(previous => ({ ...previous, [key]: value }))} />
       <Field label="Senha atual" name="senhaAtual" password required autoComplete="current-password" error={fields.senhaAtual} />
       {error && <Notice error>{error}</Notice>}
       <div className="reg-actions">

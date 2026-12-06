@@ -29,26 +29,26 @@ export function PortalTopbar({
   session, avatarUrl,
 }: PortalTopbarProps) {
   return (
-    <header className={`flex min-h-20 shrink-0 flex-wrap items-center justify-between gap-3 bg-white px-4 py-4 sm:px-6 md:h-20 md:px-9 md:py-0 ${compactDriverBreadcrumb ? "max-sm:gap-x-1" : ""}`}>
-      <nav aria-label="Navegação estrutural" className={`flex flex-wrap items-center gap-2.5 text-[13px] leading-[19px] ${compactDriverBreadcrumb ? "max-sm:flex-nowrap max-sm:whitespace-nowrap" : ""}`}>
-        <Link to={areaHome} className={`text-[#637479] ${breadcrumbLink}`}>
+    <header className={`flex min-h-20 shrink-0 flex-wrap items-center justify-between gap-3 bg-white px-4 py-4 sm:px-6 md:h-20 md:flex-nowrap md:px-9 md:py-0 ${compactDriverBreadcrumb ? "max-sm:gap-x-1" : ""}`}>
+      <nav aria-label="Navegação estrutural" className={`flex min-w-0 max-w-full flex-wrap items-center gap-2.5 text-[13px] leading-[19px] md:flex-1 md:flex-nowrap ${compactDriverBreadcrumb ? "max-sm:flex-nowrap max-sm:whitespace-nowrap" : ""}`}>
+        <Link to={areaHome} title={areaLabel} className={`min-w-0 text-[#637479] md:truncate ${breadcrumbLink}`}>
           {areaLabel}
         </Link>
         <LuChevronRight aria-hidden="true" size={14} className="shrink-0 text-[#637479]" />
         {parentSection?.to && (
           <>
-            <Link to={parentSection.to} className={`text-[#637479] ${breadcrumbLink}`}>
+            <Link to={parentSection.to} className={`min-w-0 text-[#637479] md:truncate ${breadcrumbLink}`}>
               {parentSection.key === "requests" ? "Solicitações abertas" : parentSection.label}
             </Link>
             <LuChevronRight aria-hidden="true" size={14} className="shrink-0 text-[#637479]" />
           </>
         )}
         {currentPath
-          ? <Link to={currentPath} aria-current="page" className={`font-semibold text-[#1d2d32] ${breadcrumbLink}`}>{pageTitle}</Link>
-          : <span aria-current="page" className="font-semibold text-[#1d2d32]">{pageTitle}</span>}
+          ? <Link to={currentPath} aria-current="page" title={pageTitle} className={`min-w-0 font-semibold text-[#1d2d32] md:truncate ${breadcrumbLink}`}>{pageTitle}</Link>
+          : <span aria-current="page" title={pageTitle} className="min-w-0 font-semibold text-[#1d2d32] md:truncate">{pageTitle}</span>}
       </nav>
 
-      <div className="flex items-center gap-[18px]">
+      <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-3 md:flex-nowrap md:gap-[18px]">
         {isOnline !== null && <button
           type="button"
           role="switch"
