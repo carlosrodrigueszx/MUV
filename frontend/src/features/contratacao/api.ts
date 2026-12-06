@@ -39,6 +39,15 @@ export type Detalhe = {
   outrasPropostas: Proposta[];
 };
 
+export class ContratacaoApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function consultar<T>(url: string, init?: RequestInit): Promise<T> {
   const resposta = await fetch(url, { cache: "no-store", ...init });
   if (!resposta.ok) {
@@ -48,7 +57,7 @@ async function consultar<T>(url: string, init?: RequestInit): Promise<T> {
       404: "Registro indisponível.",
       409: "A solicitação ou a proposta já foi encerrada. Atualize a página.",
     };
-    throw new Error(mensagens[resposta.status] ?? "Não foi possível concluir a operação. Tente novamente.");
+    throw new ContratacaoApiError(resposta.status, mensagens[resposta.status] ?? "Não foi possível concluir a operação. Tente novamente.");
   }
   return resposta.json();
 }
