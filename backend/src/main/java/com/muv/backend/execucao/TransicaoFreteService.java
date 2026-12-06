@@ -40,7 +40,7 @@ public class TransicaoFreteService {
         }
 
         Long referencia(Acao acao) {
-            return acao.usaCicloExecucao() ? cicloExecucaoId : interrupcaoId;
+            return acao.usaCicloExecucao(estadoEsperado) ? cicloExecucaoId : interrupcaoId;
         }
         LocalDateTime dataHoraInformada() {
             return data == null || horario == null ? null : LocalDateTime.of(data, horario);
@@ -76,44 +76,57 @@ public class TransicaoFreteService {
                     || !Objects.equals(original.estadoAnterior(), comando.estadoEsperado())
                     || !Objects.equals(original.revisaoDesignacao(), comando.revisaoDesignacao())
                     || !Objects.equals(original.referenciaId(), comando.referencia(acao))
+                    || (acao == Acao.OCORRENCIA && "INTERROMPIDO".equals(original.estadoAnterior())
+                        && comando.cicloExecucaoId() != null)
                     || !Objects.equals(original.texto(), comando.texto(acao))
                     || !Objects.equals(original.localOcorrencia(), comando.localOcorrencia())
                     || !Objects.equals(original.situacaoEncomenda(), comando.situacaoEncomenda())
-                    || !Objects.equals(original.dataHoraInformada(), comando.dataHoraInformada())) {
+                    || (original.dataHoraInformada() != null
+                        && !original.dataHoraInformada().equals(comando.dataHoraInformada()))) {
                 throw conflito("A chave já foi usada em outra confirmação.");
             }
             return new Resultado(original.eventoId(), original.autorId(),
                     original.estadoAnterior(), original.estadoResultante());
         }
 
+        if (acao.exigeRecursosElegiveis() && acompanhamento.temAcordoPendenteAplicavel(frete)) {
+            throw conflito(inicio
+                    ? "Há uma alteração de acordo pendente. O início da execução somente poderá ocorrer após sua resolução."
+                    : "Há uma alteração de acordo pendente. A retomada da execução somente poderá ocorrer após sua resolução.");
+        }
+
         if (comando.estadoEsperado() == null || comando.revisaoDesignacao() == null
                 || (!inicio && comando.referencia(acao) == null)
-                || !RegrasExecucao.dadosValidos(acao, comando.texto(acao), comando.data(),
-                        comando.horario(), Boolean.TRUE.equals(comando.confirmou()))
-                || (!inicio && comando.horario().getNano() % 1_000 != 0)
-                || (comando.localOcorrencia() != null && !acao.usaCicloExecucao())
+                || (acao == Acao.OCORRENCIA && comando.cicloExecucaoId() != null && comando.interrupcaoId() != null)
+                || !RegrasExecucao.dadosValidos(acao, comando.texto(acao), Boolean.TRUE.equals(comando.confirmou()))
+                || (comando.data() == null) != (comando.horario() == null)
+                || (comando.localOcorrencia() != null && !acao.aceitaLocal())
                 || (comando.situacaoEncomenda() != null
                     && (acao != Acao.ENCERRAMENTO_SEM_CONCLUSAO || !"ENCOMENDA".equals(frete.modalidade())))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Verifique os dados e a confirmação do formulário.");
         }
 
-        Long referencia = inicio ? null : repositorio.referenciaVigente(freteId, acao).orElse(null);
-        boolean parteDaInterrupcao = !acao.usaCicloExecucao();
+        if (acao == Acao.ENCERRAMENTO_SEM_CONCLUSAO && "EM_EXECUCAO".equals(frete.estado())) {
+            throw conflito("Para encerrar o frete sem conclusão, registre primeiro uma interrupção da execução.");
+        }
+
+        boolean usaCiclo = acao.usaCicloExecucao(frete.estado());
+        Long referencia = inicio ? null : repositorio.referenciaVigente(freteId, usaCiclo).orElse(null);
         var vigente = new Contexto(frete.estado(), frete.revisaoDesignacao(),
-                parteDaInterrupcao ? null : referencia, parteDaInterrupcao ? referencia : null);
+                usaCiclo ? referencia : null, usaCiclo ? null : referencia);
         var informado = new Contexto(comando.estadoEsperado(), comando.revisaoDesignacao(),
                 comando.cicloExecucaoId(), comando.interrupcaoId());
-        boolean recursosValidos = (!inicio && acao != Acao.RETOMADA) || acompanhamento.recursosValidos(frete);
+        boolean recursosValidos = !acao.exigeRecursosElegiveis() || acompanhamento.recursosValidos(frete);
         if (!RegrasExecucao.novaConfirmacaoElegivel(acao, vinculos, vigente, informado, recursosValidos)
-                || (acao != Acao.OCORRENCIA && !repositorio.atualizarEstado(frete, acao.estadoResultante()))) {
+                || (acao != Acao.OCORRENCIA && !repositorio.atualizarEstado(frete, acao.estadoResultante(frete.estado())))) {
             throw conflito("O frete foi atualizado ou os recursos não são elegíveis. Recarregue o acompanhamento.");
         }
 
         long eventoId = repositorio.gravarEvento(frete, autorId, acao, comando.texto(acao));
         repositorio.gravarRecibo(freteId, acao, comando.chaveOperacao(), eventoId, vigente,
-                referencia, comando.dataHoraInformada(), comando.situacaoEncomenda(), comando.localOcorrencia());
+                referencia, comando.situacaoEncomenda(), comando.localOcorrencia());
         notificarEnvolvidos(frete, acao);
-        return new Resultado(eventoId, autorId, vigente.estado(), acao.estadoResultante());
+        return new Resultado(eventoId, autorId, vigente.estado(), acao.estadoResultante(frete.estado()));
     }
 
     private void notificarEnvolvidos(ExecucaoFreteRepository.Frete frete, Acao acao) {

@@ -13,17 +13,15 @@ interface PortalSidebarProps {
   accountName?: string;
   organizationName: string;
   avatarUrl?: string | null;
-  inDriverPortal: boolean;
-  organizationVerified: boolean;
   profileLabel?: string;
-  supportHref: string;
+  supportHref?: string;
   showPassengerPortal?: boolean;
   passengerPortalHref: string;
 }
 
 export function PortalSidebar({
   portalHome, displayPortalLabel, items, activeNavKey, activeAnchor, badges,
-  accountName, organizationName, avatarUrl, inDriverPortal, organizationVerified,
+  accountName, organizationName, avatarUrl,
   profileLabel, supportHref, showPassengerPortal, passengerPortalHref,
 }: PortalSidebarProps) {
   return (
@@ -37,11 +35,11 @@ export function PortalSidebar({
         </span>
       </Link>
 
-      <span className="hidden w-fit rounded-full bg-[#eff3f4] px-2.5 py-[5px] text-[11px] leading-4 font-semibold text-[#637479] md:inline-flex">
+      <span className="inline-flex w-fit rounded-full bg-[#eff3f4] px-2.5 py-[5px] text-[11px] leading-4 font-semibold text-[#637479] ">
         {displayPortalLabel}
       </span>
 
-      <nav aria-label={displayPortalLabel} className="flex gap-[7px] overflow-x-auto pb-1 md:flex-col md:overflow-visible md:pb-0">
+      <nav aria-label={displayPortalLabel} className="grid grid-cols-2 gap-[7px] sm:grid-cols-3 md:flex md:flex-col">
         {items.map(({ key, label, to, icon: Icon }) => {
           if (!to) {
             return (
@@ -59,7 +57,7 @@ export function PortalSidebar({
               key={key}
               to={to}
               aria-current={active ? (activeAnchor ? "location" : "page") : undefined}
-              className={`flex h-[46px] shrink-0 items-center gap-3 rounded-[10px] px-[13px] text-[13px] leading-[19px] font-medium transition-colors ${
+              className={`flex min-h-[46px] min-w-0 items-center gap-2 rounded-[10px] px-2 py-2 text-[13px] leading-[19px] font-medium transition-colors md:gap-3 md:px-[13px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#17695b] ${
                 active
                   ? "bg-[#e5f2ee] text-[#17695b]"
                   : "text-[#637479] hover:bg-[#f5f7f8]"
@@ -77,7 +75,7 @@ export function PortalSidebar({
         })}
       </nav>
 
-      <div className="hidden flex-col gap-2.5 rounded-xl bg-[#f5f7f8] p-[15px] md:flex">
+      {supportHref && <div className="hidden flex-col gap-2.5 rounded-xl bg-[#f5f7f8] p-[15px] md:flex">
         <LuHeadset aria-hidden="true" size={20} className="text-[#17695b]" />
         <p className="text-[13px] leading-[19px] font-semibold text-[#1d2d32]">
           Conte com a gente
@@ -91,7 +89,7 @@ export function PortalSidebar({
         >
           Falar com o suporte ↗
         </a>
-      </div>
+      </div>}
 
       <div className="hidden flex-col gap-3.5 md:flex">
         <div className="h-px bg-[#dfe6e7]" />
@@ -102,7 +100,7 @@ export function PortalSidebar({
               {organizationName || accountName}
             </span>
             <span className="text-[11px] leading-4 text-[#637479]">
-              {inDriverPortal ? "Motorista" : profileLabel ?? (organizationVerified ? "Empresa · Verificada" : "Empresa")}
+              {profileLabel}
             </span>
           </div>
         </div>

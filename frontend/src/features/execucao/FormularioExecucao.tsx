@@ -1,4 +1,3 @@
-import { DateTimeInput } from "../../components/ui/DateTimeInput";
 import { type FormEvent, useRef, useState } from "react";
 import { focarAoMontar } from "./foco";
 import type { AcaoExecucao, Acompanhamento } from "./api";
@@ -7,23 +6,23 @@ type AcaoFormulario = Exclude<AcaoExecucao, "INICIO">;
 
 const rotulos = {
   OCORRENCIA: {
-    titulo: "Registre uma ocorrência", texto: "Descrição da ocorrência",
-    efeito: "O frete permanece em execução.", confirmar: "Registrar ocorrência",
+    titulo: "Registrar ocorrência", texto: "Descrição da ocorrência",
+    efeito: "A situação do frete permanece inalterada.", confirmar: "Registrar ocorrência",
     voltar: "Voltar sem registrar", aceite: null,
   },
   INTERRUPCAO: {
-    titulo: "Registre uma ocorrência", texto: "Justificativa obrigatória",
-    efeito: "A situação mudará para Interrompido.", confirmar: "Registrar e interromper execução",
+    titulo: "Registrar interrupção", texto: "Motivo da interrupção",
+    efeito: "O frete ficará interrompido após a confirmação.", confirmar: "Registrar e interromper execução",
     voltar: "Voltar sem registrar", aceite: null,
   },
   RETOMADA: {
-    titulo: "Retome a execução com segurança", texto: "Justificativa da retomada",
-    efeito: "Após confirmar: Em execução", confirmar: "Confirmar retomada",
+    titulo: "Retomar execução", texto: "Justificativa da retomada",
+    efeito: "O frete voltará à situação Em execução.", confirmar: "Confirmar retomada",
     voltar: "Voltar ao acompanhamento", aceite: "Confirmo que é possível prosseguir com o serviço.",
   },
   ENCERRAMENTO_SEM_CONCLUSAO: {
-    titulo: "Encerre sem marcar como concluído", texto: "Justificativa obrigatória",
-    efeito: "Esta ação não é uma conclusão",
+    titulo: "Encerrar frete sem conclusão", texto: "Motivo do encerramento",
+    efeito: "O frete será encerrado sem conclusão.",
     confirmar: "Encerrar sem conclusão",
     voltar: "Voltar e manter interrompido", aceite: "Confirmo que o frete não foi concluído.",
   },
@@ -34,8 +33,6 @@ const rotulos = {
 export type DadosFormulario = {
   acao: AcaoFormulario;
   texto: string;
-  data: string;
-  horario: string;
   confirmou: boolean;
   situacaoEncomenda?: string;
   localOcorrencia?: string;
@@ -63,15 +60,17 @@ export function FormularioExecucao({
   const envioEmCurso = useRef(false);
   const textos = rotulos[acao];
   const interrompido = acao === "RETOMADA" || acao === "ENCERRAMENTO_SEM_CONCLUSAO";
+  const ocorrenciaEmInterrupcao = acao === "OCORRENCIA" && contexto.estado === "INTERROMPIDO";
   const encerramento = acao === "ENCERRAMENTO_SEM_CONCLUSAO";
+  const exigeAtualizacao = Boolean(onAtualizar);
+  const voltar = exigeAtualizacao || somenteReenvio ? "Voltar ao acompanhamento" : textos.voltar;
   const interrupcao = contexto.eventos.find((evento) => evento.id === contexto.interrupcaoId);
 
   function dadosDoFormulario(form: HTMLFormElement): DadosFormulario {
     const campos = new FormData(form);
     const situacao = String(campos.get("situacaoEncomenda") ?? "");
     return {
-      acao, texto: String(campos.get("texto") ?? ""), data: String(campos.get("data") ?? ""),
-      horario: String(campos.get("horario") ?? ""), confirmou: campos.has("confirmou"),
+      acao, texto: String(campos.get("texto") ?? ""), confirmou: campos.has("confirmou"),
       situacaoEncomenda: situacao.trim() ? situacao : undefined,
       localOcorrencia: String(campos.get("localOcorrencia") ?? "").trim() || undefined,
     };
@@ -98,20 +97,36 @@ export function FormularioExecucao({
     }
   }
 
+  const atualizarAcompanhamento = onAtualizar && (
+    <button type="button" onClick={() => formulario.current && onAtualizar(dadosDoFormulario(formulario.current))}
+      className="block min-h-11 rounded-sm font-semibold text-[#17695b] underline focus-visible:outline-2 focus-visible:outline-offset-2">
+      Atualizar acompanhamento
+    </button>
+  );
+
   return (
     <>
-      <h1 tabIndex={-1} ref={focarAoMontar} className="text-2xl font-bold">{textos.titulo}</h1>
+      <h1 tabIndex={-1} ref={focarAoMontar} className="text-2xl font-bold">{exigeAtualizacao ? "Confirmação recusada" : textos.titulo}</h1>
       <p className="mt-2 text-sm text-[#637479]">
-        FR-{contexto.freteId} · {interrompido ? "Interrompido" : "Em execução"}{!interrompido && ` · Usuário autorizado: ${contexto.usuarioAutenticado}`}
-        {encerramento && " · Use esta opção se não for possível retomar o serviço."}
-        {acao === "RETOMADA" && interrupcao?.horarioRegistro && ` desde ${new Intl.DateTimeFormat("pt-BR", {
-          dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
-        }).format(new Date(interrupcao.horarioRegistro))} UTC`}
+        Frete nº {contexto.freteId}
+        {!exigeAtualizacao && <>
+          {" · "}{interrompido || ocorrenciaEmInterrupcao ? "Interrompido" : "Em execução"}
+          {!interrompido && ` · Usuário autorizado: ${contexto.usuarioAutenticado}`}
+          {encerramento && " · Use esta opção se não for possível retomar o serviço."}
+          {acao === "RETOMADA" && interrupcao?.horarioRegistro && ` desde ${new Intl.DateTimeFormat("pt-BR", {
+            dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+          }).format(new Date(interrupcao.horarioRegistro))} UTC`}
+        </>}
       </p>
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <form ref={formulario} className="min-w-0 space-y-4 rounded-xl border border-[#dfe6e7] bg-white p-5" onSubmit={confirmar}>
           <h2 className="text-lg font-semibold">{encerramento ? "Motivo do encerramento" : interrompido ? "Registro de retomada" : "O que aconteceu?"}</h2>
-          {!interrompido && (
+          {ocorrenciaEmInterrupcao && !exigeAtualizacao && (
+            <p className="rounded-lg bg-[#e5f2ee] p-3 text-sm text-[#104e43]">
+              <strong>O frete permanece interrompido.</strong>
+            </p>
+          )}
+          {!interrompido && !ocorrenciaEmInterrupcao && (
             <>
             <label className="block text-sm font-medium">
               Tipo de registro *
@@ -123,25 +138,22 @@ export function FormularioExecucao({
                 <option disabled={!contexto.acoesElegiveis.includes("INTERRUPCAO")} value="INTERRUPCAO">Interrupção da execução</option>
               </select>
             </label>
-            <p className="text-xs text-[#637479]">Retomada e encerramento sem conclusão ficam disponíveis quando o frete está interrompido.</p>
+            {!exigeAtualizacao && <p className="text-xs text-[#637479]">Retomada e encerramento sem conclusão ficam disponíveis quando o frete está interrompido.</p>}
             </>
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm font-medium">Data * <DateTimeInput className={campo} name="data" defaultValue={rascunho?.data} type="date" required disabled={enviando} readOnly={somenteReenvio} /></label>
-            <label className="block text-sm font-medium">Horário * <DateTimeInput className={campo} name="horario" defaultValue={rascunho?.horario} type="time" required disabled={enviando} readOnly={somenteReenvio} /></label>
-          </div>
+          <p className="text-sm">A data e a hora serão registradas automaticamente ao confirmar.</p>
           <label className="block text-sm font-medium">
             {textos.texto} *
             <textarea className={campo} name="texto" defaultValue={rascunho?.texto} required rows={3} disabled={enviando} readOnly={somenteReenvio} />
           </label>
           {!interrompido && <label className="block text-sm font-medium">
-            Local da ocorrência
+            Local da ocorrência (opcional)
             <input name="localOcorrencia" className={campo} defaultValue={rascunho?.localOcorrencia}
               disabled={enviando} readOnly={somenteReenvio} />
           </label>}
-          {acao === "RETOMADA" && contexto.recursos && (
+          {acao === "RETOMADA" && !exigeAtualizacao && contexto.recursos && (
             <div className="rounded-lg bg-[#e5f2ee] p-3 text-sm">
-              <p className="font-medium">Recursos confirmados</p>
+              <p className="font-medium">Recursos designados</p>
               <p>{contexto.recursos.motorista} · {contexto.recursos.veiculo} · {contexto.recursos.placa} · Compatíveis com {contexto.modalidade === "ENCOMENDA" ? "encomendas" : "transporte de pessoas"}</p>
             </div>
           )}
@@ -158,59 +170,68 @@ export function FormularioExecucao({
               {textos.aceite}
             </label>
           )}
-          {erro && <p ref={focarAoMontar} tabIndex={-1} role="alert" className="text-sm text-red-700">{erro}</p>}
-          <button type="submit" disabled={enviando || Boolean(onAtualizar)} className={
-            `rounded-lg px-3 py-2 text-sm font-semibold text-white disabled:opacity-60 ${acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "bg-[#a63c3c]" : "bg-[#17695b]"}`
-          }>
-            {enviando ? "Confirmando…" : somenteReenvio ? "Tentar novamente" : textos.confirmar}
-          </button>
+          {erro && <p ref={focarAoMontar} tabIndex={-1} role="alert" className="text-sm text-red-700">{exigeAtualizacao && "A operação não foi realizada. "}{erro}</p>}
+          {atualizarAcompanhamento}
+          <div className={ocorrenciaEmInterrupcao ? "flex flex-wrap items-center gap-2" : undefined}>
+            <button type="submit" disabled={enviando || Boolean(onAtualizar)} className={
+              `min-h-11 rounded-lg px-3 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "bg-[#a63c3c] focus-visible:outline-[#a63c3c]" : "bg-[#17695b] focus-visible:outline-[#17695b]"}`
+            }>
+              {enviando ? "Confirmando…" : somenteReenvio ? "Tentar novamente" : textos.confirmar}
+            </button>
+            {ocorrenciaEmInterrupcao && (
+              <button type="button" disabled={enviando} onClick={onVoltar}
+                className="min-h-11 rounded-lg border border-[#dfe6e7] px-3 py-2 text-sm font-semibold text-[#17695b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#17695b] disabled:opacity-60">
+                {voltar}
+              </button>
+            )}
+          </div>
         </form>
         <aside className="min-w-0 space-y-3 self-start rounded-xl border border-[#dfe6e7] bg-white p-5 text-sm">
           <h2 className="font-semibold">{
-            acao === "RETOMADA" ? "Interrupção em aberto"
-              : acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "Revise antes de confirmar" : "Efeito deste registro"
+            exigeAtualizacao ? "Contexto do frete" : acao === "RETOMADA" ? "Interrupção atual"
+              : acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "Revise antes de confirmar" : "Efeito da operação"
           }</h2>
-          {acao === "RETOMADA" && interrupcao && (
+          {exigeAtualizacao && <p>Atualize o acompanhamento para consultar a situação e as ações disponíveis.</p>}
+          {acao === "RETOMADA" && !exigeAtualizacao && interrupcao && (
             <div className="break-words rounded-lg bg-[#f5f7f8] p-3">
               {interrupcao.horarioRegistro && (
-                <p>Horário do registro: <time dateTime={interrupcao.horarioRegistro}>{
+                <p>Data e hora do registro (UTC): <time dateTime={interrupcao.horarioRegistro}>{
                   new Intl.DateTimeFormat("pt-BR", {
                     dateStyle: "short", timeStyle: "short", timeZone: "UTC",
                   }).format(new Date(interrupcao.horarioRegistro))
-                } UTC</time></p>
+                }</time></p>
               )}
               <p className="font-medium">{interrupcao.justificativa}</p>
               <p>Por {interrupcao.autor}</p>
             </div>
           )}
-          <p className={`rounded-lg p-3 ${acao === "INTERRUPCAO" || acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "bg-[#fff2dd]" : "bg-[#e5f2ee]"}`}>
-            <strong className="block">{textos.efeito}</strong>
-            {encerramento && "O histórico registrará o encerramento sem conclusão, com o motivo e o responsável."}
-            {acao === "RETOMADA" && "A retomada e sua justificativa serão adicionadas ao histórico."}
-          </p>
-          {!interrompido && <p>O registro preserva autor, data, horário e {acao === "OCORRENCIA" ? "descrição" : "justificativa"} no histórico. O serviço não será marcado como concluído.</p>}
-          {encerramento && <p>Nenhuma entrega será registrada como realizada.</p>}
-          {acao === "ENCERRAMENTO_SEM_CONCLUSAO" && (
+          {!ocorrenciaEmInterrupcao && !exigeAtualizacao && (
+            <p className={`rounded-lg p-3 ${acao === "INTERRUPCAO" || acao === "ENCERRAMENTO_SEM_CONCLUSAO" ? "bg-[#fff2dd]" : "bg-[#e5f2ee]"}`}>
+              <strong className="block">{textos.efeito}</strong>
+              {acao === "INTERRUPCAO" && "O motorista e o veículo atualmente designados serão mantidos. A interrupção não cancela nem conclui o frete."}
+              {encerramento && "O histórico registrará o encerramento sem conclusão, com o motivo e o responsável."}
+              {acao === "RETOMADA" && "A retomada e sua justificativa serão adicionadas ao histórico."}
+            </p>
+          )}
+          {!interrompido && !exigeAtualizacao && <p>O histórico incluirá o responsável, a data e a hora do registro e a {acao === "OCORRENCIA" ? "descrição" : "justificativa"}.</p>}
+          {encerramento && !exigeAtualizacao && (
             <div className="rounded-lg bg-[#f5f7f8] p-3">
               <p className="font-medium">Responsável pelo registro</p>
               <p>{contexto.usuarioAutenticado}</p>
             </div>
           )}
-          {!interrompido && contexto.recursos && (
+          {!interrompido && !exigeAtualizacao && contexto.recursos && (
             <div className="rounded-lg bg-[#f5f7f8] p-3">
-              <p className="font-medium">Recursos atuais</p>
+              <p className="font-medium">Recursos designados</p>
               <p>{contexto.recursos.motorista}</p>
               <p>{contexto.recursos.veiculo} · {contexto.recursos.placa}</p>
             </div>
           )}
-          {onAtualizar && (
-            <button type="button" onClick={() => formulario.current && onAtualizar(dadosDoFormulario(formulario.current))} className="block font-semibold text-[#17695b]">
-              Atualizar acompanhamento
+          {!ocorrenciaEmInterrupcao && (
+            <button type="button" disabled={enviando} onClick={onVoltar} className="min-h-11 rounded-lg border border-[#dfe6e7] px-3 py-2 font-semibold text-[#17695b] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60">
+              {voltar}
             </button>
           )}
-          <button type="button" disabled={enviando} onClick={onVoltar} className="rounded-lg border border-[#dfe6e7] px-3 py-2 font-semibold text-[#17695b] disabled:opacity-60">
-            {somenteReenvio ? "Voltar ao acompanhamento" : textos.voltar}
-          </button>
         </aside>
       </div>
     </>

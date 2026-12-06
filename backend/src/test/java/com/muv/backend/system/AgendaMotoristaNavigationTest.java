@@ -192,7 +192,7 @@ class AgendaMotoristaNavigationTest extends NavegacaoExecucaoFixture {
             wait.until(invisibilityOfElementLocated(modal));
             eventos.get(2).click();
             assertThat(wait.until(visibilityOfElementLocated(modal)).findElement(By.linkText("Ver negociação"))
-                    .getDomAttribute("href")).isEqualTo("/motorista/solicitacoes/910045/avaliacao");
+                    .getDomAttribute("href")).isEqualTo("/prestador/autonomo/solicitacoes/910045/avaliacao");
             clicar(driver, "Fechar");
             wait.until(invisibilityOfElementLocated(modal));
 

@@ -9,6 +9,8 @@ import { AdminLayout } from "./AdminLayout";
 import { getProfiles, getAccountDetails, getProfessionalData, requestAuthorization, updateRegions } from "./api";
 import type { AccountProfiles, Authorization, Region } from "./types";
 
+import { autonomousPortal } from "../auth/portals";
+import { useContextoMotorista } from "../execucao/useContextoMotorista";
 import { usePortalHome, useSession } from "../auth/session";
 import { Credentials, PersonalDetails, ProfessionalDetails } from "./AccountDetails";
 import { profiles, type Profile } from "../registration/data";
@@ -68,7 +70,7 @@ function AccountSkeleton() {
 
 function AccountFrame({ account, children }: { account?: Session; children: React.ReactNode }) {
   const portal = usePortalHome();
-  const professional = account && (portal === "/motorista" || portal === "/prestador");
+  const professional = account && (portal === "/motorista" || portal === "/prestador" || portal === autonomousPortal);
   const administrative = account && portal === "/admin/prestadores";
   const content = <div className="auth-layout reg-compact !block !min-h-0 !bg-transparent">
     <div className={`mx-auto w-full min-w-0 max-w-5xl ${professional || administrative ? "" : "px-4 py-6 sm:px-8 sm:py-9"}`}>
@@ -182,15 +184,16 @@ function AuthenticatedAccount({ account, id }: { account: Session; id: string })
   const profileData = useAccountData(tab === "meus-perfis", getProfiles);
   const professional = useAccountData(tab === "meus-perfis" && openDetails !== undefined, getProfessionalData);
   const data = profileData.value;
-  const active = home === "/prestador" ? "EMPRESA" : home === "/motorista"
-    ? data?.prestador?.tipo === "AUTONOMO" ? "AUTONOMO" : "MOTORISTA_VINCULADO" : "CLIENTE";
+  const motoristaVinculado = useContextoMotorista(tab === "meus-perfis" && account.motorista ? account.id : undefined);
+  const active = home === "/prestador" ? "EMPRESA" : home === autonomousPortal ? "AUTONOMO"
+    : home === "/motorista" ? "MOTORISTA_VINCULADO" : "CLIENTE";
 
   const entries = [
     ...(data?.clienteAtivo ? [{ key: "CLIENTE" as const, to: "/cliente/planejar-viagem" }] : []),
     ...(data?.prestador?.tipo === "EMPRESA" ? [{ key: "EMPRESA" as const, to: "/prestador" }] : []),
-    ...(data?.prestador?.tipo === "AUTONOMO" ? [{ key: "AUTONOMO" as const, to: "/motorista" }] : []),
-    ...(account.motorista && data?.prestador?.tipo !== "AUTONOMO"
-      ? [{ key: "MOTORISTA_VINCULADO" as const, to: "/motorista" }] : []),
+    ...(data?.prestador?.tipo === "AUTONOMO" ? [{ key: "AUTONOMO" as const, to: autonomousPortal }] : []),
+    ...(account.motorista
+      ? [{ key: "MOTORISTA_VINCULADO" as const, to: motoristaVinculado === "autorizado" ? "/motorista" : undefined }] : []),
   ];
   const allowed: Editor["profile"][] = data?.clienteAtivo ? [
     ...(!data.prestador ? ["AUTONOMO", "EMPRESA"] as const : []),
@@ -279,16 +282,21 @@ function AuthenticatedAccount({ account, id }: { account: Session; id: string })
                   <span className="reg-card-icon shrink-0"><Icon aria-hidden /></span>
                   <div className="min-w-0 flex-1"><h2 className="font-semibold">{title}</h2>
                     <p className="text-sm text-[#53636A]">{text}</p></div>
-                  {active === key && <span className="shrink-0 rounded-full bg-[#e2f0ec] px-2.5 py-1 text-xs font-semibold text-[#155c50]">Perfil ativo</span>}
+                  {to && active === key && <span className="shrink-0 rounded-full bg-[#e2f0ec] px-2.5 py-1 text-xs font-semibold text-[#155c50]">Perfil ativo</span>}
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[#e2eae8] pt-2">
                   {key !== "CLIENTE" && <button type="button" className="min-h-11 cursor-pointer text-sm font-semibold text-[#1D695B] hover:underline"
                     aria-expanded={isOpen} aria-controls={detailsId}
                     onClick={() => setOpenDetails(isOpen ? undefined : key)}>Dados profissionais</button>}
-                  <Link to={to} aria-label={`Acessar perfil: ${title}`}
+                  {key === "MOTORISTA_VINCULADO" && !to && <span role="status" className="text-sm text-[#53636A]">
+                    {motoristaVinculado === "negado" ? "Nenhum vínculo empresarial verificado."
+                      : motoristaVinculado === "indisponivel" ? "Não foi possível confirmar o vínculo empresarial."
+                      : "Verificando vínculo empresarial…"}
+                  </span>}
+                  {to && <Link to={to} aria-label={`Acessar perfil: ${title}`}
                     className="ml-auto inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#1D695B] hover:underline">
                     Acessar perfil <LuArrowRight aria-hidden />
-                  </Link>
+                  </Link>}
                 </div>
                 <div id={detailsId} hidden={!isOpen}>
                   {isOpen && (professional.error ? <LoadError {...professional} />

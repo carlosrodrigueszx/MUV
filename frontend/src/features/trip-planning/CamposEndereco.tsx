@@ -11,12 +11,16 @@ const nada = () => {};
 
 export function CamposEndereco({
   prefix, titulo, inicial, disabled, onChange, anunciar = nada, confirmar,
+  onCamposChange, errosExternos, limites,
 }: {
   prefix: string;
   titulo: string;
   inicial?: Endereco;
   disabled?: boolean;
   onChange?: () => void;
+  onCamposChange?: (campos: Partial<Endereco>) => void;
+  errosExternos?: Partial<Record<keyof Endereco, string>>;
+  limites?: Partial<Record<keyof Endereco, number>>;
   anunciar?: (mensagem: string) => void;
   confirmar?: { rotulo: string; onConfirmar: (endereco: Endereco) => void };
 }) {
@@ -53,6 +57,7 @@ export function CamposEndereco({
       for (const chave of Object.keys(campos) as (keyof Endereco)[]) delete proximos[chave];
       return proximos;
     });
+    onCamposChange?.(campos);
     onChange?.();
   }
 
@@ -193,7 +198,7 @@ export function CamposEndereco({
   }
 
   function atributos(key: keyof Endereco, ajuda?: string) {
-    const erro = erros[key] || (key === "cep" && erroCep);
+    const erro = erros[key] || (key === "cep" && erroCep) || errosExternos?.[key];
     return {
       id: id(key), name: nome(key), className: campo,
       "aria-invalid": erro ? true : undefined,
@@ -202,7 +207,7 @@ export function CamposEndereco({
   }
 
   function grupo(key: keyof Endereco, rotulo: string, controle: ReactNode) {
-    const erro = erros[key] || (key === "cep" && erroCep);
+    const erro = erros[key] || (key === "cep" && erroCep) || errosExternos?.[key];
     return <div className="grid min-w-0 content-start gap-1">
       <label id={`${id(key)}-rotulo`} htmlFor={id(key)} className="text-sm font-medium">{rotulo}</label>
       {controle}
@@ -213,7 +218,7 @@ export function CamposEndereco({
   return <fieldset ref={bloco} disabled={disabled} className="grid min-w-0 gap-3 rounded-lg border border-slate-200 p-3">
     <legend className="px-1 text-sm font-semibold">{titulo}</legend>
     <div className="grid gap-3 min-[720px]:grid-cols-[2fr_1fr]">
-      {grupo("cidade", "Cidade", <ComboboxEndereco {...atributos("cidade")} required maxLength={128}
+      {grupo("cidade", "Cidade", <ComboboxEndereco {...atributos("cidade")} required maxLength={limites?.cidade ?? 128}
         value={endereco.cidade} opcoes={cidades} fechar={fecharCidades}
         apresentar={item => `${item["municipio-nome"]}/${item["UF-sigla"]}`}
         onChange={event => {
@@ -239,7 +244,7 @@ export function CamposEndereco({
       </select>)}
     </div>
     {grupo("logradouro", "Logradouro", <>
-      <ComboboxEndereco {...atributos("logradouro", `${id("logradouro")}-ajuda`)} inputRef={logradouro} required maxLength={128}
+      <ComboboxEndereco {...atributos("logradouro", `${id("logradouro")}-ajuda`)} inputRef={logradouro} required maxLength={limites?.logradouro ?? 128}
         value={endereco.logradouro} placeholder="Ex.: Rua das Flores" opcoes={ruas} fechar={fecharRuas}
         apresentar={item => <>
           <strong className="block">{item.logradouro}</strong>
@@ -260,7 +265,7 @@ export function CamposEndereco({
     </>)}
     <div className="grid gap-3 min-[720px]:grid-cols-2">
       {grupo("numero", "Número", <>
-        <input {...atributos("numero")} ref={numero} maxLength={20} placeholder="Ex.: 152"
+        <input {...atributos("numero")} ref={numero} maxLength={limites?.numero ?? 20} placeholder="Ex.: 152"
           required={!semNumero} disabled={semNumero} value={semNumero ? "" : endereco.numero}
           onChange={event => atualizar({ numero: event.target.value })} />
         {semNumero && <input type="hidden" name={nome("numero")} value="S/N" />}
@@ -284,10 +289,10 @@ export function CamposEndereco({
       </>)}
     </div>
     <div className="grid gap-3 min-[720px]:grid-cols-2">
-      {grupo("bairro", "Bairro", <input {...atributos("bairro")} autoComplete="address-level3" maxLength={128}
+      {grupo("bairro", "Bairro", <input {...atributos("bairro")} autoComplete="address-level3" maxLength={limites?.bairro ?? 128}
         required value={endereco.bairro} placeholder="Ex.: Centro"
         onChange={event => { cancelarCep(); atualizar({ bairro: event.target.value }); }} />)}
-      {grupo("complemento", "Complemento (opcional)", <input {...atributos("complemento")} autoComplete="address-line2" maxLength={128}
+      {grupo("complemento", "Complemento (opcional)", <input {...atributos("complemento")} autoComplete="address-line2" maxLength={limites?.complemento ?? 128}
         value={endereco.complemento} placeholder="Ex.: Bloco B"
         onChange={event => { cancelarCep(); atualizar({ complemento: event.target.value }); }} />)}
     </div>

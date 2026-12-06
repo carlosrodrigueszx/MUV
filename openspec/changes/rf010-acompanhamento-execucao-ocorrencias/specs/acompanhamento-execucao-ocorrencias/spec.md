@@ -4,6 +4,8 @@
 
 Permitir o acompanhamento autorizado da execução de fretes de pessoas e encomendas, distinguindo início, ocorrência, interrupção, retomada e encerramento sem conclusão e preservando a autoria e a sequência das alterações.
 
+A revisão aprovada P01 a P06 descreve o comportamento-alvo. P1 a P7 no design identificam os registros anteriores.
+
 ## ADDED Requirements
 
 ### Requirement: Autorizar as ações pelo vínculo atual com o frete
@@ -74,13 +76,46 @@ O sistema SHALL permitir ao prestador responsável e ao motorista atualmente des
 - **WHEN** a conta abre `/fretes/:freteId/execucao`
 - **THEN** o sistema consulta o contexto do frete e apresenta as ações elegíveis para a sessão.
 
+### Requirement: Restringir o valor contratado no acompanhamento
+
+O servidor SHALL incluir `resumo.valor` exclusivamente para o prestador responsável pelo frete consultado, empresa ou autônomo. Para o motorista designado que não é o prestador responsável, o servidor MUST omitir a propriedade do JSON. A regra preserva o acesso do cliente nos endpoints próprios.
+
+#### Scenario: Conta com múltiplos perfis consulta fretes em papéis distintos
+
+- **GIVEN** uma conta que é prestadora responsável por um frete e motorista designada em outro
+- **WHEN** a conta consulta o acompanhamento dos dois fretes
+- **THEN** somente a resposta do frete sob sua responsabilidade contém `resumo.valor`
+- **AND** a resposta do frete em que atua como motorista mantém o contexto operacional autorizado.
+
+### Requirement: Acompanhar o frete contratado no portal do cliente
+
+O portal do cliente SHALL separar Planejar frete, Propostas, Meus fretes e Histórico no menu. Meus fretes MUST listar apenas os serviços ativos da conta autenticada. Histórico SHALL manter a apresentação e as consultas do RF014. O acompanhamento individual MUST usar a rota existente da contratação, com abas Acompanhamento, Detalhes e Registros e sem ações operacionais dos perfis profissionais.
+
+#### Scenario: Acompanhar um frete ativo e consultar suas informações
+
+- **GIVEN** um cliente autenticado com um frete próprio em `AGUARDANDO_DESIGNACAO`, `PRONTO_INICIO`, `EM_EXECUCAO` ou `INTERROMPIDO`
+- **WHEN** o cliente abre Meus fretes e seleciona Acompanhar frete
+- **THEN** o sistema apresenta situação, prestador e recursos disponíveis, dados contratados e registros daquele frete
+- **AND** mantém o cancelamento pré-execução quando elegível e a consulta da conclusão pelo fluxo existente.
+
+#### Scenario: Atualizar o acompanhamento sem trocar a aba
+
+- **WHEN** passam 30 segundos com a página visível ou o cliente retorna à página
+- **THEN** o sistema renova os dados sem empilhar consultas ou trocar a aba
+- **AND** o frete que atingir estado final sai da listagem de ativos.
+
+#### Scenario: Perder o acesso durante a consulta
+
+- **WHEN** o servidor recusa a consulta por falta de sessão, autorização ou acesso ao frete
+- **THEN** o sistema retira os dados protegidos apresentados anteriormente.
+
 ### Requirement: Registrar o início somente após designação válida
 
-O sistema SHALL permitir ao motorista atualmente designado iniciar um frete em `PRONTO_INICIO` com motorista e veículo devidamente designados e elegíveis conforme RF009. A confirmação MUST mudar a situação para `EM_EXECUCAO` e acrescentar um evento `INICIO` com autor, data, horário e estados anterior e resultante.
+O sistema SHALL permitir ao motorista atualmente designado iniciar um frete em `PRONTO_INICIO` com motorista e veículo devidamente designados e elegíveis conforme RF009 e sem alteração de acordo pendente aplicável. A confirmação MUST mudar a situação para `EM_EXECUCAO` e acrescentar um evento `INICIO` com autor, data, horário e estados anterior e resultante.
 
 #### Scenario: Motorista inicia o frete pronto
 
-- **GIVEN** um frete em `PRONTO_INICIO` com designação válida
+- **GIVEN** um frete em `PRONTO_INICIO` com designação válida e sem alteração de acordo pendente aplicável
 - **WHEN** o motorista designado confirma o início
 - **THEN** o estado anterior é `PRONTO_INICIO` e o resultante é `EM_EXECUCAO`
 - **AND** o histórico registra `INICIO` vinculado ao frete e à conta desse motorista.
@@ -90,32 +125,65 @@ O sistema SHALL permitir ao motorista atualmente designado iniciar um frete em `
 - **WHEN** há tentativa de início em `AGUARDANDO_DESIGNACAO`, com motorista ou veículo ausente ou inelegível, ou em qualquer estado diferente de `PRONTO_INICIO`
 - **THEN** o sistema rejeita a operação e preserva estado, histórico e notificações.
 
-### Requirement: Registrar ocorrência sem interromper a execução
+### Requirement: Registrar ocorrência sem mudar o estado do frete
 
-O sistema SHALL permitir ao prestador responsável ou ao motorista designado registrar uma ocorrência em `EM_EXECUCAO`, exigindo descrição, data e horário. A ação MUST acrescentar `OCORRENCIA` ao histórico e manter o frete em `EM_EXECUCAO`, sem abrir interrupção nem registrar conclusão.
+O sistema SHALL permitir ao prestador responsável ou ao motorista designado registrar uma ocorrência em `EM_EXECUCAO` ou `INTERROMPIDO`, exigindo descrição. A ação MUST acrescentar `OCORRENCIA` ao histórico e manter o estado vigente, com referência ao ciclo de execução ou à interrupção em aberto, conforme o estado.
 
 #### Scenario: Registrar um atraso sem parar o serviço
 
 - **GIVEN** um frete em `EM_EXECUCAO`
-- **WHEN** um dos dois responsáveis autorizados confirma uma ocorrência com descrição, data e horário válidos
+- **WHEN** um dos dois responsáveis autorizados confirma uma ocorrência com descrição válida
 - **THEN** o estado anterior e o resultante são `EM_EXECUCAO`
-- **AND** o histórico identifica tipo `OCORRENCIA`, descrição, data, horário, autor e seu papel nessa ação.
+- **AND** o histórico identifica tipo `OCORRENCIA`, descrição, data, horário e conta autora.
 
-#### Scenario: Ocorrência sem descrição ou fora da execução ativa
+#### Scenario: Ocorrência sem descrição ou em estado inelegível
 
-- **WHEN** o usuário confirma uma ocorrência sem descrição com conteúdo ou em um frete que não esteja em `EM_EXECUCAO`
+- **WHEN** o usuário confirma uma ocorrência sem descrição com conteúdo ou em um frete fora de `EM_EXECUCAO` e `INTERROMPIDO`
 - **THEN** o sistema rejeita o registro e mantém a situação e os registros anteriores.
+
+#### Scenario: Registrar ocorrência durante a interrupção vigente
+
+- **GIVEN** um frete em `INTERROMPIDO` com interrupção verificável e designação vigente
+- **WHEN** o prestador responsável ou motorista designado confirma ocorrência com descrição, data, horário e referência à interrupção em aberto
+- **THEN** o sistema acrescenta um `OCORRENCIA` com autoria da sessão e recibo `INTERROMPIDO` → `INTERROMPIDO` vinculado à mesma interrupção
+- **AND** preserva os recursos e o registro original, mantendo a interrupção aberta
+- **AND** a ocorrência não gera retomada, encerramento ou conclusão.
+
+#### Scenario: Ocorrência de uma interrupção anterior
+
+- **GIVEN** um formulário aberto em uma interrupção que foi resolvida
+- **WHEN** uma nova confirmação usa a referência antiga, inclusive se o frete já estiver interrompido novamente com a mesma designação
+- **THEN** o sistema rejeita a confirmação, exige contexto vigente e preserva estado, histórico e avisos.
+
+#### Scenario: Ocorrência concorre com o desfecho da interrupção
+
+- **GIVEN** uma ocorrência e uma retomada ou encerramento concorrentes para a mesma interrupção
+- **WHEN** as operações são processadas
+- **THEN** se a ocorrência gravar primeiro, o desfecho ainda pode usar a mesma interrupção se cumprir suas demais condições
+- **AND** se o desfecho gravar primeiro, a nova ocorrência com contexto antigo é recusada sem escrita.
+
+#### Scenario: Reenvio de ocorrência em interrupção
+
+- **GIVEN** uma ocorrência já registrada durante a interrupção e uma resposta perdida
+- **WHEN** a mesma conta ainda autorizada reenvia a mesma confirmação, mesmo após o desfecho da interrupção
+- **THEN** o sistema devolve evento, autoria e estados originais sem duplicar a ocorrência ou os avisos.
+
+#### Scenario: Legado sem referência verificável
+
+- **GIVEN** um frete legado em execução ou interrompido sem referência verificável exigida pelo comando
+- **WHEN** uma conta autorizada consulta o frete ou tenta confirmar esse comando
+- **THEN** o histórico existente permanece consultável, a ação dependente da referência fica indisponível e sua confirmação direta é recusada sem escrita.
 
 ### Requirement: Interromper a execução mediante justificativa
 
-O sistema SHALL permitir ao prestador responsável ou ao motorista designado interromper um frete em `EM_EXECUCAO`, com justificativa, data e horário obrigatórios. A confirmação MUST mudar a situação para `INTERROMPIDO` e acrescentar `INTERRUPCAO` ao histórico sem concluir ou cancelar o frete.
+O sistema SHALL permitir ao prestador responsável ou ao motorista designado interromper um frete em `EM_EXECUCAO`, com justificativa obrigatória. A confirmação MUST mudar a situação para `INTERROMPIDO` e acrescentar `INTERRUPCAO` ao histórico sem concluir ou cancelar o frete.
 
 #### Scenario: Confirmar a interrupção
 
 - **GIVEN** um frete em `EM_EXECUCAO`
-- **WHEN** um responsável autorizado confirma a interrupção com justificativa, data e horário válidos
+- **WHEN** um responsável autorizado confirma a interrupção com justificativa válida
 - **THEN** o estado anterior é `EM_EXECUCAO` e o resultante é `INTERROMPIDO`
-- **AND** o histórico registra `INTERRUPCAO`, motivo, autor e seu papel, data e horário
+- **AND** o histórico registra `INTERRUPCAO`, motivo, conta autora, data e horário
 - **AND** motorista e veículo continuam designados.
 
 #### Scenario: Interrupção sem justificativa
@@ -132,14 +200,14 @@ O sistema SHALL permitir ao prestador responsável ou ao motorista designado int
 
 ### Requirement: Retomar um frete interrompido
 
-O sistema SHALL permitir ao prestador responsável ou ao motorista designado retomar um frete em `INTERROMPIDO`, exigindo justificativa, data, horário, recursos válidos conforme RF009 e confirmação de que é possível prosseguir. A confirmação MUST produzir `EM_EXECUCAO` e um evento `RETOMADA`, preservando a interrupção anterior.
+O sistema SHALL permitir ao prestador responsável ou ao motorista designado retomar um frete em `INTERROMPIDO`, exigindo justificativa, recursos válidos conforme RF009, ausência de alteração de acordo pendente aplicável e confirmação de que é possível prosseguir. A confirmação MUST produzir `EM_EXECUCAO` e um evento `RETOMADA`, preservando a interrupção anterior.
 
 #### Scenario: Confirmar a retomada da interrupção em aberto
 
-- **GIVEN** um frete em `INTERROMPIDO` com motorista e veículo válidos
-- **WHEN** um responsável autorizado informa justificativa, data e horário e confirma que é possível prosseguir
+- **GIVEN** um frete em `INTERROMPIDO` com motorista e veículo válidos e sem alteração de acordo pendente aplicável
+- **WHEN** um responsável autorizado informa justificativa e confirma que é possível prosseguir
 - **THEN** o estado anterior é `INTERROMPIDO` e o resultante é `EM_EXECUCAO`
-- **AND** o histórico registra `RETOMADA` com autor e seu papel, justificativa, data e horário, vinculada à interrupção em aberto
+- **AND** o histórico registra `RETOMADA` com conta autora, justificativa, data e horário, vinculada à interrupção em aberto
 - **AND** conserva o registro original da interrupção.
 
 #### Scenario: Retomada após substituição de recursos
@@ -151,19 +219,19 @@ O sistema SHALL permitir ao prestador responsável ou ao motorista designado ret
 
 #### Scenario: Retomada sem condições de prosseguir
 
-- **WHEN** falta justificativa, data, horário ou confirmação explícita, os recursos são inválidos ou o frete já não está `INTERROMPIDO`
+- **WHEN** falta justificativa ou confirmação explícita, os recursos são inválidos ou o frete já não está `INTERROMPIDO`
 - **THEN** o sistema rejeita a retomada e preserva a situação atual, sem evento ou notificação novos.
 
 ### Requirement: Encerrar sem registrar conclusão
 
-O sistema SHALL permitir ao prestador responsável ou ao motorista designado encerrar um frete em `INTERROMPIDO`, exigindo justificativa, data, horário e confirmação de que o serviço não foi concluído. A confirmação MUST produzir `ENCERRADO_SEM_CONCLUSAO` e `ENCERRAMENTO_SEM_CONCLUSAO`, sem registrar entrega, conclusão ou cancelamento.
+O sistema SHALL permitir ao prestador responsável ou ao motorista designado encerrar um frete em `INTERROMPIDO`, exigindo justificativa e confirmação de que o serviço não foi concluído. A confirmação MUST produzir `ENCERRADO_SEM_CONCLUSAO` e `ENCERRAMENTO_SEM_CONCLUSAO`, sem registrar entrega, conclusão ou cancelamento.
 
 #### Scenario: Confirmar impossibilidade de retomar
 
 - **GIVEN** um frete em `INTERROMPIDO`
 - **WHEN** um responsável autorizado informa os dados obrigatórios e confirma que o frete não foi concluído
 - **THEN** o estado anterior é `INTERROMPIDO` e o resultante é `ENCERRADO_SEM_CONCLUSAO`
-- **AND** o histórico registra `ENCERRAMENTO_SEM_CONCLUSAO`, autor e seu papel, justificativa, data e horário, vinculados à interrupção em aberto
+- **AND** o histórico registra `ENCERRAMENTO_SEM_CONCLUSAO`, conta autora, justificativa, data e horário, vinculados à interrupção em aberto
 - **AND** não preenche dados de conclusão ou recebimento da encomenda, não registra `CONCLUSAO` ou `CANCELAMENTO` e preserva valor e condições contratadas.
 
 #### Scenario: Encerramento sem motivo ou confirmação
@@ -194,22 +262,29 @@ O sistema MUST manter um histórico cronológico e imutável com identificador d
 
 ### Requirement: Validar os dados temporais e os textos obrigatórios
 
-O sistema SHALL rejeitar textos obrigatórios ausentes, vazios ou compostos somente por espaços, inclusive Unicode, e datas ou horários ausentes ou com formato ou valor de calendário inválido, quando exigidos no formulário. O sistema SHALL guardar a data e hora civis informadas nos formulários separadamente do instante de auditoria em UTC e exibi-las no RF010 sem conversão de fuso.
+O sistema SHALL rejeitar textos obrigatórios vazios ou compostos somente por espaços, inclusive Unicode. A Correção 01 determina que o sistema MUST obter o horário UTC das novas operações do RF010 pelo relógio do servidor na confirmação bem-sucedida. A interface SHALL informar que o horário será registrado automaticamente. Horários civis legados MUST ser preservados e exibidos sem conversão, distintos da auditoria UTC conforme P03.
 
 #### Scenario: Dados obrigatórios inválidos
 
-- **WHEN** o usuário tenta confirmar uma ação com descrição ou justificativa obrigatória sem conteúdo, data inexistente ou horário inválido ou ausente
+- **WHEN** o usuário tenta confirmar uma ação com descrição ou justificativa obrigatória sem conteúdo
 - **THEN** o sistema informa os campos a corrigir e não muda a situação nem acrescenta eventos ou notificações.
 
 #### Scenario: Preencher os dados antes da confirmação
 
-- **WHEN** o usuário informa data e horário válidos no formulário
-- **THEN** o preenchimento não altera o estado do frete nem grava um evento sem confirmação.
+- **WHEN** o usuário abre ou preenche o formulário sem confirmar
+- **THEN** o sistema preserva o estado e não grava evento.
+
+#### Scenario: Confirmar com horário automático e recuperar o mesmo evento
+
+- **GIVEN** uma ação autorizada e um contexto vigente
+- **WHEN** a confirmação é aceita sem data ou horário enviados pelo navegador
+- **THEN** o histórico exibe o instante UTC registrado pelo servidor
+- **AND** o reenvio idempotente recupera o mesmo evento com o horário original, sem nova gravação nem notificação.
 
 #### Scenario: Consultar horário informado e campos operacionais opcionais
 
 - **WHEN** uma conta autorizada consulta uma ocorrência ou interrupção com local informado ou um encerramento de encomenda com situação informada
-- **THEN** o acompanhamento exibe o horário civil informado e o respectivo campo opcional
+- **THEN** o acompanhamento exibe o respectivo campo opcional e, quando houver horário civil histórico, exibe-o separadamente da auditoria
 - **AND** o local e a situação da encomenda ficam restritos à consulta operacional do RF010.
 
 ### Requirement: Confirmar o efeito da ação e permitir voltar sem registrar
@@ -219,7 +294,7 @@ A interface SHALL apresentar o frete, a ação selecionada, os campos exigidos e
 #### Scenario: Rever o efeito da interrupção
 
 - **WHEN** o usuário escolhe interrupção no formulário de um frete em `EM_EXECUCAO`
-- **THEN** a interface informa que a confirmação mudará a situação para `INTERROMPIDO`, preservará autor e motivo e exibirá o aviso de notificação previsto no protótipo, conforme P4 no [design](../../design.md#open-questions)
+- **THEN** a interface informa que a confirmação mudará a situação para `INTERROMPIDO`, preservará autor, motivo e recursos designados
 - **AND** a simples seleção não grava a ocorrência nem interrompe o frete.
 
 #### Scenario: Voltar sem registrar ocorrência ou interrupção
@@ -242,13 +317,13 @@ A interface SHALL apresentar o frete, a ação selecionada, os campos exigidos e
 
 ### Requirement: Registrar os fatos de execução nas confirmações aceitas
 
-O RF010 SHALL gravar o evento e a situação resultante em uma única operação. Os eventos de interrupção, retomada e encerramento sem conclusão são os fatos para os quais as telas preveem aviso. A entrega da integração segue P4 no [design](../../design.md#open-questions).
+O RF010 SHALL gravar o evento e a situação resultante em uma única operação. Os eventos de interrupção, retomada e encerramento sem conclusão são os fatos para os quais as telas preveem aviso. O RF010 SHALL preservar a integração vigente com o RF013. Mudanças de política e de correlação dos avisos seguem P4 no [design](../../design.md#open-questions) e P10 da revisão atual.
 
 #### Scenario: Interrupção registrada com sucesso
 
 - **WHEN** um responsável autorizado confirma a interrupção
 - **THEN** o RF010 grava o evento de interrupção com a autoria da sessão e o novo estado do frete
-- **AND** o evento confirmado pode ser identificado pelo contrato de integração a alinhar com o RF013.
+- **AND** a integração vigente é acionada somente para o novo evento confirmado.
 
 #### Scenario: Falha ao persistir o fato de execução
 
@@ -294,7 +369,7 @@ O sistema MUST revalidar autorização, estado, designação e contexto do ciclo
 
 ### Requirement: Respeitar os limites do ciclo de vida do frete
 
-O sistema MUST impedir comandos RF010 em `CANCELADO`, `CONCLUIDO` e `ENCERRADO_SEM_CONCLUSAO`. Interrupção e encerramento sem conclusão MUST preservar a distinção em relação ao cancelamento pré-execução do RF011 e à conclusão efetiva do RF012, sem alterar automaticamente valores ou condições financeiras.
+O sistema SHALL preservar os sete estados oficiais do frete: `AGUARDANDO_DESIGNACAO`, `PRONTO_INICIO`, `EM_EXECUCAO`, `INTERROMPIDO`, `CONCLUIDO`, `CANCELADO` e `ENCERRADO_SEM_CONCLUSAO`. O sistema MUST impedir comandos RF010 em `CANCELADO`, `CONCLUIDO` e `ENCERRADO_SEM_CONCLUSAO`. Interrupção e encerramento sem conclusão MUST preservar a distinção em relação ao cancelamento pré-execução do RF011 e à conclusão efetiva do RF012, sem alterar automaticamente valores ou condições financeiras.
 
 #### Scenario: Tentar alterar um frete terminal
 
@@ -305,4 +380,95 @@ O sistema MUST impedir comandos RF010 em `CANCELADO`, `CONCLUIDO` e `ENCERRADO_S
 
 - **WHEN** o usuário solicita cancelamento pré-execução para um frete em `INTERROMPIDO`
 - **THEN** o cancelamento é impedido conforme RF011
-- **AND** as opções do RF010 permanecem retomada ou encerramento sem conclusão, conforme as permissões e validações aplicáveis.
+- **AND** o frete permanece interrompido e o RF010 oferece apenas as ações elegíveis de ocorrência, retomada e encerramento sem conclusão, conforme as permissões e validações aplicáveis.
+
+### Requirement: Bloquear início e retomada por alteração de acordo pendente aplicável
+
+O GET SHALL sinalizar a pendência aplicável e omitir início e retomada das ações elegíveis. O POST MUST revalidar a pendência sob o bloqueio compartilhado com RF009 e RF011 para cada nova confirmação. A pendência não cria estado de frete.
+
+#### Scenario: Aplicabilidade por frete, estado e revisão
+
+- **GIVEN** um frete em `PRONTO_INICIO` ou `INTERROMPIDO`
+- **WHEN** o RF010 verifica a existência de uma alteração de acordo aplicável
+- **THEN** apenas acordos do frete em `PENDENTE` com revisão de origem igual à revisão vigente da designação bloqueiam
+- **AND** acordos aceitos, rejeitados ou a ausência de acordo aplicável não acrescentam impedimento.
+
+#### Scenario: Consultar e tentar confirmar durante pendência
+
+- **GIVEN** um frete em `PRONTO_INICIO` ou `INTERROMPIDO` com alteração de acordo pendente aplicável
+- **WHEN** um autor autorizado consulta o acompanhamento ou tenta um novo início ou retomada pela API
+- **THEN** a consulta não oferece a ação bloqueada e a API recusa sua confirmação
+- **AND** estado, histórico, recibos e notificações permanecem intactos.
+
+#### Scenario: Recursos propostos inelegíveis
+
+- **GIVEN** um acordo pendente aplicável com recursos propostos inelegíveis
+- **WHEN** uma conta autorizada tenta iniciar ou retomar
+- **THEN** o bloqueio permanece enquanto o acordo estiver pendente e aplicável
+- **AND** a ocorrência e o encerramento sem conclusão continuam sujeitos às suas condições próprias.
+
+#### Scenario: Acordo pendente de uma revisão anterior
+
+- **GIVEN** uma pendência do frete com revisão de origem diferente da revisão atual
+- **WHEN** um autor autorizado consulta ou confirma uma ação com a revisão vigente
+- **THEN** a pendência obsoleta não acrescenta impedimento, e as demais condições permanecem obrigatórias.
+
+#### Scenario: Acordo criado após abrir a tela
+
+- **GIVEN** uma ação elegível no momento da consulta
+- **WHEN** o RF009 confirma uma pendência aplicável antes de o RF010 obter o bloqueio do frete
+- **THEN** a nova confirmação é recusada após revalidação transacional, mesmo com estado e revisão iguais aos da consulta.
+
+#### Scenario: Acordo resolvido e revisão vigente
+
+- **GIVEN** que a pendência aplicável foi resolvida pelo RF009
+- **WHEN** o autor consulta ou confirma uma nova ação
+- **THEN** a elegibilidade é reavaliada com recursos, vínculo, estado e contexto vigentes
+- **AND** uma confirmação com revisão antiga é rejeitada quando a resolução mudou a revisão da designação.
+
+#### Scenario: Reenvio autorizado diante de pendência posterior
+
+- **GIVEN** um início ou uma retomada já registrados e uma pendência aplicável posterior
+- **WHEN** a mesma conta ainda autorizada reenvia a chave e o conteúdo originais
+- **THEN** o sistema devolve o recibo original sem nova transição, evento ou aviso.
+
+### Requirement: Apresentar linha do tempo operacional e horários de auditoria
+
+A linha do tempo SHALL exibir tipo, conta autora e horários disponíveis. A auditoria MUST aparecer em UTC e o horário civil informado, sem conversão. A linha do tempo SHALL ordenar eventos pelo identificador decrescente, preservar registros por acréscimo e respeitar as permissões atuais. A apresentação MUST ser semântica, navegável por teclado e responsiva.
+
+#### Scenario: Início com horário de auditoria e ocorrência com horário civil
+
+- **GIVEN** um início registrado pelo servidor e uma ocorrência legada com horário civil informado
+- **WHEN** uma conta autorizada abre a linha do tempo
+- **THEN** o início exibe seu horário de auditoria e a ocorrência distingue horário civil de registro quando ambos estão disponíveis
+- **AND** um horário legado indisponível não é preenchido por inferência.
+
+#### Scenario: Ordem de registro com horário informado fora da sequência
+
+- **GIVEN** dois eventos registrados em sequência e um horário civil informado fora dessa ordem
+- **WHEN** a linha do tempo é consultada novamente
+- **THEN** os mesmos IDs aparecem em ordem decrescente de registro, com tipo, autor e horários preservados.
+
+#### Scenario: Linha do tempo em tela estreita
+
+- **GIVEN** uma conta autorizada em tela estreita navegando pelo teclado
+- **WHEN** ela consulta a linha do tempo
+- **THEN** os registros continuam legíveis, em sequência semântica, e os controles de navegação ficam acessíveis
+- **AND** nenhum dado operacional privado é acrescentado à projeção geral ou exposto a terceiros.
+
+### Requirement: Preservar os pontos de entrada e os contratos entre requisitos
+
+O RF010 MUST manter o portal do motorista, o histórico do prestador e o acesso direto autorizado como pontos de entrada com o identificador real do frete. O percurso do autônomo SHALL usar a conta e a habilitação profissional reais do ambiente de teste e a designação fornecida pelo RF009. O RF010 SHALL preservar a designação do RF009, o cancelamento pré-execução do RF011, a conclusão efetiva do RF012, a integração vigente com RF013 e a projeção geral do RF014.
+
+#### Scenario: Abrir pelo portal do motorista ou histórico do prestador
+
+- **GIVEN** um frete elegível no portal do motorista designado ou no histórico de seu prestador responsável
+- **WHEN** o usuário segue o atalho ou abre a rota direta correspondente
+- **THEN** o acompanhamento abre o mesmo frete pelo ID real e aplica a autorização vigente a cada consulta e confirmação.
+
+#### Scenario: Autônomo habilitado percorre o fluxo normal
+
+- **GIVEN** um autônomo cadastrado e habilitado pelo fluxo profissional em ambiente de teste e um frete contratado
+- **WHEN** designa veículo elegível pelo RF009, acessa o acompanhamento, inicia como motorista próprio e executa ações RF010 em estados elegíveis
+- **THEN** a designação corresponde ao titular e a autoria dos eventos corresponde à conta que confirmou
+- **AND** cancelamento, conclusão, avisos e histórico geral mantêm os contratos vigentes dos requisitos responsáveis.

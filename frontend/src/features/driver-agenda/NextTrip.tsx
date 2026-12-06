@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
 import type { Trip } from "./api";
-import { shortDay, time, tripPath } from "./dates";
+import { shortDay, time, tripPath, type AgendaPortal } from "./dates";
 
-export function NextTrip({ trip }: { trip: Trip | null }) {
-  const path = trip && tripPath(trip);
+export function NextTrip({ trip, portal }: { trip: Trip | null; portal: AgendaPortal }) {
+  const path = trip && tripPath(trip, portal);
   const sameDay = trip?.retorno?.slice(0, 10) === trip?.partida.slice(0, 10);
 
   return (

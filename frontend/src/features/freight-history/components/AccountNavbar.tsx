@@ -20,10 +20,16 @@ export function AccountNavbar({ currentSession, fixed = true, showDriverSignup =
     : pathname.startsWith("/motorista/") || session?.motorista
       ? "/motorista/notificacoes"
       : session?.passageiro ? "/cliente/notificacoes" : "/prestador/notificacoes";
+  const prestador = /^\/prestador(?:\/|$)/.test(pathname);
+  const motorista = /^\/motorista(?:\/|$)/.test(pathname);
+  const menuCliente = !prestador && !motorista;
   const links = [
     { label: "Planejar frete", to: "/cliente/planejar-viagem" },
     { label: "Propostas", to: "/cliente/historico?propostas=ativas" },
-    { label: "Meus fretes", to: pathname.startsWith("/prestador/") ? "/prestador/historico" : "/cliente/historico" },
+    { label: "Meus fretes", to: prestador ? "/prestador/historico" : motorista ? "/cliente/historico" : "/cliente/fretes" },
+    ...(menuCliente
+      ? [{ label: "Histórico", to: "/cliente/historico" }]
+      : []),
   ];
   const propostasAtivas = pathname === "/cliente/historico" && new URLSearchParams(search).get("propostas") === "ativas";
   useEffect(() => {
@@ -44,9 +50,13 @@ export function AccountNavbar({ currentSession, fixed = true, showDriverSignup =
           <span className="grid size-8 place-items-center rounded-[10px] bg-[#007464]"><img src={routeIcon} alt="" width={20} height={20} /></span>
           <span className="text-[25px] leading-none tracking-tight">MUV</span>
         </Link>
-        <div className="col-span-2 row-start-2 flex flex-wrap items-stretch justify-center gap-x-6 text-sm font-medium text-[#5c717a] sm:gap-x-9 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:min-h-20">
+        <div className={`col-span-2 row-start-2 flex flex-wrap items-stretch justify-center font-medium text-[#5c717a] sm:gap-x-9 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:min-h-20 ${menuCliente ? "gap-x-2 text-xs min-[375px]:gap-x-3 min-[375px]:text-sm" : "gap-x-6 text-sm"}`}>
           {links.map(({ to, label }) => {
-            const active = label === "Propostas" ? propostasAtivas : pathname === to && !propostasAtivas;
+            const active = label === "Propostas"
+              ? propostasAtivas
+              : label === "Meus fretes" && menuCliente
+                ? !propostasAtivas && (pathname === "/cliente/fretes" || pathname.startsWith("/cliente/fretes/"))
+                : pathname === to && !propostasAtivas;
             return <Link key={to} to={to} aria-current={active ? "page" : undefined}
               className={`inline-flex cursor-pointer items-center border-b-2 py-3 hover:text-[#005d50] ${active
                 ? "border-[#007464] font-semibold text-[#005d50]"

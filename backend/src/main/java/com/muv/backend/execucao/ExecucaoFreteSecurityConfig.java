@@ -10,9 +10,9 @@ import org.springframework.security.web.SecurityFilterChain;
 public class ExecucaoFreteSecurityConfig {
     @Bean
     SecurityFilterChain execucaoFreteRoutes(HttpSecurity http) throws Exception {
-        return http.securityMatcher("/api/fretes/*/execucao", "/api/fretes/*/execucao/**")
+        return http.securityMatcher("/api/fretes/*/execucao", "/api/fretes/*/execucao/**", "/api/fretes/operacionais")
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/api/fretes/*/execucao").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/fretes/*/execucao", "/api/fretes/operacionais").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/fretes/*/execucao/inicio",
                                 "/api/fretes/*/execucao/interrupcoes", "/api/fretes/*/execucao/ocorrencias",
                                 "/api/fretes/*/execucao/retomadas",

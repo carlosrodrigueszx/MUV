@@ -1,10 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import {
+  LuRoute,
+  LuClock,
+  LuCircleCheck,
+  LuCirclePause,
+  LuCircleX,
+  LuRefreshCw,
+} from "react-icons/lu";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { canCancelFreight } from "../freight-cancellation/api";
 import { AccountNavbar } from "../freight-history/components/AccountNavbar";
-import { aceitar, comparar, detalhar } from "./api";
-import type { Solicitacao } from "./api";
+import { aceitar, comparar } from "./api";
+import type { FreightHistoryRecord } from "../freight-history";
+import { useSession } from "../auth/session";
+import { acessoNegado, consultarFreteCliente, consultarHistoricoCliente, registroDoFrete } from "./clientFreightData";
+import type { Detalhe, Solicitacao } from "./api";
+import { FreightJourneyHeader } from "../execucao/FreightJourneyHeader";
+import {
+  ClientFreightTabs,
+  type ClientFreightTab,
+} from "./ClientFreightTabs";
+import { ClientFreightRecords } from "./ClientFreightRecords";
+import { ClientFreightDetails } from "./ClientFreightDetails";
+import { iniciarAtualizacao } from "./clientFreightRefresh";
 
 const painel = "rounded-2xl border border-[#d8e2e5] bg-white p-6";
 const destaque = "rounded-2xl bg-[#e2f1ed] p-4 text-sm";
@@ -17,8 +36,8 @@ const dataHora = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyl
 
 function Layout({ children }: { children: ReactNode }) {
   return <>
-    <AccountNavbar />
-    <main className="min-h-screen bg-[#f5f7f8] pt-20 text-[#1b2c32]">
+    <AccountNavbar fixed={false} />
+    <main className="min-h-screen bg-[#f5f7f8] text-[#1b2c32]">
       <div className="mx-auto grid max-w-[1440px] gap-6 px-5 py-9 sm:px-8 lg:px-12">{children}</div>
     </main>
   </>;
@@ -142,62 +161,215 @@ const situacoes: Record<string, string> = {
 
 export function FreteContratado() {
   const { id = "" } = useParams();
-  const resultado = useConsulta(id, detalhar);
-  if (!resultado?.dados) return <Estado erro={resultado?.erro} />;
-  const { solicitacao, frete, outrasPropostas } = resultado.dados;
-  const historico = `/cliente/historico?frete=${frete.id}&periodo=${frete.contratadoEm.slice(0, 7)}`;
-  const campos = [
-    ["Prestador responsável", `${frete.prestador} · Proposta P-${frete.propostaId}`],
-    ["Valor acordado", moeda.format(frete.valor)],
-    [solicitacao.modalidade === "ENCOMENDA" ? "Coleta prevista" : "Embarque previsto", dataHora.format(new Date(solicitacao.dataPretendida))],
-    ["Condições", frete.condicoes],
-  ];
+  const { session } = useSession();
+  if (session.status === "checking") return <Layout><p role="status">Verificando sessão…</p></Layout>;
+  const conta = session.status === "authenticated" ? session.account
+    : session.status === "unavailable" ? session.lastAccount : undefined;
+  if (!conta?.passageiro) {
+    return <Layout><p role="alert">{session.status === "unavailable"
+      ? "Não foi possível verificar sua sessão."
+      : "Entre com uma conta de cliente para acompanhar seus fretes."}</p></Layout>;
+  }
+  if (!/^[1-9]\d*$/.test(id)) {
+    return <Layout><p role="alert">Frete indisponível.</p></Layout>;
+  }
+  return <AcompanhamentoCliente key={`${conta.id}:${id}`} id={id} />;
+}
+
+type ConsultaCliente = {
+  dados?: Detalhe;
+  registro?: FreightHistoryRecord;
+  erro?: string;
+  erroHistorico?: boolean;
+};
+
+function AcompanhamentoCliente({ id }: { id: string }) {
+  const [resultado, setResultado] = useState<ConsultaCliente>({});
+  const [aba, setAba] = useState<ClientFreightTab>("acompanhamento");
+
+  useEffect(() => iniciarAtualizacao(async signal => {
+    const dados = await consultarFreteCliente(id, signal);
+    if (signal.aborted || document.visibilityState !== "visible") return;
+
+    try {
+      const registros = await consultarHistoricoCliente(signal);
+      if (!signal.aborted) setResultado({ dados, registro: registroDoFrete(registros, dados.frete.id) });
+    } catch (erro) {
+      if (signal.aborted) return;
+      if (acessoNegado(erro)) throw erro;
+      setResultado(anterior => ({ dados, registro: anterior.registro, erroHistorico: true }));
+    }
+  }, erro => {
+    if (acessoNegado(erro)) {
+      setResultado({ erro: "Frete indisponível para esta conta." });
+    } else {
+      setResultado(anterior => ({
+        ...anterior,
+        erro: "Não foi possível atualizar o frete. Uma nova tentativa será realizada automaticamente.",
+      }));
+    }
+  }), [id]);
+
+  if (!resultado.dados) {
+    return <Layout>{resultado.erro
+      ? <p role="alert">{resultado.erro}</p>
+      : <p role="status">Carregando…</p>}</Layout>;
+  }
+
+  const { solicitacao, frete } = resultado.dados;
+
+  const mensagens: Record<string, string> = {
+    AGUARDANDO_DESIGNACAO:
+      "Aguarde a designação do motorista e do veículo.",
+    PRONTO_INICIO:
+      "Os recursos foram designados. Aguarde o início do serviço.",
+    EM_EXECUCAO:
+      "O serviço contratado está em execução.",
+    INTERROMPIDO:
+      "A execução está interrompida. Consulte os registros disponíveis.",
+    CONCLUIDO:
+      "O serviço foi concluído.",
+    CANCELADO:
+      "O frete foi cancelado.",
+    ENCERRADO_SEM_CONCLUSAO:
+      "O serviço foi encerrado sem conclusão.",
+  };
+
+  const IconSituacao =
+    frete.status === "EM_EXECUCAO"
+      ? LuRoute
+      : frete.status === "INTERROMPIDO"
+        ? LuCirclePause
+        : frete.status === "CONCLUIDO"
+          ? LuCircleCheck
+          : ["CANCELADO", "ENCERRADO_SEM_CONCLUSAO"].includes(frete.status)
+            ? LuCircleX
+            : LuClock;
+
+  const estiloSituacao =
+    frete.status === "INTERROMPIDO"
+      ? "bg-amber-50 text-amber-800"
+      : ["CANCELADO", "ENCERRADO_SEM_CONCLUSAO"].includes(frete.status)
+        ? "bg-red-50 text-red-800"
+        : ["EM_EXECUCAO", "CONCLUIDO"].includes(frete.status)
+          ? "bg-[#e5f2ee] text-[#155c50]"
+          : "bg-[#f5f7f8] text-[#41565c]";
+
+
+
   return <Layout>
-    <h1 className="text-3xl font-bold">Frete contratado. Tudo registrado.</h1>
-    <p className="text-sm text-[#61747c]">FR-{frete.id} · Contratação confirmada em {dataHora.format(new Date(frete.contratadoEm))}</p>
-    <div className={destaque}>
-      <p className="font-semibold text-[#124d43]">Uma única proposta aceita</p>
-      <p className="mt-1">{frete.prestador} é o prestador responsável.{outrasPropostas.length > 0 && " As demais propostas foram encerradas."}</p>
+    <div className="grid gap-3">
+      <Link
+        to="/cliente/fretes"
+        className="w-fit text-sm font-semibold text-[#1D695B] hover:underline"
+      >
+        ← Voltar aos meus fretes
+      </Link>
+
+      <h1 className="text-3xl font-bold">
+        Acompanhamento do frete
+      </h1>
+
+      <p className="text-sm text-[#61747c]">
+        Consulte a situação e as informações do serviço contratado.
+      </p>
     </div>
-    <div className="grid items-start gap-5 lg:grid-cols-2">
-      <section className={painel}>
-        <h2 className="text-xl font-semibold">Condições acordadas</h2>
-        <p className="my-4 text-2xl font-bold">{trecho(solicitacao)}</p>
-        <dl className="grid gap-4">
-          {campos.map(([rotulo, valor]) => valor && <div key={rotulo}>
-            <dt className="mb-1.5 text-xs font-semibold text-[#61747c]">{rotulo}</dt>
-            <dd className="whitespace-pre-line rounded-lg border border-[#d8e2e5] bg-[#f5f7f8] p-3 text-sm">{valor}</dd>
-          </div>)}
-        </dl>
-      </section>
-      <div className="grid gap-4">
-        <section className={painel + " grid gap-4"}>
-          <h2 className="text-xl font-semibold">O que acontece agora?</h2>
-          <div className="rounded-2xl bg-[#fff3de] p-4 text-sm">
-            <p className="font-semibold text-[#925705]">{situacoes[frete.status] ?? frete.status}</p>
-            {frete.conclusao && (
-              <div className="mt-1 space-y-1">
-                <p>Conclusão em {dataHora.format(new Date(frete.conclusao.realizadaEm))} (horário de Fortaleza)</p>
-                {frete.conclusao.nomeRecebedor && <p>Recebido por {frete.conclusao.nomeRecebedor}</p>}
-              </div>
-            )}
-            {frete.status === "AGUARDANDO_DESIGNACAO" && <p className="mt-1">O prestador deverá designar um motorista e um veículo compatíveis antes de iniciar o serviço.</p>}
+
+    <div className="-mb-6">
+      <FreightJourneyHeader
+        dados={{
+          freteId: frete.id,
+          modalidade: solicitacao.modalidade,
+          estado: frete.status,
+          resumo: {
+            origem: solicitacao.origem,
+            destino: solicitacao.destino,
+          },
+        }}
+      />
+    </div>
+
+    <ClientFreightTabs ativa={aba} onChange={setAba} />
+    {resultado.erro && <p role="status" className="rounded-lg bg-amber-50 p-4">{resultado.erro}</p>}
+
+    {aba === "acompanhamento" && (
+      <div className="grid min-w-0 gap-4">
+        <section className="space-y-4 rounded-xl border border-[#dfe6e7] bg-white p-4 sm:p-6">
+          <h2 className="text-lg font-bold">
+            Situação do serviço
+          </h2>
+
+          <div className={`flex items-start gap-4 rounded-xl p-4 ${estiloSituacao}`}>
+            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-white">
+              <IconSituacao
+                aria-hidden="true"
+                className="size-6"
+              />
+            </span>
+
+            <div className="min-w-0">
+              <p className="font-semibold">
+                {situacoes[frete.status] ?? frete.status}
+              </p>
+
+              <p className="mt-2 text-sm">
+                {mensagens[frete.status] ?? "Consulte a situação do serviço."}
+              </p>
+            </div>
           </div>
-          <p className="text-sm text-[#61747c]">
-            Você receberá notificações sobre a equipe, mudanças de recursos e alterações na situação do frete.
+
+          <p className="flex items-center gap-2 text-xs text-[#637479]">
+            <LuRefreshCw
+              aria-hidden="true"
+              className="size-3.5 shrink-0"
+            />
+            As informações são atualizadas automaticamente.
           </p>
-          <Link className={primario + " w-fit"} to={historico}>Acompanhar frete</Link>
-          {canCancelFreight(frete.status) && (
-            <Link className={botao + " w-fit"} to={`/fretes/${frete.id}/cancelar`}>Cancelar frete</Link>
+
+          {frete.conclusao && (
+            <div className="space-y-1 rounded-xl bg-[#f5f7f8] p-4 text-sm">
+              <p className="font-semibold">Conclusão do serviço</p>
+              <p>
+                {dataHora.format(new Date(frete.conclusao.realizadaEm))}
+                {" "}(horário de Fortaleza)
+              </p>
+
+              {frete.conclusao.nomeRecebedor && (
+                <p>Recebido por {frete.conclusao.nomeRecebedor}</p>
+              )}
+            </div>
           )}
-          <Link className={botao + " w-fit"} to={historico + "#freight-details"}>Ver histórico da solicitação</Link>
+
+          {canCancelFreight(frete.status) && (
+            <Link
+              className={botao + " w-fit"}
+              to={`/fretes/${frete.id}/cancelar`}
+            >
+              Cancelar frete
+            </Link>
+          )}
         </section>
-        {outrasPropostas.length > 0 && <section className={painel + " grid gap-4"}>
-          <h2 className="text-xl font-semibold">Outras propostas</h2>
-          <ul className="text-sm">{outrasPropostas.map(item => <li key={item.id}>{item.prestador} · P-{item.id} — Encerrada</li>)}</ul>
-          <button type="button" disabled className={botao + " w-fit"}>Aceitar outra proposta</button>
-        </section>}
+
+        <ClientFreightRecords
+          registro={resultado.registro}
+          erroHistorico={Boolean(resultado.erroHistorico)}
+          secao="recursos"
+          prestador={frete.prestador}
+        />
       </div>
-    </div>
+    )}
+
+    {aba === "detalhes" && (
+      <ClientFreightDetails dados={resultado.dados} enderecos={resultado.registro?.request}
+        erroHistorico={Boolean(resultado.erroHistorico)} />
+    )}
+
+    {aba === "registros" && (
+      <ClientFreightRecords
+        registro={resultado.registro}
+        erroHistorico={Boolean(resultado.erroHistorico)}
+        secao="registros"
+      />
+    )}
   </Layout>;
 }

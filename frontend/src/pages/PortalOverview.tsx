@@ -1,20 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { LuArrowRight, LuCalendarDays, LuCircleAlert, LuCircleCheck, LuRoute, LuStar, LuWallet } from "react-icons/lu";
-import { ProviderLayout } from "../components/layout/ProviderLayout";
-import { getSession, readRecentSession, type Session } from "../features/auth/api";
+import type { Session } from "../features/auth/api";
+import { autonomousPortal, hasPortal, type ProfessionalPortal } from "../features/auth/portals";
+import { consultarResumoPortal, resumoDisponivel, type ResumoDoPortal } from "../features/execucao/consultaPortal";
+import { PortalOperacional } from "../features/execucao/PortalOperacional";
+import { useContextoMotorista } from "../features/execucao/useContextoMotorista";
 import type { Item } from "../features/solicitacoes/Disponiveis";
-
-type Overview = {
-  completed: number;
-  active: number;
-  amount: number | null;
-  rating: number | null;
-  chart: { month: string; completed: number }[];
-  fretesAcompanhaveis: { freteId: number; departure: string; origin: string; destination: string }[];
-  fretesAguardandoDesignacao: { freteId: number; departure: string; origin: string; destination: string }[];
-  upcoming: { departure: string; origin: string; destination: string }[];
-};
 
 const box = "min-w-0 rounded-2xl border border-[#dfe6e7] bg-white p-5 shadow-sm";
 const action = "inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#dfe6e7] bg-white px-3 text-sm font-semibold text-[#17695b] hover:bg-[#e5f2ee]";
@@ -28,92 +20,85 @@ async function read<T>(url: string, signal: AbortSignal): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export default function PortalOverview({ driver = false }: { driver?: boolean }) {
-  const [session, setSession] = useState<Session | null | undefined>(readRecentSession);
-  const [overview, setOverview] = useState<Overview>();
+export default function PortalOverview({ portal }: { portal: ProfessionalPortal }) {
+  return <PortalOperacional portal={portal} titulo="Visão geral" item="overview">
+    {conta => <Resumo key={`${portal}:${conta.id}`} portal={portal} conta={conta} />}
+  </PortalOperacional>;
+}
+
+function Resumo({ portal, conta }: { portal: ProfessionalPortal; conta: Session }) {
+  const [overview, setOverview] = useState<ResumoDoPortal>();
   const [requests, setRequests] = useState<Item[]>();
   const [authorizedModalities, setAuthorizedModalities] = useState<string[]>();
-  const [sessionError, setSessionError] = useState("");
   const [overviewError, setOverviewError] = useState("");
   const [requestsError, setRequestsError] = useState("");
-  const allowed = driver
-    ? session?.motorista || (session?.prestador && !session.empresa)
-    : session?.empresa;
   const { hash, key: locationKey } = useLocation();
+  const driver = portal === "/motorista";
+  const escopoDoResumo = resumoDisponivel(portal, conta);
+  const contextoMotorista = useContextoMotorista(driver ? conta.id : undefined);
+  const disponivel = escopoDoResumo && (!driver || contextoMotorista === "autorizado");
 
   useEffect(() => {
-    if (allowed && (hash === "#agenda" || (driver && hash === "#fretes-designados"))) {
-      document.getElementById(hash.slice(1))?.scrollIntoView();
-    }
-  }, [allowed, driver, hash, locationKey, overview]);
+    if (hash === "#agenda") document.getElementById("agenda")?.scrollIntoView();
+  }, [hash, locationKey, overview]);
 
   useEffect(() => {
+    if (!disponivel) return;
     const controller = new AbortController();
-    getSession(controller.signal).then(account => {
-      if (!controller.signal.aborted) setSession(account);
+    consultarResumoPortal(portal, controller.signal).then(data => {
+      if (!controller.signal.aborted) setOverview(data);
     }).catch(() => {
-      if (!controller.signal.aborted) setSessionError("Não foi possível confirmar a sessão.");
-    });
-    return () => controller.abort();
-  }, []);
-
-  useEffect(() => {
-    if (!allowed) return;
-    const controller = new AbortController();
-    const portal = driver ? "MOTORISTA" : "PRESTADOR";
-    read<Overview>(`/api/auth/visao-geral?portal=${portal}`, controller.signal).then(setOverview).catch(() => {
       if (!controller.signal.aborted) setOverviewError("Não foi possível carregar a visão geral.");
     });
-    if (session?.prestador) {
-      read<{ modalidades: string[] }>("/api/prestador/solicitacoes/perfil", controller.signal)
-        .then(profile => setAuthorizedModalities(profile.modalidades))
-        .catch(() => {
-          if (!controller.signal.aborted) setAuthorizedModalities(undefined);
-        });
-    }
     if (!driver) {
+      read<{ modalidades: string[] }>("/api/prestador/solicitacoes/perfil", controller.signal)
+        .then(profile => { if (!controller.signal.aborted) setAuthorizedModalities(profile.modalidades); })
+        .catch(() => { /* O aviso depende de uma resposta confirmada. */ });
       read<Item[]>("/api/prestador/solicitacoes", controller.signal)
-        .then(items => setRequests(items.filter(item => item.autorizada))).catch(() => {
+        .then(items => { if (!controller.signal.aborted) setRequests(items.filter(item => item.autorizada)); })
+        .catch(() => {
           if (!controller.signal.aborted) setRequestsError("Não foi possível carregar as solicitações.");
         });
     }
     return () => controller.abort();
-  }, [allowed, driver, session?.id]);
+  }, [disponivel, driver, portal]);
 
-  if (session === null) return <Navigate to="/entrar" replace />;
-
-  if (!driver && session && !session.empresa && (session.motorista || session.prestador)) {
-    return <Navigate to="/motorista" replace />;
+  if (hash === "#fretes-designados") {
+    const destino = driver && hasPortal(conta, autonomousPortal) ? autonomousPortal : portal;
+    return <Navigate to={`${destino}/fretes`} replace />;
   }
 
   const metrics = [
     { label: "Fretes concluídos no mês", value: overview?.completed, icon: LuCircleCheck },
     { label: "Fretes ativos", value: overview?.active, icon: LuRoute },
     ...(!driver ? [
-      { label: "Valor acordado nos fretes concluídos no mês", value: overview && currency.format(overview.amount ?? 0), icon: LuWallet },
+      { label: "Valor acordado nos fretes concluídos no mês", value: overview?.amount != null ? currency.format(overview.amount) : undefined, icon: LuWallet },
       { label: "Avaliação média", value: overview?.rating?.toLocaleString("pt-BR", { maximumFractionDigits: 2 }), icon: LuStar },
     ] : []),
   ];
   const chartMax = Math.max(1, ...(overview?.chart.map(item => item.completed) ?? []));
   const hasActivity = overview?.chart.some(item => item.completed > 0);
 
-  return <ProviderLayout pageTitle="Visão geral" activeNavKey="overview" isOnline={null}
-    organizationName={session?.nome} profileLabel={driver ? "Motorista" : "Empresa"}
-    portalLabel={driver ? "PORTAL DO MOTORISTA" : undefined} areaLabel={driver ? "Área do motorista" : undefined}>
-    {sessionError ? <p role="alert">{sessionError}</p> : !session ? <p role="status">Verificando sessão…</p>
-      : !allowed ? <p role="alert">Esta conta não tem acesso a este portal.</p> : (
+  return (
       <div className="mx-auto max-w-7xl space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-semibold text-[#17695b]">
               {new Date().toLocaleDateString("pt-BR", { dateStyle: "full" })}
             </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Olá, {session.nome}!</h1>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Visão geral</h1>
           </div>
-          <Link to="/motorista/agenda" className={action}><LuCalendarDays aria-hidden size={16} />Ver agenda</Link>
+          <div className="flex flex-wrap gap-2">
+            <Link to={`${portal}/fretes`} className={action}>
+              <LuRoute aria-hidden size={16} />{driver ? "Ver meus fretes" : "Ver fretes"}
+            </Link>
+            {disponivel && <Link to={portal === "/prestador" ? "#agenda" : `${portal}/agenda`} className={action}>
+              <LuCalendarDays aria-hidden size={16} />Ver agenda
+            </Link>}
+          </div>
         </div>
 
-        {session.prestador && authorizedModalities?.length === 0 && (
+        {authorizedModalities?.length === 0 && (
           <section role="status" className="rounded-2xl border border-[#8fc8b7] bg-[#e1f1ec] p-5 shadow-sm" aria-labelledby="authorization-required">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
@@ -132,8 +117,15 @@ export default function PortalOverview({ driver = false }: { driver?: boolean })
           </section>
         )}
 
+        {driver && !disponivel && <p className={box} role="status">
+          {contextoMotorista === "autorizado"
+            ? "Os indicadores e a agenda do motorista vinculado estão indisponíveis para esta conta com atuação autônoma."
+            : contextoMotorista === "negado" ? "Nenhum vínculo empresarial verificado."
+            : contextoMotorista === "indisponivel" ? "Não foi possível confirmar o vínculo empresarial."
+            : "Verificando vínculo empresarial…"}
+        </p>}
         {overviewError && <p role="alert" className={box}>{overviewError}</p>}
-        {!overview && !overviewError && <p role="status">Carregando indicadores…</p>}
+        {disponivel && !overview && !overviewError && <p role="status">Carregando indicadores…</p>}
         <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${driver ? "" : "xl:grid-cols-4"}`}>
           {metrics.map(({ label, value, icon: Icon }) => <div className={box} key={label}>
             <div className="flex items-start justify-between gap-2 text-sm text-slate-600">
@@ -146,7 +138,7 @@ export default function PortalOverview({ driver = false }: { driver?: boolean })
         {!driver && <section className={box} aria-labelledby="overview-requests">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="overview-requests" className="font-bold">Solicitações disponíveis</h2>
-            <Link to="/prestador/solicitacoes" className={action}>Ver todas <LuArrowRight aria-hidden size={16} /></Link>
+            <Link to={`${portal}/solicitacoes`} className={action}>Ver todas <LuArrowRight aria-hidden size={16} /></Link>
           </div>
           {requestsError ? <p role="alert" className="mt-4 text-sm text-slate-600">{requestsError}</p>
             : !requests ? <p role="status" className="mt-4 text-sm text-slate-600">Carregando solicitações…</p>
@@ -157,57 +149,12 @@ export default function PortalOverview({ driver = false }: { driver?: boolean })
                   <p className="font-semibold">{item.origemCidade} → {item.destinoCidade}</p>
                   <p className="text-sm text-slate-600">{date.format(new Date(item.partida))} · {item.modalidade === "PESSOA" ? "Pessoas" : "Encomendas"}</p>
                 </div>
-                <Link to={`/prestador/solicitacoes/${item.id}/avaliacao`} className={action}>Avaliar</Link>
+                <Link to={`${portal}/solicitacoes/${item.id}/avaliacao`} className={action}>Avaliar</Link>
               </li>
             ))}</ul>}
         </section>}
 
-        {driver && overview && overview.fretesAguardandoDesignacao.length > 0 && (
-          <section className="rounded-2xl border border-[#8fc8b7] bg-[#f0f8f5] p-5 shadow-sm" aria-labelledby="overview-pending-designation">
-            <h2 id="overview-pending-designation" className="font-bold text-[#155c50]">Fretes aguardando designação</h2>
-            <p className="mt-1 text-sm text-[#486b65]">Selecione um veículo compatível para assumir estes fretes como motorista autônomo.</p>
-            <ul className="mt-3 divide-y divide-[#cde3dc]">
-              {overview.fretesAguardandoDesignacao.map(({ freteId, departure, origin, destination }) => (
-                <li key={freteId} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div>
-                    <p className="text-sm font-semibold">Frete #{freteId} · {origin} → {destination}</p>
-                    <p className="mt-1 text-xs text-[#637479]">Saída prevista: {date.format(new Date(departure))}</p>
-                  </div>
-                  <Link to={`/motorista/fretes/${freteId}/designacao`} className="inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-[#17695b] px-4 text-sm font-semibold text-white transition hover:bg-[#10584d]">
-                    Designar veículo
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {driver && (
-          <section id="fretes-designados" className={box} aria-labelledby="overview-execution">
-            <h2 id="overview-execution" className="font-bold">Fretes designados</h2>
-            <p className="mt-1 text-sm text-slate-600">Acesse os fretes sob sua responsabilidade para acompanhar a execução.</p>
-            {overview && (overview.fretesAcompanhaveis.length === 0
-              ? <p className="mt-4 text-sm text-slate-600">Nenhum frete designado para você.</p>
-              : <ul className="mt-3 divide-y divide-slate-100">
-              {overview.fretesAcompanhaveis.map(({ freteId, departure, origin, destination }) => (
-                <li key={freteId} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <div>
-                    <p className="text-sm font-semibold">Frete #{freteId} · {origin} → {destination}</p>
-                    <time dateTime={departure} className="mt-1 block text-xs text-slate-600">
-                      Saída prevista: {date.format(new Date(departure))}
-                    </time>
-                  </div>
-                  <Link to={`/motorista/fretes/${freteId}/execucao`}
-                    className="inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-[#17695b] px-4 text-sm font-semibold text-white transition hover:bg-[#10584d]">
-                    Acompanhar execução
-                  </Link>
-                </li>
-              ))}
-            </ul>)}
-          </section>
-        )}
-
-        <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+        {disponivel && <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
           <section className={box} aria-labelledby="overview-chart">
             <h2 id="overview-chart" className="font-bold">Fretes concluídos por mês</h2>
             {overview && (hasActivity ? <ul className="mt-5 grid grid-cols-6 items-end gap-2">
@@ -229,8 +176,7 @@ export default function PortalOverview({ driver = false }: { driver?: boolean })
               </li>)}
             </ul> : <p className="mt-4 text-sm text-slate-600">Nenhum frete futuro agendado.</p>)}
           </section>
-        </div>
+        </div>}
       </div>
-    )}
-  </ProviderLayout>;
+  );
 }

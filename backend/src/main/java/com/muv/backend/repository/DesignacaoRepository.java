@@ -222,6 +222,23 @@ public class DesignacaoRepository {
         return revisaoEsperada + 1;
     }
 
+    public boolean temAcordoPendenteAplicavel(long freteId, long revisaoDesignacao) {
+        return db.sql("""
+                SELECT EXISTS (
+                    SELECT 1 FROM solicitacao_alteracao_acordo a
+                    JOIN frete f ON f.id = a.id_frete
+                    WHERE a.id_frete = :freteId AND a.status = 'PENDENTE'
+                      AND a.revisao_origem = f.revisao_designacao
+                      AND f.revisao_designacao = :revisao
+                      AND f.status IN ('PRONTO_INICIO', 'INTERROMPIDO')
+                )
+                """)
+                .param("freteId", freteId)
+                .param("revisao", revisaoDesignacao)
+                .query(Boolean.class)
+                .single();
+    }
+
     public long registrarSolicitacaoAcordo(
             long freteId,
             long prestadorId,
