@@ -5,15 +5,18 @@ import bellIcon from "../../assets/figma/bell.svg";
 import chevronDownIcon from "../../assets/figma/chevron-down.svg";
 import routeIcon from "../../assets/figma/route.svg";
 
-type HeaderProps = { containerClass: string; historyRoute: string; name?: string };
+type HeaderProps = { containerClass: string; portal: "/cliente" | "/prestador" | "/prestador/autonomo"; name?: string };
 
-export function FreightCancellationHeader({ containerClass, historyRoute, name }: HeaderProps) {
+export function FreightCancellationHeader({ containerClass, portal, name }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const client = portal === "/cliente";
+  const home = client ? "/cliente/planejar-viagem" : portal;
   const links = [
-    { label: "Solicitar frete", to: "/cliente/planejar-viagem" },
-    { label: "Prestadores", to: "/cliente/prestadores" },
-    { label: "Meus fretes", to: historyRoute },
+    { label: client ? "Planejar frete" : "Visão geral", to: home },
+    ...(client ? [{ label: "Propostas", to: "/cliente/historico?propostas=ativas" }] : []),
+    { label: client ? "Meus fretes" : "Fretes", to: `${portal}/fretes` },
+    { label: "Histórico", to: `${portal}/historico` },
   ];
   const initials = name?.trim().split(/\s+/).filter(Boolean)
     .map((word) => word[0]).filter((_, index, words) => index === 0 || index === words.length - 1)
@@ -26,7 +29,7 @@ export function FreightCancellationHeader({ containerClass, historyRoute, name }
   return (
     <header className="relative z-10 border-b border-[#dfe6e7] bg-white">
       <div className={`${containerClass} grid h-14 grid-cols-[1fr_auto] items-center gap-3 lg:h-[74px] lg:grid-cols-[1fr_auto_1fr]`}>
-        <Link to={historyRoute.startsWith("/prestador/") ? "/prestador" : "/cliente/planejar-viagem"} className="flex w-fit items-center gap-2 text-[#104e43]" aria-label="Página inicial MUV">
+        <Link to={home} className="flex w-fit items-center gap-2 text-[#104e43]" aria-label="Página inicial MUV">
           <span className="grid size-8 place-items-center rounded-[9px] bg-[#17695b]">
             <img src={routeIcon} alt="" width={20} height={20} />
           </span>
@@ -48,7 +51,7 @@ export function FreightCancellationHeader({ containerClass, historyRoute, name }
             Trocar perfil
           </button>
           <span aria-hidden="true" className="hidden h-5 w-px bg-[#dfe6e7] lg:block" />
-          <Link to="/cliente/notificacoes" aria-label="Notificações"
+          <Link to={`${portal}/notificacoes`} aria-label="Notificações"
             className="grid size-9 place-items-center rounded-lg hover:bg-[#f4f6f7] lg:size-6">
             <img src={bellIcon} alt="" width={18} height={18} />
           </Link>

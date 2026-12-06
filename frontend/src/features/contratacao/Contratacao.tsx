@@ -341,12 +341,11 @@ function AcompanhamentoCliente({ id }: { id: string }) {
           )}
 
           {canCancelFreight(frete.status) && (
-            <Link
-              className={botao + " w-fit"}
-              to={`/fretes/${frete.id}/cancelar`}
-            >
-              Cancelar frete
-            </Link>
+            <div className="flex justify-end">
+              <Link className={botao} to={`/fretes/${frete.id}/cancelar`}>
+                Cancelar frete
+              </Link>
+            </div>
           )}
         </section>
 

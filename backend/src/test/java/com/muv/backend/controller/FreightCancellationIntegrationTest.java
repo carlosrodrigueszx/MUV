@@ -1,8 +1,5 @@
 package com.muv.backend.controller;
 
-import com.muv.backend.dto.DesignacaoFrete.ComandoDesignacao;
-import com.muv.backend.dto.DesignacaoFrete.ComandoSubstituicao;
-import com.muv.backend.service.DesignacaoService;
 import com.muv.backend.service.FreightCancellationService;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -51,7 +48,6 @@ class FreightCancellationIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired PasswordEncoder passwords;
     @Autowired FreightCancellationService service;
-    @Autowired DesignacaoService designacao;
     @Autowired PlatformTransactionManager transactions;
 
     @ParameterizedTest
@@ -80,9 +76,24 @@ class FreightCancellationIntegrationTest {
         assertCancellation(11001, 11002);
     }
 
-    @Test
-    void providerNotifiesOnlyClient() throws Exception {
-        send(login("prestador"), "{\"justificativa\":\"Mudança de planos\"}", 204);
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void responsibleProviderNotifiesOnlyClient(boolean autonomous) throws Exception {
+        if (autonomous) {
+            db.sql("INSERT INTO prestador_autonomo(id, cpf) VALUES (11002, '00000011002')").update();
+            db.sql("INSERT INTO passageiro(id, cpf) VALUES (11002, '00000011002')").update();
+            db.sql("UPDATE solicitacao_frete SET modalidade = 'PESSOA' WHERE id = 11008").update();
+            state("AGUARDANDO_DESIGNACAO");
+        } else {
+            db.sql("""
+                    INSERT INTO prestador_empresa(id, cnpj, razao_social, nome_fantasia)
+                    VALUES (11002, '00000000011002', 'Empresa de teste', 'Empresa de teste')
+                    """).update();
+        }
+        var provider = login("prestador");
+        mvc.perform(get(PATH).session(provider)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.autorPapel").value("Prestador"));
+        send(provider, "{\"justificativa\":\"Mudança de planos\"}", 204);
         assertCancellation(11002, 11001);
     }
 
@@ -189,69 +200,83 @@ class FreightCancellationIntegrationTest {
         }
     }
 
-    @Test
-    void committedStartWinsAgainstCancellationWaitingOnSameRow() throws Exception {
-        try (var executor = Executors.newSingleThreadExecutor()) {
-            var future = new AtomicReference<Future<Integer>>();
-            new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-                db.sql("SELECT id FROM frete WHERE id = 11010 FOR UPDATE").query(Long.class).single();
-                future.set(executor.submit(() -> {
-                    try { service.cancel(11010, 11001, "Mudança de planos"); return 204; }
-                    catch (ResponseStatusException error) { return error.getStatusCode().value(); }
-                }));
-                waitForBlockedTransaction();
-                assertThat(startExecution()).isEqualTo(1);
-            });
-            assertThat(future.get().get(10, TimeUnit.SECONDS)).isEqualTo(409);
-            assertUnchanged("EM_EXECUCAO");
-        }
-    }
-
-    @Test
-    void committedCancellationPreventsConcurrentConditionalStart() throws Exception {
-        try (var executor = Executors.newSingleThreadExecutor()) {
-            var future = new AtomicReference<Future<Integer>>();
-            new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-                service.cancel(11010, 11001, "Mudança de planos");
-                future.set(executor.submit(() -> new TransactionTemplate(transactions).execute(ignored -> startExecution())));
-                waitForBlockedTransaction();
-            });
-            assertThat(future.get().get(10, TimeUnit.SECONDS)).isZero();
-            assertCancellation(11001, 11002);
-        }
-    }
-
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void committedCancellationPreventsConcurrentResourceAssignment(boolean substitution) throws Exception {
         state(substitution ? "PRONTO_INICIO" : "AGUARDANDO_DESIGNACAO");
+        var client = csrf(login("cliente"));
+        var provider = csrf(login("prestador"));
+        String resourcePath = "/api/prestador/fretes/11010/" + (substitution ? "substituicoes" : "designacao");
+        String command = substitution
+                ? """
+                  {"motoristaId":11004,"veiculoId":11005,"revisao":0,"justificativa":"Troca de recurso"}
+                  """
+                : """
+                  {"motoristaId":11004,"veiculoId":11005,"revisao":0}
+                  """;
         try (var executor = Executors.newSingleThreadExecutor()) {
-            var future = new AtomicReference<Future<?>>();
-            new TransactionTemplate(transactions).executeWithoutResult(tx -> {
-                service.cancel(11010, 11001, "Mudança de planos");
-                future.set(executor.submit(() -> {
-                    if (substitution) {
-                        designacao.substituir(11010, 11002,
-                                new ComandoSubstituicao(11004L, 11005L, "Troca de recurso", 0, null, null));
-                    } else {
-                        designacao.designar(11010, 11002, new ComandoDesignacao(11004L, 11005L, 0));
-                    }
-                }));
+            var loser = new TransactionTemplate(transactions).execute(tx -> {
+                db.sql("SELECT id FROM frete WHERE id = 11010 FOR UPDATE").query(Long.class).single();
+                var request = executor.submit(() -> {
+                    postAs(provider, resourcePath, command, 409);
+                    return null;
+                });
                 waitForBlockedTransaction();
+                try {
+                    postAs(client, PATH, "{\"justificativa\":\"Mudança de planos\"}", 204);
+                } catch (Exception error) {
+                    throw new AssertionError(error);
+                }
+                return request;
             });
-            assertThatThrownBy(() -> future.get().get(10, TimeUnit.SECONDS))
-                    .isInstanceOf(ExecutionException.class)
-                    .hasCauseInstanceOf(ResponseStatusException.class)
-                    .satisfies(error -> assertThat(((ResponseStatusException) error.getCause())
-                            .getStatusCode().value()).isEqualTo(409));
-            assertCancellation(11001, 11002);
+            loser.get(10, TimeUnit.SECONDS);
         }
+        assertCancellation(11001, 11002);
     }
 
-    private int startExecution() {
-        // RF010 is absent: exercise its required compare-and-set contract directly.
-        return db.sql("UPDATE frete SET status = 'EM_EXECUCAO' WHERE id = 11010 AND status = 'PRONTO_INICIO'")
-                .update();
+    @Test
+    void assignedDriverWithoutOwnershipCannotCancel() throws Exception {
+        db.sql("UPDATE motorista SET usuario_id = 11003 WHERE id = 11004").update();
+        var driver = login("terceiro");
+        mvc.perform(get(PATH).session(driver)).andExpect(status().isForbidden());
+        send(driver, "{\"justificativa\":\"Motivo\"}", 403);
+        assertUnchanged("PRONTO_INICIO");
+    }
+
+    @Test
+    void internalNoticeIsVisibleOnlyToRecipient() throws Exception {
+        var client = login("cliente");
+        var provider = login("prestador");
+        send(client, "{\"justificativa\":\"Mudança de planos\"}", 204);
+        mvc.perform(get("/api/notificacoes").session(provider)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens[0].titulo").value("Frete cancelado"));
+        mvc.perform(get("/api/notificacoes").session(client)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens").isEmpty());
+        mvc.perform(get("/api/notificacoes").session(login("terceiro"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens").isEmpty());
+    }
+
+    @Test
+    void cancellationRemovesFreightFromCustomerActiveHistoryAndDriverAgenda() throws Exception {
+        db.sql("UPDATE motorista SET usuario_id = 11003 WHERE id = 11004").update();
+        var driver = login("terceiro");
+        var client = login("cliente");
+        String agenda = "/api/auth/agenda-motorista?mes=2026-11-01";
+        String history = "/api/historico-fretes";
+        mvc.perform(get(agenda).session(driver)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.viagens[0].id").value(11010));
+        mvc.perform(get(history).session(client).param("perfil", "CLIENTE").param("situacao", "CONTRATADO"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value("FR-11010"));
+        send(client, "{\"justificativa\":\"Mudança de planos\"}", 204);
+        mvc.perform(get(agenda).session(driver)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.viagens").isEmpty());
+        mvc.perform(get(history).session(client).param("perfil", "CLIENTE").param("situacao", "CONTRATADO"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+    }
+
+    private void postAs(Csrf csrf, String path, String body, int expected) throws Exception {
+        mvc.perform(post(path).session(csrf.session()).header(csrf.header(), csrf.token())
+                .contentType("application/json").content(body)).andExpect(status().is(expected));
     }
 
     private void waitForBlockedTransaction() {

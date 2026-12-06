@@ -41,12 +41,13 @@ export async function getCancellation(id: string, signal?: AbortSignal): Promise
   return response.json() as Promise<CancellationDetails>;
 }
 
-export async function cancelFreight(id: string, justificativa: string) {
-  const csrfResponse = await fetch("/api/auth/csrf", { cache: "no-store" });
+export async function cancelFreight(id: string, justificativa: string, signal?: AbortSignal) {
+  const csrfResponse = await fetch("/api/auth/csrf", { signal, cache: "no-store" });
   await ensureOk(csrfResponse);
   const csrf = await csrfResponse.json() as { headerName: string; token: string };
   const response = await fetch(`/api/fretes/${encodeURIComponent(id)}/cancelamento`, {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json", [csrf.headerName]: csrf.token },
     body: JSON.stringify({ justificativa }),
   });

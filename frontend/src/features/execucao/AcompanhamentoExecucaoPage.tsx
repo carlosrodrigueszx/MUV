@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { LuPlay, LuClipboardPen, LuCirclePause, LuCirclePlay, LuCircleCheck, LuCircleX, LuChevronRight } from "react-icons/lu";
-import { useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { ProviderLayout } from "../../components/layout/ProviderLayout";
+import { autonomousPortal } from "../auth/portals";
+import { usePortalHome } from "../auth/session";
+import { canCancelFreight } from "../freight-cancellation/api";
 import { focarAoMontar } from "./foco";
 import { FreightJourneyHeader } from "./FreightJourneyHeader";
 import { FreightDetails } from "./FreightDetails";
@@ -321,6 +324,10 @@ function ResumoExecucao({ dados, recibo, onAcao, onConcluir, concluidoAgora, aba
   onConcluir: () => void;
   concluidoAgora: boolean;
 }) {
+  const { pathname } = useLocation();
+  const home = usePortalHome();
+  const portal = pathname.startsWith(autonomousPortal + "/") || home === autonomousPortal ? autonomousPortal : "/prestador";
+  const podeCancelar = !pathname.startsWith("/motorista/") && dados.prestadorResponsavel && canCancelFreight(dados.estado);
   return (
     <>
       <h1 className="text-2xl font-bold">Acompanhamento da execução</h1>
@@ -355,7 +362,15 @@ function ResumoExecucao({ dados, recibo, onAcao, onConcluir, concluidoAgora, aba
             onAcao={onAcao}
             onConcluir={onConcluir}
           />
-          {dados.acoesElegiveis.length === 0 && (
+          {podeCancelar && (
+            <div className="mt-5 flex justify-end">
+              <Link to={`/fretes/${dados.freteId}/cancelar?portal=${portal === autonomousPortal ? "autonomo" : "empresa"}`}
+                className="inline-flex min-h-11 items-center rounded-lg border border-red-300 px-4 text-sm font-semibold text-red-800 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2">
+                Cancelar frete
+              </Link>
+            </div>
+          )}
+          {dados.acoesElegiveis.length === 0 && !podeCancelar && (
             <p className="mt-5 rounded-xl border border-[#dfe6e7] bg-white p-5 text-sm text-[#637479]">
               Nenhuma ação operacional disponível neste momento.
             </p>
