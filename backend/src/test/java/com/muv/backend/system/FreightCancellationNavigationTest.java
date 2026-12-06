@@ -51,9 +51,11 @@ class FreightCancellationNavigationTest {
             wait.until(ExpectedConditions.elementToBeClickable(By.linkText("Cancelar frete"))).click();
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("justificativa")));
             assertThat(driver.findElement(By.linkText("Meus fretes")).getDomAttribute("href"))
-                    .isEqualTo("/cliente/historico");
-            assertThat(driver.findElement(By.cssSelector("[aria-label='Minha conta']")).getDomAttribute("href"))
-                    .isEqualTo("/conta");
+                    .isEqualTo("/cliente/fretes");
+            assertThat(driver.findElements(By.cssSelector("header nav [aria-current='page']"))).isEmpty();
+            driver.findElement(By.cssSelector("header summary")).click();
+            assertThat(driver.findElement(By.linkText("Minha conta")).getDomAttribute("href")).isEqualTo("/conta");
+            driver.findElement(By.cssSelector("header summary")).click();
             driver.findElement(By.cssSelector("[aria-label='Notificações']")).click();
             wait.until(ExpectedConditions.urlToBe(base + "/cliente/notificacoes"));
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("notifications-title")));
@@ -61,9 +63,10 @@ class FreightCancellationNavigationTest {
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("justificativa")));
             var submit = driver.findElement(By.xpath("//button[normalize-space()='Confirmar cancelamento']"));
             var reason = driver.findElement(By.id("justificativa"));
-            int initialHeight = reason.getRect().height;
-            int registryFieldHeight = driver.findElement(By.cssSelector("main dd")).getRect().height;
-            assertThat(Math.abs(initialHeight - registryFieldHeight)).isLessThanOrEqualTo(2);
+            var summary = driver.findElement(By.cssSelector("section[aria-label='Resumo do frete']"));
+            assertThat(summary.getText()).contains("Frete nº 11010", "Pronto para início", "Coleta prevista");
+            assertThat(reason.getDomAttribute("rows")).isEqualTo("5");
+            assertThat(reason.getCssValue("resize")).isEqualTo("vertical");
             assertThat(submit.isEnabled()).isFalse();
             reason.sendKeys("   ");
             driver.findElement(By.cssSelector("input[type=checkbox]")).click();
@@ -71,7 +74,6 @@ class FreightCancellationNavigationTest {
             String longReason = "Detalhes do cancelamento.\n".repeat(8) + "Fim da justificativa.";
             reason.clear();
             reason.sendKeys(longReason);
-            assertThat(reason.getRect().height).isGreaterThan(initialHeight);
             assertThat(reason.getDomProperty("value")).isEqualTo(longReason);
             assertThat(reason.getCssValue("outline-style")).isEqualTo("solid");
             reason.clear();
@@ -80,9 +82,9 @@ class FreightCancellationNavigationTest {
             driver.findElement(By.cssSelector("main h1")).click();
             screenshot(driver, "rf011-desktop.png");
             driver.manage().window().setSize(new Dimension(390, 844));
-            var cards = driver.findElements(By.cssSelector("main section"));
-            assertThat(cards.get(1).getRect().getY()).isGreaterThanOrEqualTo(cards.getFirst().getRect().getY()
-                    + cards.getFirst().getRect().getHeight());
+            var reasonCard = reason.findElement(By.xpath("./ancestor::section[1]")).getRect();
+            var registryCard = driver.findElement(By.xpath("//section[h2[normalize-space()='Registro do cancelamento']]")).getRect();
+            assertThat(registryCard.getY()).isGreaterThanOrEqualTo(reasonCard.getY() + reasonCard.getHeight());
             var js = (JavascriptExecutor) driver;
             assertThat(js.executeScript(
                     "return document.documentElement.scrollWidth <= document.documentElement.clientWidth")).isEqualTo(true);
@@ -98,7 +100,7 @@ class FreightCancellationNavigationTest {
             wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//h1[.='Frete cancelado']")));
             assertThat(driver.findElements(By.id("justificativa"))).isEmpty();
             screenshot(driver, "rf011-success.png");
-            driver.findElement(By.linkText("Voltar para meus fretes")).click();
+            driver.findElement(By.linkText("Voltar ao histórico")).click();
             wait.until(ExpectedConditions.urlContains("frete=11010&periodo=2026-10"));
             var details = By.cssSelector("dialog[open]");
             wait.until(ExpectedConditions.textToBePresentInElementLocated(details, "Frete cancelado"));
@@ -115,11 +117,28 @@ class FreightCancellationNavigationTest {
 
     @Test
     void rejectsStalePageAfterExecutionStarts() {
+        db.sql("INSERT INTO passageiro(id, cpf) VALUES (11002, '00000011002')").update();
         WebDriver driver = login("prestador");
         try {
             var wait = new WebDriverWait(driver, Duration.ofSeconds(15));
-            openFreight(driver, wait);
-            driver.findElement(By.id("justificativa")).sendKeys("Não será possível atender.");
+            driver.get(base + "/prestador/autonomo/fretes/11010/execucao");
+            wait.until(ExpectedConditions.elementToBeClickable(By.linkText("Cancelar frete"))).click();
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("justificativa")));
+            assertThat(driver.findElement(By.linkText("Manter frete")).getDomAttribute("href"))
+                    .isEqualTo("/prestador/autonomo/fretes/11010/execucao");
+            assertThat(driver.findElement(By.cssSelector("[aria-label='Notificações']")).getDomAttribute("href"))
+                    .isEqualTo("/prestador/autonomo/notificacoes");
+            String cancellation = driver.getCurrentUrl();
+            driver.manage().window().setSize(new Dimension(390, 880));
+            driver.findElement(By.cssSelector("[aria-label='Abrir menu']")).click();
+            assertThat(driver.findElements(By.cssSelector("#rf011-mobile-navigation [aria-current='page']"))).isEmpty();
+            driver.findElement(By.cssSelector("[aria-label='Fechar menu']")).click();
+            driver.findElement(By.cssSelector("header summary")).click();
+            wait.until(ExpectedConditions.elementToBeClickable(By.linkText("Portal do Passageiro"))).click();
+            wait.until(ExpectedConditions.urlToBe(base + "/cliente/planejar-viagem"));
+            driver.get(cancellation);
+            driver.manage().window().setSize(new Dimension(1351, 1040));
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("justificativa"))).sendKeys("Não será possível atender.");
             driver.findElement(By.cssSelector("input[type=checkbox]")).click();
             db.sql("UPDATE frete SET status = 'EM_EXECUCAO' WHERE id = 11010").update();
             driver.findElement(By.xpath("//button[normalize-space()='Confirmar cancelamento']")).click();
@@ -157,18 +176,13 @@ class FreightCancellationNavigationTest {
             driver.findElement(By.name("senha")).sendKeys("TesteRF011!42");
             driver.findElement(By.cssSelector("form button:not([type='button'])")).click();
             String destination = switch (profile) {
-                case "prestador" -> "/motorista";
+                case "prestador" -> "/prestador/autonomo";
                 case "cliente" -> "/cliente/planejar-viagem";
                 default -> "/conta";
             };
             wait.until(ExpectedConditions.urlToBe(base + destination));
             return driver;
         } catch (RuntimeException error) { driver.quit(); throw error; }
-    }
-
-    private void openFreight(WebDriver driver, WebDriverWait wait) {
-        driver.get(base + "/fretes/11010/cancelar");
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("justificativa")));
     }
 
     private void screenshot(WebDriver driver, String name) throws Exception {
