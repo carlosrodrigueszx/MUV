@@ -1,5 +1,12 @@
 export type AccountProfile = "cliente" | "prestador";
 export type FreightModality = "Encomendas" | "Pessoas";
+export type FreightHistoryPeriodPreset =
+  | "all"
+  | "current-month"
+  | "last-3-months"
+  | "last-6-months"
+  | "current-year"
+  | "custom";
 
 export type FreightStatus =
   | "Contratado"
@@ -56,5 +63,7 @@ export interface FreightHistoryFilters {
   profile: AccountProfile;
   modality: FreightModality | "todas";
   status: FreightStatus | "todas";
-  month: string;
+  periodPreset: FreightHistoryPeriodPreset;
+  periodStart: string;
+  periodEnd: string;
 }

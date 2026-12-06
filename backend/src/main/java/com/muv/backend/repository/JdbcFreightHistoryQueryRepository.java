@@ -127,8 +127,19 @@ public class JdbcFreightHistoryQueryRepository implements FreightHistoryQueryRep
             String modality,
             String status,
             YearMonth month) {
-        var monthStart = month == null ? null : month.atDay(1).atStartOfDay();
-        var monthEnd = month == null ? null : month.plusMonths(1).atDay(1).atStartOfDay();
+        return findHistory(userId, profile, modality, status, month, month);
+    }
+
+    @Override
+    public List<HistoryRow> findHistory(
+            Long userId,
+            FreightHistoryProfile profile,
+            String modality,
+            String status,
+            YearMonth periodStart,
+            YearMonth periodEnd) {
+        var monthStart = periodStart == null ? null : periodStart.atDay(1).atStartOfDay();
+        var monthEnd = periodEnd == null ? null : periodEnd.plusMonths(1).atDay(1).atStartOfDay();
 
         return jdbcClient.sql(HISTORY_SQL)
                 .param("userId", userId)

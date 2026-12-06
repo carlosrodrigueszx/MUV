@@ -1,4 +1,5 @@
 import type { AccountProfile, FreightHistoryFilters, FreightHistoryRecord } from "../types";
+import { resolvePeriodRange } from "../period.ts";
 
 export interface FreightHistoryService {
   profiles(signal?: AbortSignal): Promise<AccountProfile[]>;
@@ -56,7 +57,11 @@ export function createFreightHistoryService({
       const query = new URLSearchParams({
         perfil: filters.profile.toUpperCase(),
       });
-      if (filters.month) query.set("periodo", filters.month);
+      const period = resolvePeriodRange(filters);
+      if (period.start && period.end) {
+        query.set("periodoInicio", period.start);
+        query.set("periodoFim", period.end);
+      }
       if (filters.modality !== "todas") query.set("modalidade", filters.modality);
       if (filters.status !== "todas") query.set("situacao", filters.status);
 

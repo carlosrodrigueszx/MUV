@@ -53,6 +53,19 @@ class JdbcFreightHistoryQueryRepositoryTest {
     }
 
     @Test
+    void appliesInclusivePeriodRange() {
+        assertThat(repository.findHistory(
+                914001L,
+                FreightHistoryProfile.CLIENTE,
+                null,
+                null,
+                YearMonth.of(2026, 10),
+                YearMonth.of(2026, 11)))
+                .extracting(FreightHistoryQueryRepository.HistoryRow::solicitationId)
+                .containsExactly(914102L, 914101L);
+    }
+
+    @Test
     void exposesOnlyRecordsAndProposalsAuthorizedForProvider() {
         assertThat(repository.hasProfile(914002L, FreightHistoryProfile.PRESTADOR)).isTrue();
         assertThat(repository.hasProfile(914002L, FreightHistoryProfile.CLIENTE)).isFalse();

@@ -42,20 +42,56 @@ public class FreightHistoryService {
             String modality,
             String status,
             YearMonth month) {
+        validateRequest(userId, profile, month, month);
+        String normalizedModality = normalizeModality(modality);
+        String normalizedStatus = normalizeStatus(status);
+        return mapRows(repository.findHistory(
+                userId, profile, normalizedModality, normalizedStatus, month), userId, profile);
+    }
+
+    public List<FreightHistoryResponse> list(
+            Long userId,
+            FreightHistoryProfile profile,
+            String modality,
+            String status,
+            YearMonth periodStart,
+            YearMonth periodEnd) {
+        validateRequest(userId, profile, periodStart, periodEnd);
+
+        String normalizedModality = normalizeModality(modality);
+        String normalizedStatus = normalizeStatus(status);
+
+        return mapRows(repository.findHistory(
+                userId, profile, normalizedModality, normalizedStatus, periodStart, periodEnd), userId, profile);
+    }
+
+    private void validateRequest(
+            Long userId,
+            FreightHistoryProfile profile,
+            YearMonth periodStart,
+            YearMonth periodEnd) {
         if (userId == null || userId <= 0) {
             throw new IllegalArgumentException("A conta autenticada é obrigatória.");
         }
         if (profile == null) {
             throw new IllegalArgumentException("O perfil de consulta é obrigatório.");
         }
+        if ((periodStart == null) != (periodEnd == null)) {
+            throw new IllegalArgumentException("Informe o início e o fim do período.");
+        }
+        if (periodStart != null && periodStart.isAfter(periodEnd)) {
+            throw new IllegalArgumentException("O período inicial não pode ser posterior ao período final.");
+        }
         if (!repository.hasProfile(userId, profile)) {
             throw new AccessDeniedException("A conta não possui o perfil solicitado.");
         }
+    }
 
-        String normalizedModality = normalizeModality(modality);
-        String normalizedStatus = normalizeStatus(status);
-
-        return repository.findHistory(userId, profile, normalizedModality, normalizedStatus, month)
+    private List<FreightHistoryResponse> mapRows(
+            List<FreightHistoryQueryRepository.HistoryRow> rows,
+            Long userId,
+            FreightHistoryProfile profile) {
+        return rows
                 .stream()
                 .map(row -> toResponse(row, userId, profile))
                 .toList();
