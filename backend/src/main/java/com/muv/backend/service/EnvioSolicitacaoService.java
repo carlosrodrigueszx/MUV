@@ -95,6 +95,7 @@ public class EnvioSolicitacaoService {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Informe uma oferta de pelo menos " + piso + " ou envie sem oferta.");
         }
 
+        verificarAgenda(envio.prestadorId(), envio.partida(), envio.retorno());
         String consultaVeiculo = """
                 SELECT v.id FROM veiculo v
                 JOIN autorizacao_modalidade a ON a.id_prestador = v.id_prestador
@@ -151,6 +152,7 @@ public class EnvioSolicitacaoService {
         if (passageiro == envio.prestadorId() || !envio.partida().isAfter(LocalDateTime.now(ZoneId.of("America/Fortaleza")))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Confira o destinatário e o horário de coleta.");
         }
+        verificarAgenda(envio.prestadorId(), envio.partida(), null);
         var elegiveis = db.query("""
                 SELECT v.id FROM veiculo v
                 JOIN autorizacao_modalidade a ON a.id_prestador = v.id_prestador
@@ -189,6 +191,15 @@ public class EnvioSolicitacaoService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Esta conta não tem perfil de passageiro.");
         }
         return chave == null ? null : envioAnterior(passageiro, chave, "PESSOA");
+    }
+
+    private void verificarAgenda(long prestador, LocalDateTime partida, LocalDateTime retorno) {
+        db.query("SELECT agenda_serializar(?)", (rs, row) -> Boolean.TRUE, prestador);
+        if (!Boolean.TRUE.equals(db.queryForObject(
+                "SELECT agenda_recebe_solicitacao(?, ?, ?)", Boolean.class, prestador, partida, retorno))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "O prestador está indisponível para receber esta solicitação no período informado.");
+        }
     }
 
     private long localizarConta(String email) {

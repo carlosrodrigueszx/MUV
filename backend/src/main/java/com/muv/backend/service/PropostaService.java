@@ -21,14 +21,17 @@ public class PropostaService {
     private final EstimativaFreteService estimativas;
     private final PercursoService percurso;
     private final TransactionOperations transacoes;
+    private final AgendaMotoristaService agenda;
 
     public PropostaService(PropostaRepository propostas, NotificacaoInternaService notificacoes,
-            EstimativaFreteService estimativas, PercursoService percurso, TransactionOperations transacoes) {
+            EstimativaFreteService estimativas, PercursoService percurso, TransactionOperations transacoes,
+            AgendaMotoristaService agenda) {
         this.propostas = propostas;
         this.notificacoes = notificacoes;
         this.estimativas = estimativas;
         this.percurso = percurso;
         this.transacoes = transacoes;
+        this.agenda = agenda;
     }
 
     public static class LimitePropostaException extends ResponseStatusException {
@@ -92,6 +95,7 @@ public class PropostaService {
         if (!mesmoValor || !Objects.equals(oferta.condicoesCliente(), resposta.condicoesRevisadas())) {
             throw erro(HttpStatus.CONFLICT, "A oferta do cliente mudou. Abra novamente a avaliação.");
         }
+        agenda.verificarNegociacao(prestador, solicitacao);
         if (estimativas.tetoAtivo(oferta.modalidade())) {
             validarTeto(oferta, previa, distanciaConsultada, resposta.versaoEstimativa(), valor);
         } else if (resposta.versaoEstimativa() != null) {
