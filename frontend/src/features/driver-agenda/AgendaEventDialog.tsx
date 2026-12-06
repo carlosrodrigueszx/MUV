@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { Link } from "react-router-dom";
-import { dayTitle, time, tripPath } from "./dates";
+import { dayTitle, time, tripPath, type AgendaPortal } from "./dates";
 import type { AgendaEvent } from "./events";
 
 const tripStatuses: Record<string, string> = {
@@ -23,13 +23,14 @@ function scheduledTime(value: string) {
 }
 
 interface AgendaEventDialogProps {
+  portal: AgendaPortal;
   event: AgendaEvent;
   day: string;
   onClose: () => void;
   onEditBlock: (day: string, block: string) => void;
 }
 
-export function AgendaEventDialog({ event, day, onClose, onEditBlock }: AgendaEventDialogProps) {
+export function AgendaEventDialog({ portal, event, day, onClose, onEditBlock }: AgendaEventDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
 
@@ -40,8 +41,8 @@ export function AgendaEventDialog({ event, day, onClose, onEditBlock }: AgendaEv
 
   const trip = event.kind === "trip" ? event.data : null;
   const path = event.kind === "negotiation"
-    ? `/motorista/solicitacoes/${event.data.id}/avaliacao`
-    : trip ? tripPath(trip) : undefined;
+    ? `${portal}/solicitacoes/${event.data.id}/avaliacao`
+    : trip ? tripPath(trip, portal) : undefined;
 
   return (
     <dialog ref={dialog} aria-labelledby={title} onClose={onClose}

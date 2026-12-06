@@ -1,3 +1,4 @@
+import type { autonomousPortal } from "../auth/portals";
 import type { Block, BlockPayload, Negotiation, Trip } from "./api";
 
 const dayMs = 86_400_000;
@@ -44,7 +45,9 @@ export function tripOnDay(trip: Trip | Negotiation, day: string) {
   return departure === day || (day > departure && !!trip.retorno && trip.retorno > `${day}T00:00:00`);
 }
 
-export function tripPath(trip: Trip) {
-  if (trip.designado) return `/motorista/fretes/${trip.id}/execucao`;
-  return trip.status === "AGUARDANDO_DESIGNACAO" ? `/motorista/fretes/${trip.id}/designacao` : undefined;
+export type AgendaPortal = "/motorista" | typeof autonomousPortal;
+
+export function tripPath(trip: Trip, portal: AgendaPortal) {
+  if (trip.designado) return `${portal}/fretes/${trip.id}/execucao`;
+  return trip.status === "AGUARDANDO_DESIGNACAO" ? `${portal}/fretes/${trip.id}/designacao` : undefined;
 }

@@ -2,17 +2,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { ProviderLayout } from "../components/layout/ProviderLayout";
 import type { Session } from "../features/auth/api";
+import { autonomousPortal } from "../features/auth/portals";
 import { useSession } from "../features/auth/session";
 import { AgendaCalendar } from "../features/driver-agenda/AgendaCalendar";
 import { BlockEditor } from "../features/driver-agenda/BlockEditor";
 import { NextTrip } from "../features/driver-agenda/NextTrip";
 import { loadAgenda, removeBlock, saveBlock, setAvailability, type Agenda, type BlockPayload } from "../features/driver-agenda/api";
-import { occursOn } from "../features/driver-agenda/dates";
+import { occursOn, type AgendaPortal } from "../features/driver-agenda/dates";
 import { useAgendaMonths } from "../features/driver-agenda/useAgendaMonths";
 
 type Selection = { day: string; block?: string };
 
-function DriverAgenda({ account, initialRead }: { account: Session; initialRead: () => Promise<Agenda | null> | undefined }) {
+function DriverAgenda({ account, initialRead, portal }: { account: Session; initialRead: () => Promise<Agenda | null> | undefined; portal: AgendaPortal }) {
   const { month, today, events, overview, loading, loadError, setMonth, retry, updateBlock, updateAvailability } =
     useAgendaMonths(account.id, initialRead);
   const [selection, setSelection] = useState<Selection>();
@@ -84,7 +85,7 @@ function DriverAgenda({ account, initialRead }: { account: Session; initialRead:
 
   return (
     <ProviderLayout pageTitle="Agenda" activeNavKey="agenda" currentSession={account}
-      activePortal="/motorista" organizationName={account.nome} showRequestShortcut={false}
+      activePortal={portal} organizationName={account.nome} showRequestShortcut={false}
       isOnline={overview?.online ?? null} onlinePending={busy}
       onOnlineChange={online => void change(() => setAvailability(online), () => {
         updateAvailability(online);
@@ -104,7 +105,7 @@ function DriverAgenda({ account, initialRead }: { account: Session; initialRead:
           <p role="alert" className="rounded-xl border border-red-200 bg-white p-4 text-sm text-red-700">{mutationError}</p>
         )}
         <div className="grid items-start gap-6 min-[1190px]:grid-cols-[minmax(0,1fr)_336px]">
-          <AgendaCalendar month={month} today={today} agenda={events} selectedDay={day} selectedBlock={block?.id}
+          <AgendaCalendar portal={portal} month={month} today={today} agenda={events} selectedDay={day} selectedBlock={block?.id}
             onMonth={navigateMonth} onDay={select} onEditBlock={(date, id) => {
               select(date, id);
               focusEditor();
@@ -112,7 +113,7 @@ function DriverAgenda({ account, initialRead }: { account: Session; initialRead:
           <div ref={editor} className="min-w-0 space-y-5">
             <BlockEditor key={`${day}:${block?.id ?? "new"}:${block?.data}:${block?.inicio}:${block?.fim}:${block?.motivo}:${block?.semanal}`}
               day={day} block={block} blocks={events.bloqueios} busy={busy} onSave={save} onRemove={remove} />
-            {overview && <NextTrip trip={overview.proximaViagem} />}
+            {overview && <NextTrip portal={portal} trip={overview.proximaViagem} />}
           </div>
         </div>
       </div>
@@ -120,7 +121,7 @@ function DriverAgenda({ account, initialRead }: { account: Session; initialRead:
   );
 }
 
-export default function DriverAgendaPage() {
+export default function DriverAgendaPage({ portal = "/motorista" }: { portal?: typeof autonomousPortal | "/motorista" }) {
   const { session, check } = useSession();
   const [bootstrapWhileChecking] = useState(session.status === "checking");
   const bootstrap = useRef<{ startedAt: number; result: Promise<Agenda | null> }>(undefined);
@@ -147,5 +148,5 @@ export default function DriverAgendaPage() {
   if (session.status !== "authenticated") return <p role="status" className="p-6">Verificando sessão…</p>;
   const { account } = session;
   if (!(account.motorista || (account.prestador && !account.empresa))) return <Navigate to="/conta" replace />;
-  return <DriverAgenda key={account.id} account={account} initialRead={initialRead} />;
+  return <DriverAgenda key={account.id} account={account} initialRead={initialRead} portal={portal} />;
 }

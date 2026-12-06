@@ -20,10 +20,6 @@ abstract class NavegacaoExecucaoFixture {
     @Value("${selenium.base-url:http://localhost:5173}") String base;
 
     void preencher(WebDriver driver, String justificativa) {
-        js(driver).executeScript("""
-                document.querySelector('[name=data]').value = '2000-01-02';
-                document.querySelector('[name=horario]').value = '09:55';
-                """);
         driver.findElement(By.name("texto")).sendKeys(justificativa);
     }
 
@@ -31,6 +27,7 @@ abstract class NavegacaoExecucaoFixture {
         String destino = switch (perfil) {
             case "cliente" -> "/cliente/planejar-viagem";
             case "empresa" -> "/prestador";
+            case "autonomo" -> "/prestador/autonomo";
             default -> "/motorista";
         };
         String email = perfil + "910@example.test";
@@ -54,9 +51,24 @@ abstract class NavegacaoExecucaoFixture {
         espera(driver).until(ExpectedConditions.textToBePresentInElementLocated(By.tagName("main"), texto));
     }
 
+    void esperarEstado(WebDriver driver, long frete, String estado) {
+        String cabecalho = "main section[aria-label='Contexto do frete'] header";
+        espera(driver).until(ExpectedConditions.textToBe(By.cssSelector(cabecalho + " h2"), "Frete nº " + frete));
+        espera(driver).until(ExpectedConditions.textToBe(By.cssSelector(cabecalho + " > span"), estado));
+    }
+
+    void abrirRegistros(WebDriver driver) {
+        espera(driver).until(ExpectedConditions.elementToBeClickable(
+                By.cssSelector("nav[aria-label='Seções do frete'] button:last-child"))).click();
+    }
+
+    void abrirExecucao(WebDriver driver) {
+        clicar(driver, "Execução");
+    }
+
     void clicar(WebDriver driver, String texto) {
         espera(driver).until(ExpectedConditions.elementToBeClickable(
-                By.xpath("//button[normalize-space()='" + texto + "']"))).click();
+                By.xpath("//button[@aria-label='" + texto + "' or normalize-space()='" + texto + "']"))).click();
     }
 
     WebDriverWait espera(WebDriver driver) {

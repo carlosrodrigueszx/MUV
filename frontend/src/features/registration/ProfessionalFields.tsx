@@ -1,5 +1,8 @@
 import { LuBuilding2, LuChevronDown, LuContact, LuMail, LuMapPin, LuPackage, LuShieldCheck, LuUsers } from 'react-icons/lu'
 import { Field } from '../auth/components'
+import { CamposEndereco } from '../trip-planning/CamposEndereco'
+import type { Endereco } from '../trip-planning/endereco'
+import { useState } from 'react'
 import { birthDateMask, phoneMask } from './data'
 import type { Profile } from './data'
 
@@ -12,9 +15,74 @@ const modalities = [
 
 import type { ProfessionalDraft } from './professionalData'
 
-export function ProfessionalFields({ profile, value, onChange, disabled, errors, fixedIdentity = false }: {
+function CompanyAddress({
+  value,
+  onChange,
+  disabled,
+  errors,
+}: {
+  value: ProfessionalDraft;
+  onChange: (name: string, value: string) => void;
+  disabled: boolean;
+  errors: Record<string, string>;
+}) {
+  const [aviso, setAviso] = useState("");
+
+  const inicial: Endereco = {
+    cidade: value.municipio ?? "",
+    uf: value.uf ?? "",
+    cep: value.cep ?? "",
+    logradouro: value.logradouro ?? "",
+    numero: value.numero ?? "",
+    bairro: value.bairro ?? "",
+    complemento: value.complemento ?? "",
+  };
+
+  const erro = (campo: string) =>
+    errors[`dadosProfissionais.empresa.${campo}`];
+
+  function atualizarEndereco(campos: Partial<Endereco>) {
+    for (const [campo, conteudo] of Object.entries(campos)) {
+      onChange(campo === "cidade" ? "municipio" : campo, conteudo);
+    }
+  }
+
+  return (
+    <div className="mt-3 min-w-0">
+      <CamposEndereco
+        prefix="empresa-endereco"
+        titulo="Dados do endereço"
+        inicial={inicial}
+        disabled={disabled}
+        onCamposChange={atualizarEndereco}
+        anunciar={setAviso}
+        limites={{
+          cidade: 120,
+          logradouro: 255,
+          numero: 32,
+          bairro: 120,
+          complemento: 120,
+        }}
+        errosExternos={{
+          cidade: erro("municipio"),
+          uf: erro("uf"),
+          cep: erro("cep"),
+          logradouro: erro("logradouro"),
+          numero: erro("numero"),
+          bairro: erro("bairro"),
+          complemento: erro("complemento"),
+        }}
+      />
+      <p role="status" aria-live="polite" className="mt-2 text-xs text-[#637479]">
+        {aviso}
+      </p>
+    </div>
+  );
+}
+
+export function ProfessionalFields({ profile, value, onChange, disabled, errors, fixedIdentity = false, assistCompanyAddress = false }: {
   profile: Profile; value: ProfessionalDraft; onChange: (name: string, value: string) => void;
-  disabled: boolean; fixedIdentity?: boolean; errors: Record<string, string>;
+  disabled: boolean; fixedIdentity?: boolean; assistCompanyAddress?: boolean; errors: Record<string, string>;
 }) {
   const company = profile === 'EMPRESA'
   const error = (name: string) => errors[`dadosProfissionais.${company ? 'empresa' : 'habilitacao'}.${name}`]
@@ -55,17 +123,26 @@ export function ProfessionalFields({ profile, value, onChange, disabled, errors,
       <section className="reg-prof-section">
         <h2><LuMapPin aria-hidden="true" />Endereço cadastral</h2>
         <p className="auth-hint">As regiões de atendimento são configuradas no perfil operacional.</p>
-        <div className="reg-prof-row">
-          {field('cep', 'CEP', { inputMode: 'numeric', pattern: '[0-9]{5}-?[0-9]{3}', maxLength: 9 })}
-          {field('logradouro', 'Logradouro', { maxLength: 255 })}
-          {field('numero', 'Número', { maxLength: 32 })}
-        </div>
-        <div className="reg-prof-row">
-          {field('complemento', 'Complemento', { required: false, markRequired: false, maxLength: 120 })}
-          {field('bairro', 'Bairro', { maxLength: 120 })}
-          {field('municipio', 'Município', { maxLength: 120 })}
-          {select('uf', 'UF', states)}
-        </div>
+        {assistCompanyAddress ? (
+          <CompanyAddress
+            value={value}
+            onChange={onChange}
+            disabled={disabled}
+            errors={errors}
+          />
+        ) : <>
+          <div className="reg-prof-row">
+            {field('cep', 'CEP', { inputMode: 'numeric', pattern: '[0-9]{5}-?[0-9]{3}', maxLength: 9 })}
+            {field('logradouro', 'Logradouro', { maxLength: 255 })}
+            {field('numero', 'Número', { maxLength: 32 })}
+          </div>
+          <div className="reg-prof-row">
+            {field('complemento', 'Complemento', { required: false, markRequired: false, maxLength: 120 })}
+            {field('bairro', 'Bairro', { maxLength: 120 })}
+            {field('municipio', 'Município', { maxLength: 120 })}
+            {select('uf', 'UF', states)}
+          </div>
+        </>}
       </section>
     </> : <section className="reg-prof-section">
       <h2><LuContact aria-hidden="true" />Habilitação profissional</h2>

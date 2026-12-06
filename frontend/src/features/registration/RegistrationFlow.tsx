@@ -241,7 +241,7 @@ export function RegistrationFlow() {
       <form onSubmit={submit}>
         {problem && <Notice error>{problem}</Notice>}
         <ProfessionalFields profile={profile} value={professional[profile] ?? {}} disabled={busy}
-          errors={professionalErrors}
+          errors={professionalErrors} assistCompanyAddress
           onChange={(name, value) => {
             setProfessional(previous => ({ ...previous, [profile]: { ...previous[profile], [name]: value } }))
             const field = `dadosProfissionais.${profile === 'EMPRESA' ? 'empresa' : 'habilitacao'}.${name}`

@@ -33,6 +33,7 @@ export type Acompanhamento = {
   interrupcaoId: number | null;
   eventos: EventoExecucao[];
   acoesElegiveis: (AcaoExecucao | "CONCLUSAO")[];
+  acordoPendenteAplicavel: boolean;
   prestadorResponsavel: boolean;
   usuarioAutenticado: string;
   resumo?: {
@@ -40,7 +41,7 @@ export type Acompanhamento = {
     destino: string;
     cliente: string;
     prestador: string;
-    valor: number;
+    valor?: number;
     quantidadePessoas: number | null;
     ida: string | null;
     retorno: string | null;
@@ -76,11 +77,8 @@ export type ComandoInicio = {
   revisaoDesignacao: number;
 };
 
-export type ComandoTransicao = ComandoInicio & {
-  data: string;
-  horario: string;
-} & ({ descricao: string } | { justificativa: string })
-  & ({ cicloExecucaoId: number; localOcorrencia?: string } | { interrupcaoId: number; confirmou: boolean; situacaoEncomenda?: string });
+export type ComandoTransicao = ComandoInicio & ({ descricao: string } | { justificativa: string })
+  & ({ cicloExecucaoId: number; localOcorrencia?: string } | { interrupcaoId: number; confirmou?: boolean; situacaoEncomenda?: string; localOcorrencia?: string });
 
 export type TransicaoConfirmada = {
   eventoId: number;
@@ -94,7 +92,7 @@ export class ErroTransicao extends Error {
 
   constructor(status: number, detalhe?: string) {
     const mensagens: Record<number, string> = {
-      400: "Verifique a data, o horário, a justificativa e os campos de confirmação.",
+      400: "Verifique os dados e os campos de confirmação do formulário.",
       401: "Entre na sua conta para confirmar a ação.",
       403: "Sua sessão ou designação não permite confirmar esta ação. Atualize o acompanhamento.",
       404: "Frete não encontrado.",

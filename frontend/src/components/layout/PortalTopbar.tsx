@@ -14,8 +14,7 @@ interface PortalTopbarProps {
   isOnline: boolean | null;
   onOnlineChange?: (online: boolean) => void;
   onlinePending?: boolean;
-  inAdminPortal: boolean;
-  inDriverPortal: boolean;
+  notificationsPath?: string;
   requestPath?: string;
   requestCount: number;
   session?: Session | null;
@@ -26,7 +25,7 @@ const breadcrumbLink = "cursor-pointer rounded-sm hover:text-[#17695b] hover:und
 
 export function PortalTopbar({
   areaHome, areaLabel, pageTitle, parentSection, currentPath, compactDriverBreadcrumb,
-  isOnline, onOnlineChange, onlinePending, inAdminPortal, inDriverPortal, requestPath, requestCount,
+  isOnline, onOnlineChange, onlinePending, notificationsPath, requestPath, requestCount,
   session, avatarUrl,
 }: PortalTopbarProps) {
   return (
@@ -54,7 +53,7 @@ export function PortalTopbar({
           type="button"
           role="switch"
           aria-checked={isOnline}
-          aria-label="Disponibilidade para solicita??es"
+          aria-label="Disponibilidade para solicitações"
           disabled={onlinePending}
           onClick={() => onOnlineChange?.(!isOnline)}
           className="flex items-center gap-2 disabled:opacity-60"
@@ -74,7 +73,7 @@ export function PortalTopbar({
             {isOnline ? "Você está online" : "Você está offline"}
           </span>
         </button>}
-        {!inAdminPortal && <span className="h-[22px] w-px bg-[#dfe6e7]" />}
+        {notificationsPath && <span className="h-[22px] w-px bg-[#dfe6e7]" />}
         {requestPath && (
           <Link to={requestPath} aria-label={`Solicitações pendentes: ${requestCount}`}
             className="relative grid size-9 place-items-center rounded-lg hover:bg-[#f5f7f8]">
@@ -82,11 +81,11 @@ export function PortalTopbar({
             {requestCount > 0 && <span className="absolute right-0 top-0 rounded-full bg-[#17695b] px-1 text-[10px] text-white">{requestCount}</span>}
           </Link>
         )}
-        {!inAdminPortal && <Link to={inDriverPortal ? "/motorista/notificacoes" : "/prestador/notificacoes"}
+        {notificationsPath && <Link to={notificationsPath}
           aria-label="Notificações" className="grid size-9 place-items-center rounded-lg hover:bg-[#f5f7f8]">
           <LuBell size={20} />
         </Link>}
-        <AccountMenu session={session} avatarUrl={avatarUrl} />
+        <AccountMenu session={session} avatarUrl={avatarUrl} showProfessionalPortal />
       </div>
     </header>
   );

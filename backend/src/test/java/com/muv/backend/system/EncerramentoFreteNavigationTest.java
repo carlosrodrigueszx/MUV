@@ -45,7 +45,7 @@ class EncerramentoFreteNavigationTest extends NavegacaoExecucaoFixture {
             abrirEncerramento(driver, 910062);
             var main = driver.findElement(By.tagName("main"));
             assertThat(main.getText()).contains("Motorista Atual", "Responsável pelo registro",
-                    "Nenhuma entrega será registrada", "Situação da encomenda");
+                    "O frete será encerrado sem conclusão.", "Situação da encomenda");
             preencher(driver, "Via segue bloqueada");
             driver.findElement(By.name("situacaoEncomenda")).sendKeys("Sob guarda do prestador");
             clicar(driver, "Encerrar sem conclusão");
@@ -56,7 +56,7 @@ class EncerramentoFreteNavigationTest extends NavegacaoExecucaoFixture {
 
             simularPerdaDaResposta(driver);
             clicar(driver, "Encerrar sem conclusão");
-            esperarTexto(driver, "A confirmação ficou sem resposta");
+            esperarTexto(driver, "Não foi possível confirmar o resultado da operação");
             conferirEstado(910062, "ENCERRADO_SEM_CONCLUSAO", 1);
             clicar(driver, "Tentar novamente");
             esperarTexto(driver, "Encerramento sem conclusão registrado.");
@@ -69,6 +69,7 @@ class EncerramentoFreteNavigationTest extends NavegacaoExecucaoFixture {
 
             driver.navigate().refresh();
             verificarResultado(driver, 910062);
+            abrirRegistros(driver);
             assertThat(driver.findElement(By.tagName("main")).getText())
                     .contains("Via segue bloqueada", "Sob guarda do prestador");
             assertThat(db.sql("""
@@ -118,16 +119,16 @@ class EncerramentoFreteNavigationTest extends NavegacaoExecucaoFixture {
         WebDriver driver = entrar("atual");
         try {
             driver.get(base + "/fretes/910063/execucao");
-            esperarTexto(driver, "FR-910063 · Interrompido");
+            esperarEstado(driver, 910063, "Interrompido");
             simularPerdaDaResposta(driver);
             clicar(driver, "Retomar execução");
             preencher(driver, "Rascunho de retomada");
             clicar(driver, "Voltar ao acompanhamento");
-            esperarTexto(driver, "FR-910063 · Interrompido");
+            esperarEstado(driver, 910063, "Interrompido");
             clicar(driver, "Encerrar sem conclusão");
             preencher(driver, "Rascunho de encerramento");
             clicar(driver, "Voltar e manter interrompido");
-            esperarTexto(driver, "FR-910063 · Interrompido");
+            esperarEstado(driver, 910063, "Interrompido");
             assertThat(js(driver).executeScript("return window.postsExecucao")).isEqualTo(0L);
             conferirEstado(910063, "INTERROMPIDO", 0);
             assertThat(contarEventos(910063)).isEqualTo(eventos);
@@ -148,10 +149,10 @@ class EncerramentoFreteNavigationTest extends NavegacaoExecucaoFixture {
     }
 
     private void verificarResultado(WebDriver driver, long frete) {
-        esperarTexto(driver, "FR-" + frete + " · Encerrado sem conclusão");
+        esperarEstado(driver, frete, "Encerrado sem conclusão");
         assertThat(driver.findElement(By.tagName("main")).getText())
                 .doesNotContain("Entrega concluída", "Frete cancelado");
-        assertThat(driver.findElements(By.xpath("//button[normalize-space()='Retomar execução']"))).isEmpty();
+        assertThat(driver.findElements(By.cssSelector("button[aria-label='Retomar execução']"))).isEmpty();
         conferirEstado(frete, "ENCERRADO_SEM_CONCLUSAO", 1);
         assertThat(db.sql("""
                 SELECT data_hora_conclusao IS NULL AND responsavel_registro_conclusao_id IS NULL
@@ -192,7 +193,7 @@ class EncerramentoFreteNavigationTest extends NavegacaoExecucaoFixture {
     private void abrirEncerramento(WebDriver driver, long frete) {
         driver.get(base + "/fretes/" + frete + "/execucao");
         clicar(driver, "Encerrar sem conclusão");
-        esperarTexto(driver, "Encerre sem marcar como concluído");
+        esperarTexto(driver, "Encerrar frete sem conclusão");
     }
 
     private void simularPerdaDaResposta(WebDriver driver) {

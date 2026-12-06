@@ -1,9 +1,10 @@
 import { getSession, readRecentSession, type Session } from "../../features/auth/api";
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
+import { autonomousPortal, portalDestination, portalForAccountPath, portalForPath, professionalPortals, type ProfessionalPortal } from "../../features/auth/portals";
 import { PortalSidebar } from "./PortalSidebar";
 import { PortalTopbar } from "./PortalTopbar";
-import { driverNavItems, providerNavItems, type ProviderNavItem } from "./providerNav";
+import { autonomousNavItems, providerNavItems, driverNavItems, type ProviderNavItem } from "./providerNav";
 
 interface ProviderLayoutProps {
   children: ReactNode;
@@ -26,7 +27,7 @@ interface ProviderLayoutProps {
   portalLabel?: string;
   areaLabel?: string;
   currentSession?: Session;
-  activePortal?: "/prestador" | "/motorista" | "/admin/prestadores";
+  activePortal?: ProfessionalPortal | "/admin/prestadores";
 }
 
 export function ProviderLayout({
@@ -42,8 +43,8 @@ export function ProviderLayout({
   onlinePending,
   showRequestShortcut = true,
   navBadges = {},
-  navItems = providerNavItems,
-  supportHref = "#",
+  navItems,
+  supportHref,
   passengerPortalHref = "/cliente/planejar-viagem",
   portalLabel = "PORTAL DO PRESTADOR",
   areaLabel = "Área do prestador",
@@ -51,15 +52,19 @@ export function ProviderLayout({
   activePortal,
 }: ProviderLayoutProps) {
   const { pathname, hash } = useLocation();
-  const portalHome = activePortal ?? (pathname === "/motorista" || pathname.startsWith("/motorista/")
-    ? "/motorista" : "/prestador");
   const [loadedSession, setSession] = useState<Session | null | undefined>(readRecentSession);
   const session = currentSession ?? loadedSession;
   const reuseSession = currentSession !== undefined;
-  const companyPortal = session?.empresa && portalLabel === "PORTAL DO PRESTADOR";
+  const routePortal = session ? portalForAccountPath(session, pathname) : portalForPath(pathname);
+  const preferredPortal = session && !routePortal ? portalDestination(session, pathname) : undefined;
+  const preferredProfessional = professionalPortals.find(item => item.path === preferredPortal)?.path;
+  const portalHome = activePortal ?? (routePortal === "/cliente/planejar-viagem" ? undefined : routePortal)
+    ?? (portalLabel === "PORTAL DO MOTORISTA" ? "/motorista" : preferredProfessional ?? "/prestador");
+  const portal = professionalPortals.find(item => item.path === portalHome);
+  const companyPortal = portalHome === "/prestador";
   const inDriverPortal = portalHome === "/motorista";
   const inAdminPortal = portalHome === "/admin/prestadores";
-  const displayPortalLabel = inDriverPortal ? "PORTAL DO MOTORISTA" : companyPortal ? "PORTAL DA EMPRESA" : portalLabel;
+  const displayPortalLabel = portal ? portal.label : portalLabel;
 
   useEffect(() => {
     if (currentSession) return;
@@ -73,16 +78,12 @@ export function ProviderLayout({
   }, [currentSession]);
 
   const providerId = session?.prestador ? session.id : undefined;
-  const requestPath = providerId && !inAdminPortal && (!inDriverPortal || !session?.empresa)
+  const requestPath = providerId && (companyPortal || portalHome === autonomousPortal)
     ? `${portalHome}/solicitacoes` : undefined;
   const [requestCount, setRequestCount] = useState(0);
-  const areaHome = portalLabel === "PORTAL DO MOTORISTA" ? "/motorista" : portalHome;
-  const autonomous = inDriverPortal && session?.prestador && !session.empresa;
-  const portalNav = (inDriverPortal ? driverNavItems : navItems).map(item => {
-    if (autonomous && item.key === "requests") return { ...item, to: "/motorista/solicitacoes" };
-    if (autonomous && item.key === "vehicles") return { ...item, to: "/motorista/veiculos", label: "Veículos" };
-    return item;
-  });
+  const areaHome = portalHome;
+  const portalNav = navItems ?? (portalHome === autonomousPortal ? autonomousNavItems
+    : inDriverPortal ? driverNavItems : providerNavItems);
   const section = portalNav.find(item => item.key === activeNavKey);
   const sectionPath = section?.to;
   const parentSection = sectionPath && sectionPath !== areaHome && pathname.startsWith(sectionPath + "/")
@@ -90,8 +91,8 @@ export function ProviderLayout({
   const anchorNav = inDriverPortal && activeNavKey === "overview"
     ? driverNavItems.find(item => hash && item.to === portalHome + hash)
     : undefined;
-  const badges = requestPath ? { ...navBadges, requests: requestCount } : navBadges;
-  const compactDriverBreadcrumb = activePortal === "/motorista" && !requestPath;
+  const badges = requestPath && showRequestShortcut ? { ...navBadges, requests: requestCount } : navBadges;
+  const compactDriverBreadcrumb = inDriverPortal && activeNavKey === "agenda";
 
 
   useEffect(() => {
@@ -138,18 +139,18 @@ export function ProviderLayout({
         portalHome={portalHome} displayPortalLabel={displayPortalLabel}
         items={portalNav} activeNavKey={anchorNav?.key ?? activeNavKey} activeAnchor={Boolean(anchorNav)}
         badges={badges} accountName={session?.nome} organizationName={organizationName} avatarUrl={avatarUrl}
-        inDriverPortal={inDriverPortal} organizationVerified={organizationVerified} profileLabel={profileLabel}
+        profileLabel={companyPortal && organizationVerified ? "Empresa · Verificada" : portal?.profile ?? profileLabel}
         supportHref={supportHref} showPassengerPortal={session?.passageiro} passengerPortalHref={passengerPortalHref}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <PortalTopbar
-          areaHome={areaHome} areaLabel={areaHome === "/motorista" ? "Área do motorista" : companyPortal ? "Área da empresa" : areaLabel}
+          areaHome={areaHome} areaLabel={activeNavKey === "agenda" && inDriverPortal ? "Área do motorista" : portal?.label ?? areaLabel}
           pageTitle={pageTitle} parentSection={parentSection}
           currentPath={sectionPath === pathname && sectionPath !== areaHome ? sectionPath : undefined}
           compactDriverBreadcrumb={compactDriverBreadcrumb}
           isOnline={isOnline} onOnlineChange={onOnlineChange} onlinePending={onlinePending}
-          inAdminPortal={inAdminPortal} inDriverPortal={inDriverPortal}
+          notificationsPath={inAdminPortal ? undefined : `${portalHome}/notificacoes`}
           requestPath={showRequestShortcut ? requestPath : undefined} requestCount={requestCount}
           session={session} avatarUrl={avatarUrl}
         />

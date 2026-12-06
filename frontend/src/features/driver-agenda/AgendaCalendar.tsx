@@ -1,3 +1,4 @@
+import type { AgendaPortal } from "./dates";
 import { useState } from "react";
 import { LuChevronLeft, LuChevronRight, LuLockKeyhole, LuShieldCheck } from "react-icons/lu";
 import type { AgendaEvents } from "./api";
@@ -30,6 +31,7 @@ function EventLabel({ event, day }: { event: AgendaEvent; day: string }) {
 }
 
 interface AgendaCalendarProps {
+  portal: AgendaPortal;
   month: string;
   today: string;
   agenda: AgendaEvents;
@@ -44,7 +46,7 @@ interface AgendaCalendarProps {
 }
 
 export function AgendaCalendar({
-  month, today, agenda, selectedDay, selectedBlock, onMonth, onDay, onEditBlock, removed, loading, busy,
+  portal, month, today, agenda, selectedDay, selectedBlock, onMonth, onDay, onEditBlock, removed, loading, busy,
 }: AgendaCalendarProps) {
   const [details, setDetails] = useState<{ day: string; event: AgendaEvent }>();
 
@@ -108,7 +110,7 @@ export function AgendaCalendar({
           <p className="text-xs font-semibold">Bloqueio removido.</p>
         </div>
       )}
-      {details && <AgendaEventDialog day={details.day} event={details.event}
+      {details && <AgendaEventDialog portal={portal} day={details.day} event={details.event}
         onClose={() => setDetails(undefined)} onEditBlock={onEditBlock} />}
     </section>
   );

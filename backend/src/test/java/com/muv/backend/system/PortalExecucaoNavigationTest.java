@@ -38,6 +38,7 @@ class PortalExecucaoNavigationTest extends NavegacaoExecucaoFixture {
             espera(motorista).until(ExpectedConditions.numberOfElementsToBe(By.cssSelector("#agenda li"), 4));
             assertThat(agenda.findElements(By.tagName("li"))).allSatisfy(item ->
                     assertThat(item.getText()).contains("Santos → Fortaleza"));
+            abrirLista(motorista);
             abrirFrete(motorista, 910061, "Pronto para início", "Iniciar execução");
         } finally {
             motorista.quit();
@@ -48,6 +49,7 @@ class PortalExecucaoNavigationTest extends NavegacaoExecucaoFixture {
     void abreFretesEmExecucaoEInterrompidoComPartidaPassada() {
         WebDriver motorista = entrar("atual");
         try {
+            abrirLista(motorista);
             abrirFrete(motorista, 910063, "Em execução", "Registrar ocorrência", "Registrar interrupção");
             motorista.navigate().back();
             abrirFrete(motorista, 910062, "Interrompido", "Retomar execução", "Encerrar sem conclusão");
@@ -62,6 +64,8 @@ class PortalExecucaoNavigationTest extends NavegacaoExecucaoFixture {
         try {
             var totalAtivos = By.xpath("//main//p[normalize-space()='Fretes ativos']/../following-sibling::p");
             espera(colega).until(ExpectedConditions.textToBe(totalAtivos, "0"));
+            abrirLista(colega);
+            esperarTexto(colega, "Nenhum frete ativo neste portal.");
             assertThat(colega.findElements(By.cssSelector("main a[href$='/execucao']"))).isEmpty();
 
             for (long id : new long[]{910061, 910062, 910063}) {
@@ -75,17 +79,27 @@ class PortalExecucaoNavigationTest extends NavegacaoExecucaoFixture {
         }
     }
 
+    private void abrirLista(WebDriver motorista) {
+        var seletor = By.cssSelector("nav[aria-label='Portal do Motorista'] a[href='/motorista/fretes']");
+        espera(motorista).until(ExpectedConditions.elementToBeClickable(seletor)).click();
+        espera(motorista).until(ExpectedConditions.urlToBe(base + "/motorista/fretes"));
+        espera(motorista).until(ExpectedConditions.attributeToBe(seletor, "aria-current", "page"));
+    }
+
     private void abrirFrete(WebDriver motorista, long id, String estado, String... acoes) {
         String rota = rota(id);
         var atalho = espera(motorista).until(ExpectedConditions.elementToBeClickable(
-                By.cssSelector("section[aria-labelledby='overview-execution'] a[href='" + rota + "']")));
+                By.cssSelector("main a[href='" + rota + "']")));
         assertThat(atalho.getText()).isEqualTo("Acompanhar execução");
         atalho.click();
         espera(motorista).until(ExpectedConditions.urlToBe(base + rota));
-        esperarTexto(motorista, "FR-" + id + " · " + estado);
+        var contexto = espera(motorista).until(ExpectedConditions.visibilityOfElementLocated(
+                By.cssSelector("main section[aria-label='Contexto do frete']")));
+        assertThat(contexto.findElement(By.tagName("h2")).getText()).isEqualTo("Frete nº " + id);
+        assertThat(contexto.findElement(By.cssSelector("header > span")).getText()).isEqualTo(estado);
         for (String acao : acoes) {
             espera(motorista).until(ExpectedConditions.elementToBeClickable(
-                    By.xpath("//main//button[normalize-space()='" + acao + "']")));
+                    By.cssSelector("main button[aria-label='" + acao + "']")));
         }
     }
 

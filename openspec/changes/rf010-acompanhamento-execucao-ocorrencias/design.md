@@ -2,6 +2,8 @@
 
 ## Context
 
+O desenho original e sua trilha histórica estão registrados abaixo. O plano aprovado desta rodada consta em [Revisão aprovada P01 a P06](#revisão-aprovada-p01-a-p06).
+
 Veja `proposal.md` para a motivação e `specs/acompanhamento-execucao-ocorrencias/spec.md` para os comportamentos verificáveis. A branch implementa a consulta, o início, a ocorrência sem interrupção, a interrupção, a retomada e o encerramento sem conclusão.
 
 Fontes consultadas e seu uso:
@@ -168,3 +170,61 @@ O registro inclui decisões locais implementadas e alinhamentos ainda pendentes.
 | P5 | Alinhar o contrato compartilhado de `historico_execucao_frete` para estados anterior/resultante, referência à interrupção e identidade da confirmação. Josué mantém consulta geral, filtros e apresentação. O RF010 já permite ler legados sem evento de abertura e bloqueia comandos sem referência de ciclo verificável. | Gustavo e Walison para escrita do RF010, com Josué (RF014) para compatibilidade e mudanças compartilhadas | Auditoria de transições, recuperação do resultado de reenvio, formulários antigos e leitura dos eventos pelo histórico existente. | Em parte. A lógica de domínio e os formulários podem avançar. Os recibos das cinco ações usam tabelas próprias e o RF014 conserva a leitura atual. Mudanças compartilhadas e tratamento adicional de legados ainda exigem alinhamento. |
 | P6 | Resolvida. A dupla indicou três JPEGs como referências aprovadas de desktop. Os originais estão em [evidencias/referencias/](evidencias/referencias/). | Gustavo e Walison | Registro/interrupção, retomada e encerramento. | Comparação por título e diferenças por tela no [relatório](implementation-report.md#comparação-com-os-três-jpegs-aprovados). A largura de 390 px verifica responsividade. |
 | P7 | Acompanhar RF002/RF009 para associar a conta do autônomo ao motorista próprio e liberar a designação. A implementação atual de RF009 rejeita a designação do autônomo antes de `PRONTO_INICIO`. Não criar vínculo artificial nem liberar o início pelo papel de prestador. | Responsáveis de RF002/RF009, com Gustavo e Walison no aceite do RF010 | Autônomo contratado em `AGUARDANDO_DESIGNACAO` que tenta designar recursos e iniciar. Sem designação, não alcança as quatro ações pelo fluxo normal. | Sim. Validar o fluxo com fretes cuja designação já é suportada. Manter o aceite do autônomo pendente até concluir a dependência. |
+
+## Revisão aprovada P01 a P06
+
+As seções anteriores descrevem o desenho e o registro de decisões da implementação original. Esta seção define o plano que prevalece para P01 a P06. P1 a P7 preservam seus identificadores e sua trilha histórica. A aprovação desta rodada cobre documentos. A execução do plano, inclusive backend, requer autorização posterior.
+
+### Domínio, API e componentes
+
+| Ação | Origem | Resultado | Conta autorizada |
+| --- | --- | --- | --- |
+| Início | `PRONTO_INICIO` | `EM_EXECUCAO` | Motorista vigente |
+| Ocorrência | `EM_EXECUCAO` | `EM_EXECUCAO` | Prestador responsável ou motorista vigente |
+| Ocorrência | `INTERROMPIDO` | `INTERROMPIDO` | Prestador responsável ou motorista vigente |
+| Interrupção | `EM_EXECUCAO` | `INTERROMPIDO` | Prestador responsável ou motorista vigente |
+| Retomada | `INTERROMPIDO` | `EM_EXECUCAO` | Prestador responsável ou motorista vigente |
+| Encerramento sem conclusão | `INTERROMPIDO` | `ENCERRADO_SEM_CONCLUSAO` | Prestador responsável ou motorista vigente |
+
+P01 e P05 afetam `RegrasExecucao.java`, `ExecucaoFreteService.java`, `TransicaoFreteService.java` e `ExecucaoFreteRepository.java`. A transição legítima depende da ação e do estado vigente. Ocorrência acrescenta evento sem atualizar o estado ou a designação. A seleção de referência continua considerando transições de ciclo, excluindo ocorrências. Início e retomada exigem recursos elegíveis e ausência de pendência aplicável conforme P02.
+
+Manter o GET e as rotas POST de `ExecucaoFreteController.java`, a sessão e o CSRF. Em `POST /ocorrencias`, manter `cicloExecucaoId` para `EM_EXECUCAO` e usar o campo já existente `interrupcaoId` para `INTERROMPIDO`. Validar a referência esperada e sua exclusividade para a nova operação. Manter `chaveOperacao`, `estadoEsperado`, `revisaoDesignacao`, descrição, data, horário e local opcional. O GET já transporta estado, revisão, referências, ações e horários. Ajustar a composição das ações elegíveis e o cliente `frontend/src/features/execucao/api.ts`. Manter o resultado de confirmação com evento, autor e estados e o conflito HTTP 409 para contexto incompatível. A rota de conclusão continua sob RF012.
+
+### Pendência de acordo e fronteira transacional
+
+O contrato comunicado pelo solicitante em 5 de dezembro de 2026 fixa a aplicabilidade. `DesignacaoRepository.temAcordoPendenteAplicavel` consulta a existência de uma solicitação `PENDENTE` do próprio frete com `revisao_origem` igual à revisão atual. A leitura vale em `PRONTO_INICIO` e `INTERROMPIDO`. A compatibilidade dos recursos propostos fica fora do predicado. Revisões obsoletas, acordos resolvidos e a ausência de acordo deixam de bloquear a execução. O esquema vigente, inclusive o índice de pendência por frete, é suficiente.
+
+O GET autorizado utiliza a mesma leitura de RF009 no snapshot `REPEATABLE_READ`, sinaliza `acordoPendenteAplicavel` e omite as duas ações afetadas da lista de elegibilidade. O frontend usa o sinal para exibir o motivo. O POST obtém o bloqueio da linha de frete, revalida autorização e recupera o recibo quando cabível. Para um comando novo de início ou retomada, a leitura ocorre sob esse bloqueio em `READ_COMMITTED`, antes da validação de contexto e recursos e de qualquer gravação. Uma pendência aplicável causa 409 com orientação contextual. O fluxo de formulário desatualizado usa o mecanismo existente de recarregamento.
+
+RF009 já bloqueia o frete na abertura, e bloqueia o acordo e o frete na resposta. RF010 só lê o acordo por MVCC, portanto não adiciona bloqueio de linha no acordo nem inverte a ordem de aquisição. Se o RF009 concluir o aceite antes da tentativa, a revisão antiga fica inválida. A rejeição conserva a revisão, permitindo nova confirmação quando as demais condições se mantêm. O RF011 continua compartilhando o bloqueio do frete.
+
+### Recibo e evolução incremental
+
+A V14 original guarda a referência ao ciclo e limita os estados do recibo a `EM_EXECUCAO`. Planejar migração Flyway posterior e aditiva que permita referência à interrupção na mesma estrutura de recibos, com integridade da referência e estados iguais em cada par. Para `EM_EXECUCAO`, a referência continua sendo o ciclo de abertura. Para `INTERROMPIDO`, é a interrupção vigente do mesmo frete. Preservar os registros anteriores, as FKs, o ID de evento e a chave composta por frete e operação. A leitura e a comparação do recibo devem reconhecer o estado e o tipo de referência originais. A validação de dados novos não pode inviabilizar reenvios dos formatos já aceitos.
+
+Não modificar V11 a V16. Conferir a sequência Flyway e as mudanças concorrentes na etapa autorizada antes de escolher a versão. Validar atualização com recibos antigos e novos no PostgreSQL. Não preencher referências ausentes por inferência. Registros legados sem referência verificável continuam consultáveis, e comandos dependentes permanecem indisponíveis.
+
+Manter autoria, estado, evento, recibo e efeitos da integração vigente na mesma fronteira transacional. Serializar ocorrência, retomada e encerramento pelo bloqueio do frete. A ocorrência que chega antes de um desfecho não resolve a interrupção. O desfecho que chega primeiro invalida uma nova confirmação ligada à interrupção resolvida. A chave e o contexto distinguem reenvio de uma confirmação antiga ainda não processada.
+
+### Interface, horários e pontos de entrada
+
+P03 e P04 afetam `AcompanhamentoExecucaoPage.tsx` e a apresentação dos formulários existentes em `FormularioExecucao.tsx` e `TransicaoFormulario.tsx`. Reusar o layout por perfil e os dados autorizados do GET. Exibir tipo, conta autora, horário de registro UTC e horário civil informado quando disponíveis, em campos ou rótulos distintos. Mostrar a auditoria de início mesmo sem horário informado. A ordenação operacional conserva ID decrescente, que independe da data digitada. Usar lista semântica e elementos de tempo, foco legível e controles acessíveis pelo teclado. Permitir quebra de textos e empilhamento em tela estreita. Exibir efeito da ocorrência interrompida antes de confirmar e preservar retorno sem escrita.
+
+P06 atualiza a leitura da base `838f8d4`. `PortalOverview.tsx` oferece o atalho do motorista e `HistoryDetails.tsx` e `HistoryList.tsx` oferecem o do prestador. `Router.tsx` já registra a rota direta `/fretes/:freteId/execucao` e as rotas equivalentes por perfil. Esses arquivos são pontos de regressão. O RF009 já resolve motorista próprio com habilitação elegível. A cobertura de designação e início com habilitação preparada foi complementada no Incremento D com jornadas iniciadas pelo cadastro e pela habilitação profissional via API oficial. O aceite de R9.D segue em aberto pelos achados de RF014.
+
+### Integrações, riscos e reversão
+
+Em `838f8d4`, o RF013 já recebe avisos das cinco ações para cliente e prestador responsável no caminho da nova confirmação. P10 mantém política e projeção geral fora da entrega. O registro P4 anterior continua relevante para mudanças futuras, incluindo destinatários, relevância e correlação com evento. P5 anterior continua pendente para contrato de histórico compartilhado e metadados. A revisão estática de `JdbcFreightHistoryQueryRepository.java` e `FreightHistoryService.java` levantou a hipótese de exposição. O Incremento D confirmou o achado em ambiente isolado. O encaminhamento foi preparado para o responsável pelo RF014 e entregue ao solicitante para repasse. P1 anterior continua pendente sobre apresentação do papel histórico.
+
+Os riscos principais são recibo incompatível com dados existentes, pendência interpretada com uma regra divergente do RF009, bloqueios em ordem concorrente, referência de formulário antiga e exposição de campos operacionais. Verificar o contrato antes de implementar o bloqueio, rodar atualização de esquema e testes de concorrência em PostgreSQL isolado, e comparar permissões do GET, POST e tela. Proteger rotas de origem e preservar a leitura de legados.
+
+Em reversão, retirar a oferta das novas operações antes de alterar o caminho de escrita. Preservar todos os eventos e recibos já registrados e manter sua leitura e reenvio autorizado. Verificar compatibilidade antes de reimplantar uma versão anterior, pois ela não entende a nova referência. Caso seja necessário ajustar o esquema, usar migração compensatória que conserve os dados. P07, P08, P09, P10 e P11 seguem com o status da [proposta](proposal.md#decisões-humanas-desta-revisão).
+
+
+## Correção 01 — Horário automático do RF010
+
+Esta seção substitui, para novos registros, as descrições anteriores de campos obrigatórios de data e hora, incluindo os contratos e as referências visuais históricas.
+
+A aprovação substitui o preenchimento de data e hora nas novas confirmações do RF010. Preserva P03 para o histórico. O instante em `historico_execucao_frete.data_hora` continua vindo do relógio do PostgreSQL, em UTC, dentro da transação da confirmação. A consulta mantém o formato brasileiro com indicação UTC para auditoria e exibe horários civis históricos sem conversão, quando disponíveis.
+
+A V30 permite ausência de `data_hora_informada` nos quatro recibos operacionais do RF010 que exigiam esse campo. Preserva os valores anteriores, os vínculos e as chaves. Novos formulários omitem `data` e `horario`. Para compatibilidade, o POST aceita o par legado válido, sem usá-lo como horário de novas operações. Recibos anteriores com horário civil continuam exigindo correspondência com o par original no replay. Para recibos novos, o relógio do cliente fica fora da comparação e o replay retorna o evento original. A conclusão do RF012 e suas projeções permanecem sob aprovação própria.

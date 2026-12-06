@@ -147,7 +147,9 @@ export function ConclusaoFormulario({ dados, onVoltar, onConcluido }: {
               <li>Motorista: {recursos.motorista}</li>
               <li>Veículo: {recursos.veiculo} · {recursos.placa}</li>
             </>}
-            <li>Valor acordado: {moeda.format(resumo.valor)}</li>
+            {dados.prestadorResponsavel && resumo.valor != null && (
+              <li>Valor contratado: {moeda.format(resumo.valor)}</li>
+            )}
           </ul>
           {!encomenda && resumo.ida && <section className="rounded-lg bg-[#f5f7f8] p-3 text-sm">
             <h3 className="mb-1 font-semibold">Datas contratadas</h3>

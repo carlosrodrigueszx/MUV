@@ -106,6 +106,10 @@ public class ExecucaoFreteRepository {
     }
 
     Optional<Long> referenciaVigente(long freteId, Acao acao) {
+        return referenciaVigente(freteId, acao.usaCicloExecucao("EM_EXECUCAO"));
+    }
+
+    Optional<Long> referenciaVigente(long freteId, boolean usaCiclo) {
         return db.sql("""
                 SELECT id FROM (
                     SELECT id, tipo_evento
@@ -117,7 +121,7 @@ public class ExecucaoFreteRepository {
                 WHERE (tipo_evento IN ('INICIO', 'RETOMADA') AND :emExecucao)
                    OR (tipo_evento = 'INTERRUPCAO' AND NOT :emExecucao)
                 """)
-                .param("id", freteId).param("emExecucao", acao.usaCicloExecucao())
+                .param("id", freteId).param("emExecucao", usaCiclo)
                 .query(Long.class).optional();
     }
 
@@ -130,7 +134,7 @@ public class ExecucaoFreteRepository {
                 SELECT e.tipo_evento, r.evento_id, e.usuario_autor_id, CASE WHEN e.tipo_evento = 'OCORRENCIA' THEN e.descricao ELSE e.justificativa END AS texto, r.referencia_id,
                        r.revisao_designacao, r.estado_anterior, r.estado_resultante, r.data_hora_informada, r.situacao_encomenda, r.local_ocorrencia
                 FROM (
-                    SELECT frete_id, evento_id, ciclo_execucao_id AS referencia_id, revisao_designacao,
+                    SELECT frete_id, evento_id, COALESCE(ciclo_execucao_id, interrupcao_id) AS referencia_id, revisao_designacao,
                            estado_anterior, estado_resultante, data_hora_informada, CAST(NULL AS text) AS situacao_encomenda, local_ocorrencia
                     FROM rf010_recibo_ocorrencia WHERE frete_id = :freteId AND chave_operacao = :chave
                     UNION ALL
@@ -216,7 +220,7 @@ public class ExecucaoFreteRepository {
     }
 
     void gravarRecibo(long freteId, Acao acao, UUID chave, long eventoId, Contexto contexto,
-                      Long referencia, LocalDateTime dataHoraInformada, String situacaoEncomenda, String localOcorrencia) {
+                      Long referencia, String situacaoEncomenda, String localOcorrencia) {
         if (acao == Acao.INICIO) {
             db.sql("""
                     INSERT INTO rf010_recibo_inicio
@@ -224,7 +228,7 @@ public class ExecucaoFreteRepository {
                     VALUES (:frete, :chave, :evento, :revisao, :anterior, :resultante)
                     """).param("frete", freteId).param("chave", chave).param("evento", eventoId)
                     .param("revisao", contexto.revisaoDesignacao()).param("anterior", contexto.estado())
-                    .param("resultante", acao.estadoResultante()).update();
+                    .param("resultante", acao.estadoResultante(contexto.estado())).update();
             return;
         }
         String tabela = switch (acao) {
@@ -234,21 +238,20 @@ public class ExecucaoFreteRepository {
             case ENCERRAMENTO_SEM_CONCLUSAO -> "rf010_recibo_encerramento";
             default -> throw new IllegalArgumentException("Ação sem recibo disponível.");
         };
-        String colunaReferencia = acao.usaCicloExecucao() ? "ciclo_execucao_id" : "interrupcao_id";
+        String colunaReferencia = acao.usaCicloExecucao(contexto.estado()) ? "ciclo_execucao_id" : "interrupcao_id";
         boolean encerramento = acao == Acao.ENCERRAMENTO_SEM_CONCLUSAO;
         var insert = db.sql("""
                 INSERT INTO %s
                     (frete_id, chave_operacao, evento_id, %s, revisao_designacao,
-                     estado_anterior, estado_resultante, data_hora_informada%s)
-                VALUES (:freteId, :chave, :eventoId, :referencia, :revisao, :anterior, :resultante, :dataHora%s)
-                """.formatted(tabela, colunaReferencia, encerramento ? ", situacao_encomenda" : acao.usaCicloExecucao() ? ", local_ocorrencia" : "",
-                              encerramento ? ", :situacao" : acao.usaCicloExecucao() ? ", :local" : ""))
+                     estado_anterior, estado_resultante%s)
+                VALUES (:freteId, :chave, :eventoId, :referencia, :revisao, :anterior, :resultante%s)
+                """.formatted(tabela, colunaReferencia, encerramento ? ", situacao_encomenda" : acao.aceitaLocal() ? ", local_ocorrencia" : "",
+                              encerramento ? ", :situacao" : acao.aceitaLocal() ? ", :local" : ""))
                 .param("freteId", freteId).param("chave", chave).param("eventoId", eventoId)
                 .param("referencia", referencia).param("revisao", contexto.revisaoDesignacao())
-                .param("anterior", contexto.estado()).param("resultante", acao.estadoResultante())
-                .param("dataHora", dataHoraInformada);
+                .param("anterior", contexto.estado()).param("resultante", acao.estadoResultante(contexto.estado()));
         if (encerramento) insert = insert.param("situacao", situacaoEncomenda, java.sql.Types.VARCHAR);
-        if (acao.usaCicloExecucao()) insert = insert.param("local", localOcorrencia, java.sql.Types.VARCHAR);
+        if (acao.aceitaLocal()) insert = insert.param("local", localOcorrencia, java.sql.Types.VARCHAR);
         insert.update();
     }
 }

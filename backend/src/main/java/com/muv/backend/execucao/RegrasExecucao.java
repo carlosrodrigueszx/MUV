@@ -1,7 +1,5 @@
 package com.muv.backend.execucao;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -27,12 +25,25 @@ public final class RegrasExecucao {
             this.estadoResultante = estadoResultante;
         }
 
-        boolean usaCicloExecucao() {
+        boolean usaCicloExecucao(String estadoOrigem) {
+            return this == INTERRUPCAO || this == CONCLUSAO
+                    || (this == OCORRENCIA && !"INTERROMPIDO".equals(estadoOrigem));
+        }
+
+        boolean aceitaLocal() {
             return this == OCORRENCIA || this == INTERRUPCAO;
         }
 
-        public String estadoResultante() {
-            return estadoResultante;
+        boolean exigeRecursosElegiveis() {
+            return this == INICIO || this == RETOMADA;
+        }
+
+        boolean bloqueadaPorAcordo(boolean acordoPendenteAplicavel) {
+            return acordoPendenteAplicavel && exigeRecursosElegiveis();
+        }
+
+        public String estadoResultante(String estadoOrigem) {
+            return this == OCORRENCIA ? estadoOrigem : estadoResultante;
         }
     }
 
@@ -55,14 +66,17 @@ public final class RegrasExecucao {
         private Long referenciaPara(Acao acao) {
             return switch (acao) {
                 case INICIO -> null;
-                case OCORRENCIA, INTERRUPCAO, CONCLUSAO -> cicloExecucaoId;
+                case OCORRENCIA -> acao.usaCicloExecucao(estado) ? cicloExecucaoId : interrupcaoId;
+                case INTERRUPCAO, CONCLUSAO -> cicloExecucaoId;
                 case RETOMADA, ENCERRAMENTO_SEM_CONCLUSAO -> interrupcaoId;
             };
         }
     }
 
-    public static List<Acao> acoesElegiveis(Vinculos vinculos, Contexto vigente, boolean recursosValidos) {
+    public static List<Acao> acoesElegiveis(
+            Vinculos vinculos, Contexto vigente, boolean recursosValidos, boolean acordoPendenteAplicavel) {
         return Arrays.stream(Acao.values())
+                .filter(acao -> !acao.bloqueadaPorAcordo(acordoPendenteAplicavel))
                 .filter(acao -> novaConfirmacaoElegivel(acao, vinculos, vigente, vigente, recursosValidos))
                 .toList();
     }
@@ -70,12 +84,13 @@ public final class RegrasExecucao {
     public static boolean novaConfirmacaoElegivel(
             Acao acao, Vinculos vinculos, Contexto vigente, Contexto informado, boolean recursosValidos) {
         if (!vinculos.podeConfirmar(acao)
-                || !acao.estadoAnterior.equals(vigente.estado())
+                || (!acao.estadoAnterior.equals(vigente.estado())
+                    && !(acao == Acao.OCORRENCIA && "INTERROMPIDO".equals(vigente.estado())))
                 || !vigente.estado().equals(informado.estado())
                 || vigente.revisaoDesignacao() != informado.revisaoDesignacao()) {
             return false;
         }
-        if ((acao == Acao.INICIO || acao == Acao.RETOMADA) && !recursosValidos) {
+        if (acao.exigeRecursosElegiveis() && !recursosValidos) {
             return false;
         }
         Long referencia = vigente.referenciaPara(acao);
@@ -84,9 +99,9 @@ public final class RegrasExecucao {
     }
 
     public static boolean dadosValidos(
-            Acao acao, String texto, LocalDate data, LocalTime horario, boolean confirmou) {
+            Acao acao, String texto, boolean confirmou) {
         if (acao == Acao.INICIO) return true;
-        if (data == null || horario == null || texto == null
+        if (texto == null
                 || ESPACOS.matcher(texto).matches()) {
             return false;
         }

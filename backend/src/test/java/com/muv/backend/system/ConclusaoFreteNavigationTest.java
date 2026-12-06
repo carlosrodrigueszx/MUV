@@ -38,6 +38,9 @@ class ConclusaoFreteNavigationTest extends NavegacaoExecucaoFixture {
             motorista.manage().window().setSize(new Dimension(390, 900));
             motorista.get(base + "/fretes/910063/execucao");
             clicar(motorista, "Registrar conclusão");
+            verificarFormularioSemValor(motorista);
+            assertThat(motorista.findElement(By.name("nomeRecebedor")).getDomAttribute("required")).isNotNull();
+            assertThat(motorista.findElement(By.name("identificacaoRecebedor")).getDomAttribute("required")).isNotNull();
             js(motorista).executeScript("""
                     document.querySelector('[name=data]').value = arguments[0];
                     document.querySelector('[name=horario]').value = '10:30';
@@ -49,6 +52,7 @@ class ConclusaoFreteNavigationTest extends NavegacaoExecucaoFixture {
             clicar(motorista, "Confirmar conclusão da entrega");
             esperarTexto(motorista, "Conclusão registrada.");
             motorista.navigate().refresh();
+            abrirRegistros(motorista);
             esperarTexto(motorista, "Frete concluído");
         } finally {
             motorista.quit();
@@ -77,7 +81,11 @@ class ConclusaoFreteNavigationTest extends NavegacaoExecucaoFixture {
             clicar(motorista, "Iniciar execução");
             clicar(motorista, "Confirmar início");
             esperarTexto(motorista, "Em execução");
+            abrirExecucao(motorista);
             clicar(motorista, "Registrar conclusão");
+            verificarFormularioSemValor(motorista);
+            assertThat(motorista.findElements(By.name("nomeRecebedor"))).isEmpty();
+            assertThat(motorista.findElements(By.name("identificacaoRecebedor"))).isEmpty();
             clicar(motorista, "Registrar conclusão do frete");
             assertThat(js(motorista).executeScript("return document.activeElement.name")).isEqualTo("data");
             js(motorista).executeScript("""
@@ -88,11 +96,50 @@ class ConclusaoFreteNavigationTest extends NavegacaoExecucaoFixture {
             motorista.findElement(By.name("confirmou")).click();
             clicar(motorista, "Registrar conclusão do frete");
             esperarTexto(motorista, "Conclusão registrada.");
+            abrirRegistros(motorista);
             esperarTexto(motorista, "Grupo desembarcou no destino.");
         } finally {
             motorista.quit();
         }
         assertThat(db.sql("SELECT status FROM frete WHERE id = 910061").query(String.class).single())
                 .isEqualTo("CONCLUIDO");
+    }
+
+    @Test
+    void autonomoResponsavelVisualizaValorNaConclusao() {
+        db.sql("""
+                INSERT INTO motorista(id,nome,telefone,cnh,categoria_cnh,usuario_id)
+                VALUES (910014,'Autônomo Teste','85910000007','91000000014','D',910007)
+                """).update();
+        db.sql("""
+                INSERT INTO vinculo_motorista(prestador_id,motorista_id,status_verificacao)
+                VALUES (910007,910014,'VERIFICADO')
+                """).update();
+        db.sql("""
+                UPDATE frete SET status='EM_EXECUCAO', motorista_atual_id=910014,
+                    veiculo_atual_id=910023, revisao_designacao=1 WHERE id=910064
+                """).update();
+        db.sql("""
+                INSERT INTO historico_execucao_frete
+                    (id,frete_id,usuario_autor_id,tipo_evento,motorista_id,veiculo_id,data_hora)
+                VALUES (910099,910064,910007,'INICIO',910014,910023,'2026-11-23 08:00')
+                """).update();
+        WebDriver autonomo = entrar("autonomo");
+        try {
+            autonomo.get(base + "/prestador/autonomo/fretes/910064/execucao");
+            clicar(autonomo, "Registrar conclusão");
+            esperarTexto(autonomo, "Valor contratado");
+            assertThat(autonomo.findElement(By.tagName("main")).getText()).contains("100,00").doesNotContain("NaN");
+        } finally {
+            autonomo.quit();
+        }
+    }
+
+    private void verificarFormularioSemValor(WebDriver motorista) {
+        assertThat(motorista.findElement(By.tagName("main")).getText()).doesNotContain("Valor contratado", "NaN");
+        for (String campo : new String[]{"data", "horario", "confirmou"}) {
+            assertThat(motorista.findElement(By.name(campo)).getDomAttribute("required")).isNotNull();
+        }
+        assertThat(motorista.findElement(By.name("observacoes")).getDomAttribute("required")).isNull();
     }
 }
