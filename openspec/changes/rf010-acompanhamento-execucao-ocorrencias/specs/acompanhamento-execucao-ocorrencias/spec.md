@@ -87,6 +87,28 @@ O servidor SHALL incluir `resumo.valor` exclusivamente para o prestador respons�
 - **THEN** somente a resposta do frete sob sua responsabilidade contém `resumo.valor`
 - **AND** a resposta do frete em que atua como motorista mantém o contexto operacional autorizado.
 
+### Requirement: Acompanhar o frete contratado no portal do cliente
+
+O portal do cliente SHALL separar Planejar frete, Propostas, Meus fretes e Histórico no menu. Meus fretes MUST listar apenas os serviços ativos da conta autenticada. Histórico SHALL manter a apresentação e as consultas do RF014. O acompanhamento individual MUST usar a rota existente da contratação, com abas Acompanhamento, Detalhes e Registros e sem ações operacionais dos perfis profissionais.
+
+#### Scenario: Acompanhar um frete ativo e consultar suas informações
+
+- **GIVEN** um cliente autenticado com um frete próprio em `AGUARDANDO_DESIGNACAO`, `PRONTO_INICIO`, `EM_EXECUCAO` ou `INTERROMPIDO`
+- **WHEN** o cliente abre Meus fretes e seleciona Acompanhar frete
+- **THEN** o sistema apresenta situação, prestador e recursos disponíveis, dados contratados e registros daquele frete
+- **AND** mantém o cancelamento pré-execução quando elegível e a consulta da conclusão pelo fluxo existente.
+
+#### Scenario: Atualizar o acompanhamento sem trocar a aba
+
+- **WHEN** passam 30 segundos com a página visível ou o cliente retorna à página
+- **THEN** o sistema renova os dados sem empilhar consultas ou trocar a aba
+- **AND** o frete que atingir estado final sai da listagem de ativos.
+
+#### Scenario: Perder o acesso durante a consulta
+
+- **WHEN** o servidor recusa a consulta por falta de sessão, autorização ou acesso ao frete
+- **THEN** o sistema retira os dados protegidos apresentados anteriormente.
+
 ### Requirement: Registrar o início somente após designação válida
 
 O sistema SHALL permitir ao motorista atualmente designado iniciar um frete em `PRONTO_INICIO` com motorista e veículo devidamente designados e elegíveis conforme RF009 e sem alteração de acordo pendente aplicável. A confirmação MUST mudar a situação para `EM_EXECUCAO` e acrescentar um evento `INICIO` com autor, data, horário e estados anterior e resultante.
