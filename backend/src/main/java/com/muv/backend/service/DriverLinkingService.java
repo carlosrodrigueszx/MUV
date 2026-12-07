@@ -1,14 +1,17 @@
 package com.muv.backend.service;
 
 import com.muv.backend.dto.MotoristaVinculacaoPerfilResponse;
+import com.muv.backend.dto.MotoristaEdicaoRequest;
 import com.muv.backend.model.*;
 import com.muv.backend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;
 
@@ -50,7 +53,41 @@ public class DriverLinkingService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Prestador não encontrado."));
         if (motoristaRepository.existsByCnh(dados.cnh()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "CNH já cadastrada. Busque o motorista para vinculá-lo.");
-        return salvarVinculo(prestador, driverAccounts.cadastrar(dados));
+        Motorista motorista = driverAccounts.cadastrar(dados);
+        motorista.setCadastradoPorEmpresaId(prestadorId);
+        return salvarVinculo(prestador, motorista);
+    }
+
+    @Transactional
+    public VinculoMotorista editarMotorista(Long prestadorId, Long motoristaId, MotoristaEdicaoRequest dados) {
+        var vinculo = buscarVinculoParaAlterar(prestadorId, motoristaId);
+        if (!vinculo.permiteEdicaoCadastro()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Somente a empresa identificada como responsável pelo cadastro pode editar o motorista.");
+        }
+        driverAccounts.atualizarCadastro(vinculo.getMotorista(), dados);
+        return vinculo;
+    }
+
+    @Transactional
+    public void removerVinculo(Long prestadorId, Long motoristaId) {
+        var vinculo = buscarVinculoParaAlterar(prestadorId, motoristaId);
+        try {
+            vinculoMotoristaRepository.delete(vinculo);
+            vinculoMotoristaRepository.flush();
+        } catch (DataIntegrityViolationException error) {
+            if (error.getMostSpecificCause() instanceof SQLException sql && "23503".equals(sql.getSQLState())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Este motorista está associado como motorista atual de um frete da organização. O vínculo precisa ser preservado.");
+            }
+            throw error;
+        }
+    }
+
+    private VinculoMotorista buscarVinculoParaAlterar(Long prestadorId, Long motoristaId) {
+        return vinculoMotoristaRepository.buscarParaAlterar(prestadorId, motoristaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Vínculo não encontrado entre o prestador e o motorista."));
     }
 
     @Transactional

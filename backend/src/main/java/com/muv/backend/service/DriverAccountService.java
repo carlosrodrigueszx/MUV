@@ -2,6 +2,7 @@ package com.muv.backend.service;
 
 import com.muv.backend.dto.MotoristaCadastroRequest;
 import com.muv.backend.dto.MotoristaConsultaResponse;
+import com.muv.backend.dto.MotoristaEdicaoRequest;
 import com.muv.backend.model.*;
 import com.muv.backend.repository.*;
 import com.muv.backend.security.DriverPersonalData;
@@ -38,11 +39,8 @@ public class DriverAccountService {
     public Motorista cadastrar(MotoristaCadastroRequest data) {
         if (!data.senha().equals(data.confirmarSenha())) throw invalid("As senhas não coincidem.");
         if (data.senha().getBytes(StandardCharsets.UTF_8).length > 72) throw invalid("A senha é muito longa. Utilize uma senha menor.");
-        String cpf = data.cpf().replaceAll("[^0-9]", "");
-        if (!AuthService.isValidCpf(cpf)) throw invalid("Informe um CPF válido.");
-        if (!data.telefone().matches(MotoristaCadastroRequest.TELEFONE_BRASILEIRO))
-            throw invalid("Informe um telefone brasileiro com DDD.");
-        String phone = data.telefone().replaceAll("[^0-9]", "");
+        String cpf = normalizarCpf(data.cpf());
+        String phone = normalizarTelefone(data.telefone());
         String email = AuthService.normalizeEmail(data.email());
         String index = privacy.cpfIndex(cpf);
         if (accounts.findAccount(email).isPresent())
@@ -60,6 +58,33 @@ public class DriverAccountService {
         return drivers.save(driver);
     }
 
+    @Transactional
+    public void atualizarCadastro(Motorista driver, MotoristaEdicaoRequest data) {
+        String cpf = normalizarCpf(data.cpf());
+        String telefone = normalizarTelefone(data.telefone());
+        String nome = data.nome().trim();
+        setPhoto(driver, data.foto());
+        driver.setNome(nome);
+        driver.setTelefone(telefone);
+        driver.setCnh(data.cnh());
+        driver.setCategoriaCnh(data.categoriaCnh());
+        driver.setCpfIndice(privacy.cpfIndex(cpf));
+        driver.setDadosCifrados(privacy.encrypt(cpf + "\n" + data.nascimento() + "\n" + data.genero().trim(), driver.getUsuarioId()));
+        accounts.updateNameAndPhone(driver.getUsuarioId(), nome, telefone);
+    }
+
+    private static String normalizarCpf(String valor) {
+        String cpf = valor.replaceAll("[^0-9]", "");
+        if (!AuthService.isValidCpf(cpf)) throw invalid("Informe um CPF válido.");
+        return cpf;
+    }
+
+    private static String normalizarTelefone(String valor) {
+        if (!valor.matches(MotoristaCadastroRequest.TELEFONE_BRASILEIRO))
+            throw invalid("Informe um telefone brasileiro com DDD.");
+        return valor.replaceAll("[^0-9]", "");
+    }
+
     public Motorista buscar(String identifier) {
         String value = identifier.trim();
         if (value.contains("@")) return drivers.findByAccountEmail(AuthService.normalizeEmail(value))
@@ -72,11 +97,11 @@ public class DriverAccountService {
                 .orElseThrow(DriverAccountService::notFound);
     }
 
-    public MotoristaConsultaResponse resposta(Motorista m) { return resposta(m, null, null); }
+    public MotoristaConsultaResponse resposta(Motorista m) { return resposta(m, null, null, false); }
     public MotoristaConsultaResponse resposta(VinculoMotorista v) {
-        return resposta(v.getMotorista(), v.getStatusVerificacao(), v.getDataVerificacao());
+        return resposta(v.getMotorista(), v.getStatusVerificacao(), v.getDataVerificacao(), v.permiteEdicaoCadastro());
     }
-    private MotoristaConsultaResponse resposta(Motorista m, String status, java.time.LocalDateTime date) {
+    private MotoristaConsultaResponse resposta(Motorista m, String status, java.time.LocalDateTime date, boolean editavel) {
         String cpf = null, birth = null, gender = null, email = null;
         if (m.getDadosCifrados() != null) {
             String[] data = privacy.decrypt(m.getDadosCifrados(), m.getUsuarioId()).split("\n", 3);
@@ -86,7 +111,7 @@ public class DriverAccountService {
                 .orElseThrow(() -> new IllegalStateException("Conta do motorista não encontrada.")).getEmail();
         String avatar = m.getFoto() == null ? null : "data:" + m.getFotoTipo() + ";base64," + Base64.getEncoder().encodeToString(m.getFoto());
         return new MotoristaConsultaResponse(m.getId(), m.getNome(), m.getTelefone(), m.getCnh(),
-                m.getCategoriaCnh(), status, date, cpf, birth, gender, email, avatar);
+                m.getCategoriaCnh(), status, date, cpf, birth, gender, email, avatar, editavel);
     }
 
     private static void setPhoto(Motorista driver, String photo) {

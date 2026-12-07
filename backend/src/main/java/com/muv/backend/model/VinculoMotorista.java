@@ -32,4 +32,9 @@ public class VinculoMotorista {
 
     @Column(name = "criado_em", insertable = false, updatable = false)
     private LocalDateTime criadoEm;
+
+    public boolean permiteEdicaoCadastro() {
+        var empresa = motorista.getCadastradoPorEmpresaId();
+        return empresa != null && empresa.equals(id.getPrestadorId());
+    }
 }

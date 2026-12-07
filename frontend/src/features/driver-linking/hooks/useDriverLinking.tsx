@@ -4,6 +4,7 @@ import type { DriverLinkingApi } from "../api/driverLinkingApi";
 import type {
   AccountSearchStatus,
   DriverAccount,
+  EditDriverPayload,
   NewDriverPayload,
   OrganizationDriver,
   ProviderProfile,
@@ -137,6 +138,16 @@ export function useDriverLinking(api: DriverLinkingApi) {
     await reloadDrivers(teamQuery.trim() || undefined);
   }, [api, reloadDrivers, teamQuery]);
 
+  const updateDriver = useCallback(async (id: string, payload: EditDriverPayload) => {
+    await api.updateDriver(id, payload);
+    await reloadDrivers(teamQuery.trim() || undefined);
+  }, [api, reloadDrivers, teamQuery]);
+
+  const removeDriver = useCallback(async (id: string) => {
+    await api.removeDriver(id);
+    await reloadDrivers(teamQuery.trim() || undefined);
+  }, [api, reloadDrivers, teamQuery]);
+
   return {
     profileError,
     verifyDriver,
@@ -155,5 +166,7 @@ export function useDriverLinking(api: DriverLinkingApi) {
     driversStatus,
     searchTeam,
     createDriver,
+    updateDriver,
+    removeDriver,
   };
 }

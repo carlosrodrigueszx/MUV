@@ -48,6 +48,11 @@ public class AuthRepository {
                 .param("id", id).update();
     }
 
+    public void updateNameAndPhone(long id, String nome, String telefone) {
+        db.sql("UPDATE usuario SET nome = :nome, telefone = :telefone WHERE id = :id")
+                .param("nome", nome).param("telefone", telefone).param("id", id).update();
+    }
+
     public void insertPassenger(long id, String index, String encrypted) {
         db.sql("INSERT INTO passageiro (id, cpf_indice, dados_cifrados) VALUES (:id, :indice, :dados)")
                 .param("id", id).param("indice", index).param("dados", encrypted).update();

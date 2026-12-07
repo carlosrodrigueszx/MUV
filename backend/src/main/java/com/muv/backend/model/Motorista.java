@@ -26,6 +26,9 @@ public class Motorista {
     @Column(name = "usuario_id", unique = true)
     private Long usuarioId;
 
+    @Column(name = "cadastrado_por_empresa_id")
+    private Long cadastradoPorEmpresaId;
+
     @Column(name = "cpf_indice", unique = true)
     private String cpfIndice;
 

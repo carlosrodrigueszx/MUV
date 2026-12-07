@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LuPencil, LuTrash2 } from "react-icons/lu";
 import type { OrganizationDriver, RequestStatus, VerificationStatus } from "../types";
 import { DriverSummary } from "./DriverSummary";
 
@@ -9,6 +10,8 @@ interface OrganizationDriversSectionProps {
   drivers: OrganizationDriver[];
   status: RequestStatus;
   onVerify: (id: string, status: VerificationStatus) => Promise<void>;
+  onEdit: (driver: OrganizationDriver) => void;
+  onRemove: (driver: OrganizationDriver) => void;
 }
 
 export function OrganizationDriversSection({
@@ -18,6 +21,8 @@ export function OrganizationDriversSection({
   drivers,
   status,
   onVerify,
+  onEdit,
+  onRemove,
 }: OrganizationDriversSectionProps) {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,16 +88,41 @@ export function OrganizationDriversSection({
           className="rounded-[14px] border border-[#dfe7e8] bg-white p-4"
         >
           <DriverSummary driver={driver} size="md" />
-          <label className="mt-3 flex items-center gap-3 text-sm">
-            Verificação do motorista
-            <select aria-label={`Verificação de ${driver.name}`} value={driver.statusVerificacao}
-              disabled={savingId !== null} onChange={event => void verify(driver.id, event.target.value as VerificationStatus)}
-              className="rounded-lg border border-[#dfe7e8] bg-white p-2">
-              <option value="PENDENTE">Pendente</option>
-              <option value="VERIFICADO">Verificado</option>
-              <option value="REJEITADO">Rejeitado</option>
-            </select>
-          </label>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <label className="flex flex-wrap items-center gap-3 text-sm">
+              Verificação do motorista
+              <select aria-label={`Verificação de ${driver.name}`} value={driver.statusVerificacao}
+                disabled={savingId !== null} onChange={event => void verify(driver.id, event.target.value as VerificationStatus)}
+                className="rounded-lg border border-[#dfe7e8] bg-white p-2">
+                <option value="PENDENTE">Pendente</option>
+                <option value="VERIFICADO">Verificado</option>
+                <option value="REJEITADO">Rejeitado</option>
+              </select>
+            </label>
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onEdit(driver)}
+                disabled={!driver.editable || savingId !== null}
+                aria-label={`Editar ${driver.name}`}
+                title={driver.editable ? undefined : "Edição disponível apenas para a empresa responsável pelo cadastro"}
+                className="flex min-h-11 items-center gap-2 rounded-lg border border-[#17695b] px-3 text-sm font-semibold text-[#17695b] enabled:hover:bg-[#e5f2ee] disabled:opacity-50"
+              >
+                <LuPencil aria-hidden="true" size={16} />
+                Editar
+              </button>
+              <button
+                type="button"
+                onClick={() => onRemove(driver)}
+                disabled={savingId !== null}
+                aria-label={`Remover ${driver.name}`}
+                className="flex min-h-11 items-center gap-2 rounded-lg border border-[#b42318] px-3 text-sm font-semibold text-[#b42318] enabled:hover:bg-[#fff1f0] disabled:opacity-50"
+              >
+                <LuTrash2 aria-hidden="true" size={16} />
+                Remover
+              </button>
+            </div>
+          </div>
         </article>
       ))}
 

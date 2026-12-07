@@ -1,6 +1,7 @@
 import { driverErrorMessage } from "../errors";
 import type {
   DriverAccount,
+  EditDriverPayload,
   NewDriverPayload,
   OrganizationDriver,
   ProviderProfile,
@@ -19,6 +20,8 @@ export interface DriverLinkingApi {
     signal?: AbortSignal,
   ): Promise<OrganizationDriver[]>;
   createDriver(payload: NewDriverPayload): Promise<OrganizationDriver>;
+  updateDriver(driverId: string, payload: EditDriverPayload): Promise<OrganizationDriver>;
+  removeDriver(driverId: string): Promise<void>;
   verifyDriver(
     driverId: string,
     status: VerificationStatus,
@@ -45,8 +48,9 @@ interface MotoristaResponse {
   avatarUrl?: string | null;
   statusVerificacao?: VerificationStatus;
   dataVerificacao?: string | null;
+  editavel?: boolean;
 }
-function mapDriver(data: MotoristaResponse): DriverAccount {
+function mapDriver(data: MotoristaResponse): OrganizationDriver {
   return {
     id: String(data.id),
     name: data.nome,
@@ -60,6 +64,7 @@ function mapDriver(data: MotoristaResponse): DriverAccount {
     cnhCategory: data.categoriaCnh,
     statusVerificacao: data.statusVerificacao,
     dataVerificacao: data.dataVerificacao,
+    editable: data.editavel,
   };
 }
 export function createDriverLinkingApi({
@@ -99,6 +104,7 @@ export function createDriverLinkingApi({
         driverErrorMessage(response.status, error?.detail),
       );
     }
+    if (init.method === "DELETE" && response.status === 204) return undefined as T;
     try {
       return (await response.json()) as T;
     } catch {
@@ -147,20 +153,24 @@ export function createDriverLinkingApi({
         await request<MotoristaResponse>(path, {
           method: "POST",
           body: JSON.stringify({
-            nome: payload.name.trim(),
-            telefone: payload.phone.trim(),
-            cnh: payload.cnh.trim(),
-            categoriaCnh: payload.cnhCategory,
-            cpf: payload.cpf,
-            nascimento: toIsoDate(payload.birthDate),
-            genero: payload.gender,
+            ...await registrationFields(payload),
             email: payload.email,
             senha: payload.password,
             confirmarSenha: payload.passwordConfirmation,
-            foto: payload.photo ? await readPhoto(payload.photo) : null,
           }),
         }),
       );
+    },
+    async updateDriver(driverId, payload) {
+      const path = await driversPath();
+      return mapDriver(await request<MotoristaResponse>(`${path}/${encodeURIComponent(driverId)}`, {
+        method: "PUT",
+        body: JSON.stringify(await registrationFields(payload)),
+      }));
+    },
+    async removeDriver(driverId) {
+      const path = await driversPath();
+      await request<void>(`${path}/${encodeURIComponent(driverId)}`, { method: "DELETE" });
     },
     async linkDriver(driverId) {
       const path = await driversPath();
@@ -183,6 +193,19 @@ export function createDriverLinkingApi({
         ),
       );
     },
+  };
+}
+
+async function registrationFields(payload: EditDriverPayload) {
+  return {
+    nome: payload.name.trim(),
+    telefone: payload.phone.trim(),
+    cnh: payload.cnh.trim(),
+    categoriaCnh: payload.cnhCategory,
+    cpf: payload.cpf,
+    nascimento: toIsoDate(payload.birthDate),
+    genero: payload.gender,
+    foto: payload.photo ? await readPhoto(payload.photo) : null,
   };
 }
 

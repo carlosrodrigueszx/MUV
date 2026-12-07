@@ -14,7 +14,9 @@ export interface DriverAccount {
   statusVerificacao?: VerificationStatus;
   dataVerificacao?: string | null;
 }
-export type OrganizationDriver = DriverAccount;
+export interface OrganizationDriver extends DriverAccount {
+  editable?: boolean;
+}
 export interface ProviderProfile {
   id: number;
   organizationName: string;
@@ -33,5 +35,6 @@ export interface NewDriverPayload {
   cnhCategory: string;
   phone: string;
 }
+export type EditDriverPayload = Omit<NewDriverPayload, "email" | "password" | "passwordConfirmation">;
 export type AccountSearchStatus = "idle" | "loading" | "found" | "notFound" | "invalidIdentifier" | "error";
 export type RequestStatus = "idle" | "loading" | "ready" | "error";

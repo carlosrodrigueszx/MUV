@@ -11,7 +11,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { LuEye, LuEyeOff, LuUpload } from "react-icons/lu";
-import type { NewDriverPayload, SelectOption } from "../types";
+import type { NewDriverPayload, OrganizationDriver, SelectOption } from "../types";
 
 /** Opções padrão dos selects; podem ser substituídas por dados da API via props. */
 const defaultGenderOptions: SelectOption[] = [
@@ -29,6 +29,7 @@ const phonePattern = String.raw`(?:\(${ddd}\) ?|${ddd} ?)(?:[2-5][0-9]{3}-?[0-9]
 
 interface AddDriverModalProps {
   open: boolean;
+  driver?: OrganizationDriver;
   onClose: () => void;
   /** Deve rejeitar a Promise em caso de erro; o modal exibe a mensagem. */
   onSubmit: (payload: NewDriverPayload) => Promise<void>;
@@ -79,6 +80,9 @@ function SelectBox({
         onChange={(event) => onChange(event.target.value)}
         className={`${inputBox} appearance-none pr-9`}
       >
+        {value && !options.some((option) => option.value === value) && (
+          <option value={value}>{value}</option>
+        )}
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -109,19 +113,22 @@ function SelectBox({
 function buildInitialForm(
   genderOptions: SelectOption[],
   cnhCategoryOptions: SelectOption[],
+  driver?: OrganizationDriver,
 ): NewDriverPayload {
+  const phone = driver?.phone.replace(/\D/g, "") ?? "";
+  const nationalPhone = phone.length > 11 && phone.startsWith("55") ? phone.slice(2) : phone;
   return {
-    name: "",
-    birthDate: "",
-    gender: genderOptions[0]?.value ?? "",
-    cpf: "",
-    cnh: "",
+    name: driver?.name ?? "",
+    birthDate: driver?.birthDate ?? "",
+    gender: driver?.gender ?? genderOptions[0]?.value ?? "",
+    cpf: formatarCpf(driver?.cpf ?? ""),
+    cnh: driver?.cnh ?? "",
     cnhCategory:
-      cnhCategoryOptions.find((option) => option.value === "D")?.value ??
+      driver?.cnhCategory ?? cnhCategoryOptions.find((option) => option.value === "D")?.value ??
       cnhCategoryOptions[0]?.value ??
       "",
-    phone: "",
-    email: "",
+    phone: formatarTelefone(nationalPhone),
+    email: driver?.email ?? "",
     password: "",
     passwordConfirmation: "",
     photo: null,
@@ -136,10 +143,11 @@ export function AddDriverModal(props: AddDriverModalProps) {
 function AddDriverModalContent({
   onClose,
   onSubmit,
+  driver,
   genderOptions = defaultGenderOptions,
   cnhCategoryOptions = defaultCnhCategoryOptions,
 }: AddDriverModalProps) {
-  const [form, setForm] = useState(() => buildInitialForm(genderOptions, cnhCategoryOptions));
+  const [form, setForm] = useState(() => buildInitialForm(genderOptions, cnhCategoryOptions, driver));
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -150,6 +158,7 @@ function AddDriverModalContent({
   const id = (name: string) => `${uid}-${name}`;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<string | null>(null);
+  const photoUrl = photoPreview ?? driver?.avatarUrl;
 
   // Libera a URL do preview ao fechar.
   useEffect(
@@ -191,7 +200,7 @@ function AddDriverModalContent({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (form.password !== form.passwordConfirmation) {
+    if (!driver && form.password !== form.passwordConfirmation) {
       setError("As senhas não coincidem.");
       return;
     }
@@ -201,7 +210,7 @@ function AddDriverModalContent({
       await onSubmit({ ...form, phone: `+55${form.phone.replace(/\D/g, "")}` });
       onClose();
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Não foi possível adicionar o motorista.");
+      setError(error instanceof Error ? error.message : "Não foi possível salvar o motorista.");
     } finally {
       setIsSubmitting(false);
     }
@@ -222,17 +231,18 @@ function AddDriverModalContent({
         onSubmit={handleSubmit}
         className="my-auto flex w-[624px] max-w-full flex-col items-center gap-6 rounded-3xl border border-[#dfe7e8] bg-white py-[42px] shadow-[0_7px_10px_rgba(0,0,0,0.1)]"
       >
-        <h2 id={id("title")} className="sr-only">
-          Novo motorista
+        <h2 id={id("title")} className={driver ? "text-lg font-semibold text-[#1d2d32]" : "sr-only"}>
+          {driver ? "Editar motorista" : "Novo motorista"}
         </h2>
 
         <button
           type="button"
+          aria-label={photoUrl ? "Alterar foto do motorista" : "Adicionar foto do motorista"}
           onClick={() => fileInputRef.current?.click()}
           className="flex h-[140px] w-[140px] shrink-0 flex-col items-center justify-center gap-3 overflow-hidden rounded-full border border-[#dfe7e8] bg-[#d9d9d9] text-[#6d6d6d] transition-colors hover:bg-[#d0d0d0]"
         >
-          {photoPreview ? (
-            <img src={photoPreview} alt="Prévia da foto do motorista" className="h-full w-full object-cover" />
+          {photoUrl ? (
+            <img src={photoUrl} alt="Prévia da foto do motorista" className="h-full w-full object-cover" />
           ) : (
             <>
               <LuUpload aria-hidden="true" size={48} strokeWidth={1.5} className="text-[#4d4d4d]" />
@@ -345,7 +355,8 @@ function AddDriverModalContent({
             <input
               id={id("email")}
               type="email"
-              required
+              required={!driver}
+              readOnly={Boolean(driver)}
               value={form.email}
               onChange={setField("email")}
               placeholder="E-mail do Motorista"
@@ -358,7 +369,8 @@ function AddDriverModalContent({
               <input
                 id={id("password")}
                 type={showPassword ? "text" : "password"}
-                required
+                required={!driver}
+                disabled={Boolean(driver)}
                 minLength={8}
                 maxLength={72}
                 autoComplete="new-password"
@@ -369,6 +381,7 @@ function AddDriverModalContent({
               />
               <button
                 type="button"
+                disabled={Boolean(driver)}
                 aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                 aria-controls={id("password")}
                 aria-pressed={showPassword}
@@ -385,7 +398,8 @@ function AddDriverModalContent({
               <input
                 id={id("password-confirmation")}
                 type={showPasswordConfirmation ? "text" : "password"}
-                required
+                required={!driver}
+                disabled={Boolean(driver)}
                 minLength={8}
                 maxLength={72}
                 autoComplete="new-password"
@@ -396,6 +410,7 @@ function AddDriverModalContent({
               />
               <button
                 type="button"
+                disabled={Boolean(driver)}
                 aria-label={showPasswordConfirmation ? "Ocultar confirmação de senha" : "Mostrar confirmação de senha"}
                 aria-controls={id("password-confirmation")}
                 aria-pressed={showPasswordConfirmation}
@@ -407,6 +422,10 @@ function AddDriverModalContent({
             </div>
           </Field>
         </div>
+
+        {driver && (
+          <p className="w-full px-11 text-sm text-[#637479]">O e-mail de login e a senha são gerenciados pelo motorista.</p>
+        )}
 
         {error && (
           <p role="alert" className="w-full px-11 text-[13px] leading-[19px] text-[#b42318]">
@@ -428,7 +447,7 @@ function AddDriverModalContent({
             disabled={isSubmitting}
             className="h-[49px] flex-1 rounded-xl bg-[#17695b] text-[16px] leading-[23px] font-semibold text-white transition-colors hover:bg-[#104e43] disabled:opacity-60"
           >
-            Adicionar Motorista
+            {driver ? "Salvar alterações" : "Adicionar Motorista"}
           </button>
         </div>
       </form>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ProviderLayout } from "../components/layout/ProviderLayout";
+import { RemoveDriverDialog } from "../features/driver-linking/components/RemoveDriverDialog";
 import {
   AddDriverModal,
   AddDriverSection,
@@ -7,6 +8,7 @@ import {
   createDriverLinkingApi,
   useDriverLinking,
   type DriverLinkingApi,
+  type OrganizationDriver,
 } from "../features/driver-linking";
 
 interface DriverLinkingProps {
@@ -22,7 +24,9 @@ export default function DriverLinking({ api: injectedApi }: DriverLinkingProps) 
     [injectedApi],
   );
   const driverLinking = useDriverLinking(api);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [action, setAction] = useState<
+    { type: "create" } | { type: "edit" | "remove"; driver: OrganizationDriver } | null
+  >(null);
   const { profile } = driverLinking;
 
   return (
@@ -46,7 +50,7 @@ export default function DriverLinking({ api: injectedApi }: DriverLinkingProps) 
             identifier={driverLinking.identifier}
             onIdentifierChange={driverLinking.setIdentifier}
             onSearch={driverLinking.searchAccount}
-            onNewDriver={() => setModalOpen(true)}
+            onNewDriver={() => setAction({ type: "create" })}
             status={driverLinking.searchStatus}
             account={driverLinking.foundAccount}
             onLink={driverLinking.linkFoundAccount}
@@ -60,15 +64,27 @@ export default function DriverLinking({ api: injectedApi }: DriverLinkingProps) 
             drivers={driverLinking.drivers}
             status={driverLinking.driversStatus}
             onVerify={driverLinking.verifyDriver}
+            onEdit={(driver) => setAction({ type: "edit", driver })}
+            onRemove={(driver) => setAction({ type: "remove", driver })}
           />
         </div>
       </div>
 
       <AddDriverModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onSubmit={driverLinking.createDriver}
+        open={action?.type === "create" || action?.type === "edit"}
+        driver={action?.type === "edit" ? action.driver : undefined}
+        onClose={() => setAction(null)}
+        onSubmit={action?.type === "edit"
+          ? (payload) => driverLinking.updateDriver(action.driver.id, payload)
+          : driverLinking.createDriver}
       />
+      {action?.type === "remove" && (
+        <RemoveDriverDialog
+          driver={action.driver}
+          onClose={() => setAction(null)}
+          onRemove={driverLinking.removeDriver}
+        />
+      )}
     </ProviderLayout>
   );
 }
