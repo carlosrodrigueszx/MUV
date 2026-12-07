@@ -81,7 +81,7 @@ export function ProviderLayout({
   const requestPath = providerId && (companyPortal || portalHome === autonomousPortal)
     ? `${portalHome}/solicitacoes` : undefined;
   const [requestCount, setRequestCount] = useState(0);
-  const areaHome = portalHome;
+  const areaHome = inAdminPortal ? "/admin" : portalHome;
   const portalNav = navItems ?? (portalHome === autonomousPortal ? autonomousNavItems
     : inDriverPortal ? driverNavItems : providerNavItems);
   const section = portalNav.find(item => item.key === activeNavKey);
@@ -136,7 +136,7 @@ export function ProviderLayout({
       style={{ fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif" }}
     >
       <PortalSidebar
-        portalHome={portalHome} displayPortalLabel={displayPortalLabel}
+        portalHome={areaHome} displayPortalLabel={displayPortalLabel}
         items={portalNav} activeNavKey={anchorNav?.key ?? activeNavKey} activeAnchor={Boolean(anchorNav)}
         badges={badges} accountName={session?.nome} organizationName={organizationName} avatarUrl={avatarUrl}
         profileLabel={companyPortal && organizationVerified ? "Empresa · Verificada" : portal?.profile ?? profileLabel}

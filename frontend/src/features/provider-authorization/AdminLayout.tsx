@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
-import { LuLayoutDashboard, LuShieldCheck } from "react-icons/lu";
+import { LuCalendarClock, LuHistory, LuLayoutDashboard, LuShieldCheck, LuUsers } from "react-icons/lu";
 import { ProviderLayout } from "../../components/layout/ProviderLayout";
 import type { Session } from "../auth/api";
 
 const navigation = [
-  { key: "overview", label: "Visão geral", to: "/admin/prestadores", icon: LuLayoutDashboard },
+  { key: "overview", label: "Visão geral", to: "/admin", icon: LuLayoutDashboard },
+  { key: "users", label: "Usuários", to: "/admin/usuarios", icon: LuUsers },
   { key: "authorizations", label: "Autorizações", to: "/admin/prestadores", icon: LuShieldCheck },
+  { key: "active", label: "Fretes ativos", to: "/admin/fretes", icon: LuCalendarClock },
+  { key: "history", label: "Histórico", to: "/admin/historico", icon: LuHistory },
 ];
 
 export function AdminLayout({ children, pageTitle, activeNavKey, account }: {
