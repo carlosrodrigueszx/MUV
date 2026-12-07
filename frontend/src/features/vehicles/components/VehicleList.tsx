@@ -1,13 +1,14 @@
 
 import type { Vehicle } from "../types";
-import { LuCarFront, LuPackage, LuPencil } from "react-icons/lu";
+import { LuCarFront, LuPackage, LuPencil, LuTrash2 } from "react-icons/lu";
 
 interface VehicleListProps {
   vehicles: Vehicle[];
   onEdit: (vehicle: Vehicle) => void;
+  onDelete: (vehicle: Vehicle) => void;
 }
 
-export function VehicleList({ vehicles, onEdit }: VehicleListProps) {
+export function VehicleList({ vehicles, onEdit, onDelete }: VehicleListProps) {
   if (vehicles.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-[#cbd5d7] bg-white p-10 text-center">
@@ -86,14 +87,26 @@ export function VehicleList({ vehicles, onEdit }: VehicleListProps) {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onEdit(vehicle)}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-[#17695b] px-4 py-2.5 text-sm font-semibold text-[#17695b] transition-colors enabled:hover:cursor-pointer hover:bg-[#e5f2ee]"
-          >
-            <LuPencil aria-hidden="true" size={16} />
-            Editar veículo
-          </button>
+          <div className="mt-5 flex gap-2">
+            <button
+              type="button"
+              onClick={() => onEdit(vehicle)}
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-[#17695b] px-3 py-2.5 text-sm font-semibold text-[#17695b] transition-colors enabled:hover:cursor-pointer hover:bg-[#e5f2ee]"
+            >
+              <LuPencil aria-hidden="true" size={16} />
+              Editar
+            </button>
+            <button
+              type="button"
+              onClick={() => onDelete(vehicle)}
+              disabled={vehicle.status !== "ativo"}
+              aria-label={`Excluir veículo ${vehicle.brand} ${vehicle.model}`}
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-[#b42318] px-3 py-2.5 text-sm font-semibold text-[#b42318] transition-colors enabled:hover:cursor-pointer enabled:hover:bg-[#fff1f0] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <LuTrash2 aria-hidden="true" size={16} />
+              Excluir
+            </button>
+          </div>
         </article>
       ))}
     </div>

@@ -26,7 +26,7 @@ public class VehicleSecurityConfig {
             cors.addAllowedOrigin("https://" + codespaceName + "-5173." + forwardingDomain);
             cors.addAllowedOrigin("https://localhost:5173");
         }
-        cors.setAllowedMethods(List.of("GET", "HEAD", "POST", "PUT"));
+        cors.setAllowedMethods(List.of("GET", "HEAD", "POST", "PUT", "DELETE"));
         cors.setAllowedHeaders(List.of("Accept", "Content-Type", "X-CSRF-TOKEN"));
         cors.setAllowCredentials(true);
         var corsSource = new UrlBasedCorsConfigurationSource();

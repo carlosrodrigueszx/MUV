@@ -79,6 +79,32 @@ class VehicleServiceIntegrationTest {
     }
 
     @Test
+    void deactivatesOnlyOwnedVehicleAndKeepsItAvailableForHistory() {
+        VehicleResponse saved = service.create(email,
+                request("passageiros", "QRS1T23", "4", "Veículo de teste"));
+        String otherEmail = "rf004-outro-" + java.util.UUID.randomUUID() + "@example.test";
+        Long otherId = jdbc.queryForObject("""
+                INSERT INTO usuario (nome, telefone, email, senha, is_admin)
+                VALUES ('Outro Prestador RF004', '85999990001', ?, 'hash-de-teste', false)
+                RETURNING id
+                """, Long.class, otherEmail);
+        jdbc.update("INSERT INTO prestador (id) VALUES (?)", otherId);
+
+        assertThatThrownBy(() -> service.deactivate(otherEmail, saved.id()))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Veículo não encontrado");
+        assertThat(jdbc.queryForObject("SELECT ativo FROM veiculo WHERE id = ?", Boolean.class, saved.id()))
+                .isTrue();
+
+        service.deactivate(email, saved.id());
+
+        assertThat(jdbc.queryForObject("SELECT ativo FROM veiculo WHERE id = ?", Boolean.class, saved.id()))
+                .isFalse();
+        assertThat(service.list(email)).filteredOn(vehicle -> vehicle.id() == saved.id())
+                .singleElement().satisfies(vehicle -> assertThat(vehicle.status()).isEqualTo("inativo"));
+    }
+
+    @Test
     void persistsAndKeepsVehiclePhotoWhenUpdatingOtherDetails() throws IOException {
         String photo = samplePhoto();
         VehicleResponse saved = service.create(email,

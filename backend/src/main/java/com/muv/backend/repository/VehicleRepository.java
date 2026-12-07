@@ -106,6 +106,11 @@ public class VehicleRepository {
         return updated == 1;
     }
 
+    public boolean deactivate(long id, long providerId) {
+        return db.sql("UPDATE veiculo SET ativo = FALSE WHERE id = :id AND id_prestador = :providerId")
+                .param("id", id).param("providerId", providerId).update() == 1;
+    }
+
     public List<String> findAdditionalPhotos(long id) {
         return db.sql("""
                 SELECT foto, foto_tipo FROM veiculo_foto_adicional
