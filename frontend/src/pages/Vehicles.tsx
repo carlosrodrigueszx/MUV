@@ -135,7 +135,7 @@ export default function Vehicles() {
           >
             <h2 id="delete-vehicle-title" className="text-lg font-bold text-[#26383d]">Excluir veículo?</h2>
             <p id="delete-vehicle-description" className="mt-2 text-sm leading-6 text-[#637479]">
-              {vehicleToDelete.brand} {vehicleToDelete.model} será desativado e permanecerá visível como inativo.
+              {vehicleToDelete.brand} {vehicleToDelete.model} será removido da sua lista de veículos.
               Viagens e históricos relacionados serão preservados.
             </p>
             {deleteError && <p role="alert" className="mt-3 rounded-lg bg-[#fff1f0] p-3 text-sm text-[#b42318]">{deleteError}</p>}

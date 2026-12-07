@@ -28,7 +28,7 @@ public class VehicleRepository {
                 SELECT id, modalidade, marca, modelo, ano, placa, cor,
                        capacidade_passageiros, capacidade_carga_kg, consumo_medio_km_litro,
                        foto, foto_tipo, descricao, ativo, tipo_combustivel, consumo_medio_km_kwh, comodidades
-                FROM veiculo WHERE id_prestador = :providerId
+                FROM veiculo WHERE id_prestador = :providerId AND ativo
                 ORDER BY marca, modelo, id
                 """).param("providerId", providerId).query(VEHICLE_ROW).list();
     }
@@ -38,13 +38,13 @@ public class VehicleRepository {
                 SELECT id, modalidade, marca, modelo, ano, placa, cor,
                        capacidade_passageiros, capacidade_carga_kg, consumo_medio_km_litro,
                        foto, foto_tipo, descricao, ativo, tipo_combustivel, consumo_medio_km_kwh, comodidades
-                FROM veiculo WHERE id = :id AND id_prestador = :providerId
+                FROM veiculo WHERE id = :id AND id_prestador = :providerId AND ativo
                 """).param("id", id).param("providerId", providerId)
                 .query(VEHICLE_ROW).optional();
     }
 
     public Optional<String> findModalityByIdAndProvider(long id, long providerId) {
-        return db.sql("SELECT modalidade FROM veiculo WHERE id = :id AND id_prestador = :providerId")
+        return db.sql("SELECT modalidade FROM veiculo WHERE id = :id AND id_prestador = :providerId AND ativo")
                 .param("id", id).param("providerId", providerId)
                 .query(String.class).optional();
     }
@@ -90,7 +90,7 @@ public class VehicleRepository {
                     comodidades = COALESCE(:features, comodidades),
                     foto = CASE WHEN :replacePhoto THEN :photo ELSE foto END,
                     foto_tipo = CASE WHEN :replacePhoto THEN :photoType ELSE foto_tipo END
-                WHERE id = :id AND id_prestador = :providerId
+                WHERE id = :id AND id_prestador = :providerId AND ativo
                 """).param("model", vehicle.model().trim()).param("year", vehicle.year())
                 .param("color", vehicle.color().trim()).param("plate", plate)
                 .param("passengerCapacity", passengerCapacity).param("cargoCapacity", cargoCapacity)

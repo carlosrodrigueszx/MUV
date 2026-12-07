@@ -3,6 +3,7 @@ package com.muv.backend.system;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.openqa.selenium.support.ui.ExpectedConditions.invisibilityOfElementLocated;
 import static org.openqa.selenium.support.ui.ExpectedConditions.visibilityOfElementLocated;
 
 import java.awt.Color;
@@ -36,7 +37,7 @@ class VehicleManagementSystemTest {
     @Value("${rf004.evidence-dir:../docs/testes/evidencias/RF004}") private String evidenceDir;
 
     @Test
-    void providerCreatesEditsAndPersistsVehicleThroughInterface() throws IOException {
+    void providerCreatesEditsAndRemovesVehicleThroughInterface() throws IOException {
         String email = System.getenv("MUV_E2E_PROVIDER_EMAIL");
         String password = System.getenv("MUV_E2E_PROVIDER_PASSWORD");
         assumeTrue(email != null && !email.isBlank() && password != null && !password.isBlank(),
@@ -47,6 +48,8 @@ class VehicleManagementSystemTest {
         String base = baseUrl.replaceAll("/+$", "");
         WebDriver driver = drivers.getObject();
         WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(20));
+        By card = By.xpath("//article[contains(., '" + plate + "')]");
+        By edit = By.xpath(".//button[normalize-space()='Editar']");
         Long vehicleId = null;
         boolean success = false;
         try {
@@ -95,7 +98,7 @@ class VehicleManagementSystemTest {
             driver.findElement(By.id("vehicle-description")).sendKeys("Registro sistêmico RF004");
             driver.findElement(By.xpath("//button[normalize-space()='Cadastrar veículo']")).click();
 
-            wait.until(visibilityOfElementLocated(By.xpath("//*[contains(normalize-space(), '" + plate + "')]")));
+            wait.until(visibilityOfElementLocated(card));
             vehicleId = jdbc.queryForObject("""
                     SELECT id FROM veiculo WHERE placa = ?
                       AND id_prestador = (SELECT id FROM usuario WHERE lower(email) = lower(?))
@@ -116,7 +119,7 @@ class VehicleManagementSystemTest {
             Files.write(evidence.resolve("RF004-veiculo-com-foto.png"),
                     ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES));
 
-            driver.findElement(By.xpath("//article[contains(., '" + plate + "')]//button[contains(., 'Editar veículo')]")).click();
+            driver.findElement(card).findElement(edit).click();
             wait.until(visibilityOfElementLocated(By.cssSelector("img[alt='Foto 2 do veículo']")));
             assertTrue(driver.findElement(pets).isSelected());
             assertTrue(driver.findElement(smoking).isSelected());
@@ -138,13 +141,27 @@ class VehicleManagementSystemTest {
                     "SELECT comodidades::text FROM veiculo WHERE id = ?", String.class, vehicleId));
             jdbc.update("UPDATE veiculo SET marca = 'Marca antiga', modelo = 'Modelo antigo', cor = 'Verde metálico' WHERE id = ?",
                     vehicleId);
-            driver.findElement(By.xpath("//article[contains(., '" + plate + "')]//button[contains(., 'Editar veículo')]")).click();
+            driver.findElement(card).findElement(edit).click();
             var savedBrand = new Select(wait.until(visibilityOfElementLocated(By.id("vehicle-brand"))));
             assertEquals("Marca antiga", savedBrand.getFirstSelectedOption().getDomProperty("value"));
             assertEquals("Modelo antigo", new Select(driver.findElement(By.id("vehicle-model")))
                     .getFirstSelectedOption().getDomProperty("value"));
             assertEquals("Verde metálico", new Select(driver.findElement(By.id("vehicle-color")))
                     .getFirstSelectedOption().getDomProperty("value"));
+            driver.findElement(By.xpath("//button[normalize-space()='Descartar']")).click();
+            By deleteButton = By.xpath(".//button[normalize-space()='Excluir']");
+            By dialog = By.cssSelector("[role='alertdialog']");
+            wait.until(visibilityOfElementLocated(card)).findElement(deleteButton).click();
+            wait.until(visibilityOfElementLocated(dialog)).findElement(By.xpath(".//button[normalize-space()='Cancelar']")).click();
+            wait.until(visibilityOfElementLocated(card)).findElement(deleteButton).click();
+            wait.until(visibilityOfElementLocated(dialog)).findElement(By.xpath(".//button[normalize-space()='Excluir veículo']")).click();
+            wait.until(invisibilityOfElementLocated(dialog));
+            wait.until(invisibilityOfElementLocated(card));
+            assertEquals(Boolean.FALSE, jdbc.queryForObject("SELECT ativo FROM veiculo WHERE id = ?", Boolean.class, vehicleId));
+            driver.navigate().refresh();
+            wait.until(visibilityOfElementLocated(By.xpath("//h1[normalize-space()='Gestão de veículos']")));
+            wait.until(invisibilityOfElementLocated(By.xpath("//p[normalize-space()='Carregando veículos...']")));
+            assertTrue(driver.findElements(card).isEmpty());
             success = true;
         } catch (RuntimeException | AssertionError failure) {
             saveScreenshot(driver);
@@ -157,7 +174,7 @@ class VehicleManagementSystemTest {
             if (success) {
                 Files.createDirectories(Path.of(evidenceDir));
                 Files.writeString(Path.of(evidenceDir, "RF004-selenium.txt"),
-                        "Cadastro, edição, leitura na interface e persistência no banco: aprovado.\nPlaca: " + plate);
+                        "Cadastro, edição, exclusão na interface e persistência no banco: aprovado.\nPlaca: " + plate);
             }
         }
     }
