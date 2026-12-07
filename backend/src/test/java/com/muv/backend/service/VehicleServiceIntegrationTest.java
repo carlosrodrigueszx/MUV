@@ -79,9 +79,11 @@ class VehicleServiceIntegrationTest {
     }
 
     @Test
-    void deactivatesOnlyOwnedVehicleAndKeepsItAvailableForHistory() {
+    void removesOnlyOwnedVehicleFromManagementAndPreservesItsRecord() {
         VehicleResponse saved = service.create(email,
                 request("passageiros", "QRS1T23", "4", "Veículo de teste"));
+        VehicleResponse remaining = service.create(email,
+                request("passageiros", "QRS2T23", "4", "Outro veículo da frota"));
         String otherEmail = "rf004-outro-" + java.util.UUID.randomUUID() + "@example.test";
         Long otherId = jdbc.queryForObject("""
                 INSERT INTO usuario (nome, telefone, email, senha, is_admin)
@@ -100,8 +102,16 @@ class VehicleServiceIntegrationTest {
 
         assertThat(jdbc.queryForObject("SELECT ativo FROM veiculo WHERE id = ?", Boolean.class, saved.id()))
                 .isFalse();
-        assertThat(service.list(email)).filteredOn(vehicle -> vehicle.id() == saved.id())
-                .singleElement().satisfies(vehicle -> assertThat(vehicle.status()).isEqualTo("inativo"));
+        assertThat(service.list(email)).extracting(VehicleResponse::id).containsExactly(remaining.id());
+        assertThatThrownBy(() -> service.get(email, saved.id()))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Veículo não encontrado");
+        assertThatThrownBy(() -> service.update(email, saved.id(),
+                request("passageiros", "QRS1T23", "4", "Tentativa de edição")))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Veículo não encontrado");
+        assertThat(jdbc.queryForObject("SELECT descricao FROM veiculo WHERE id = ?", String.class, saved.id()))
+                .isEqualTo("Veículo de teste");
     }
 
     @Test
