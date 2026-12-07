@@ -1,6 +1,7 @@
 package com.muv.backend.service;
 
 import com.muv.backend.model.Motorista;
+import com.muv.backend.dto.MotoristaEdicaoRequest;
 import com.muv.backend.model.Prestador;
 import com.muv.backend.model.VinculoMotorista;
 import com.muv.backend.model.VinculoMotoristaId;
@@ -18,6 +19,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
+import java.sql.SQLException;
 
 import java.util.Collections;
 import java.util.List;
@@ -83,6 +86,29 @@ class DriverLinkingServiceTest {
         assertEquals(1, resultado.size());
         assertEquals("PENDENTE", resultado.get(0).getStatusVerificacao());
         verify(vinculoMotoristaRepository, times(1)).findByIdPrestadorId(1L);
+    }
+
+    @Test
+    void bloqueiaEdicaoSemAutoriaComprovadaOuComOutraEmpresa() {
+        when(vinculoMotoristaRepository.buscarParaAlterar(1L, 10L)).thenReturn(Optional.of(vinculoMock));
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
+                () -> driverLinkingService.editarMotorista(1L, 10L, mock(MotoristaEdicaoRequest.class))).getStatusCode());
+        motoristaMock.setCadastradoPorEmpresaId(2L);
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
+                () -> driverLinkingService.editarMotorista(1L, 10L, mock(MotoristaEdicaoRequest.class))).getStatusCode());
+        verifyNoInteractions(driverAccounts);
+    }
+
+    @Test
+    void informaConflitoQuandoUmFreteReferenciaOVinculo() {
+        when(vinculoMotoristaRepository.buscarParaAlterar(1L, 10L)).thenReturn(Optional.of(vinculoMock));
+        doThrow(new DataIntegrityViolationException("FK", new SQLException("FK", "23503")))
+                .when(vinculoMotoristaRepository).flush();
+
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
+                () -> driverLinkingService.removerVinculo(1L, 10L)).getStatusCode());
+        verify(vinculoMotoristaRepository).delete(vinculoMock);
+        verifyNoInteractions(motoristaRepository, driverAccounts);
     }
 
     @Test

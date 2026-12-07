@@ -2,6 +2,7 @@ package com.muv.backend.controller;
 
 import com.muv.backend.dto.MotoristaCadastroRequest;
 import com.muv.backend.dto.MotoristaConsultaResponse;
+import com.muv.backend.dto.MotoristaEdicaoRequest;
 import com.muv.backend.dto.MotoristaVerificacaoRequest;
 import com.muv.backend.dto.MotoristaVinculacaoPerfilResponse;
 import com.muv.backend.dto.PrestadorConsultaResponse;
@@ -129,6 +130,21 @@ public class DriverLinkingController {
         driverLinkingService.autorizar(prestadorId, email(principal));
         return driverAccounts.resposta(driverLinkingService.atualizarVerificacao(
                 prestadorId, motoristaId, data.statusVerificacao(), prestadorId));
+    }
+
+    @PutMapping("/{prestadorId}/motoristas/{motoristaId}")
+    public MotoristaConsultaResponse editarMotorista(@PathVariable Long prestadorId,
+            @PathVariable Long motoristaId, @Valid @RequestBody MotoristaEdicaoRequest dados,
+            Principal principal) {
+        driverLinkingService.autorizar(prestadorId, email(principal));
+        return driverAccounts.resposta(driverLinkingService.editarMotorista(prestadorId, motoristaId, dados));
+    }
+
+    @DeleteMapping("/{prestadorId}/motoristas/{motoristaId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removerVinculo(@PathVariable Long prestadorId, @PathVariable Long motoristaId, Principal principal) {
+        driverLinkingService.autorizar(prestadorId, email(principal));
+        driverLinkingService.removerVinculo(prestadorId, motoristaId);
     }
 
     private static String email(Principal principal) {

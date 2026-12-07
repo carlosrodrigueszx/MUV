@@ -93,6 +93,31 @@ class DriverLinkingControllerTest {
     }
 
     @Test
+    void editaCadastroSemExporCredenciais() throws Exception {
+        vinculo.getId().setPrestadorId(1L);
+        vinculo.getMotorista().setCadastradoPorEmpresaId(1L);
+        when(service.editarMotorista(eq(1L), eq(10L), any())).thenReturn(vinculo);
+        mvc.perform(put("/api/prestadores/1/motoristas/10").principal(() -> "gestor@example.test")
+                .contentType("application/json").content("""
+                {"nome":"Motorista Teste","telefone":"85900000000","cnh":"12345678900","categoriaCnh":"D",
+                 "cpf":"12345678909","nascimento":"1990-01-01","genero":"masculino"}
+                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.editavel").value(true))
+                .andExpect(jsonPath("$.senha").doesNotExist());
+        verify(service).autorizar(1L, "gestor@example.test");
+    }
+
+    @Test
+    void removeVinculoDaEmpresaDaSessao() throws Exception {
+        mvc.perform(delete("/api/prestadores/1/motoristas/10").principal(() -> "gestor@example.test"))
+                .andExpect(status().isNoContent());
+        var ordem = inOrder(service);
+        ordem.verify(service).autorizar(1L, "gestor@example.test");
+        ordem.verify(service).removerVinculo(1L, 10L);
+    }
+
+    @Test
     void buscaRetornaContaDoMotoristaEExigeGestorDaOrganizacao() throws Exception {
         Motorista m = vinculo.getMotorista();
         when(accounts.buscar("123.456.789-09")).thenReturn(m);
