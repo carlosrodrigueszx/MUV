@@ -5,6 +5,7 @@ export interface VehicleApi {
   getVehicle(id: string): Promise<Vehicle | null>;
   createVehicle(payload: NewVehiclePayload): Promise<Vehicle>;
   updateVehicle(id: string, payload: NewVehiclePayload): Promise<Vehicle>;
+  deleteVehicle(id: string): Promise<void>;
 }
 
 interface VehicleResponse extends Omit<Vehicle, "id"> {
@@ -113,6 +114,16 @@ export function createVehicleApi(): VehicleApi {
       });
       if (!response.ok) throw await responseError(response);
       return toVehicle(await response.json() as VehicleResponse);
+    },
+
+    async deleteVehicle(id) {
+      const token = await csrf();
+      const response = await fetch(`${apiBase}/api/veiculos/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        credentials: "include",
+        headers: { [token.headerName]: token.token },
+      });
+      if (!response.ok) throw await responseError(response);
     },
   };
 }

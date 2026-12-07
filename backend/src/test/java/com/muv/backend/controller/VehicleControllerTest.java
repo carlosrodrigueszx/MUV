@@ -4,6 +4,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -117,6 +118,14 @@ class VehicleControllerTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(42));
+    }
+
+    @Test
+    void deactivatesVehicleAndReturnsNoContent() throws Exception {
+        mvc.perform(delete("/api/veiculos/42").principal(() -> "provider@example.test"))
+                .andExpect(status().isNoContent());
+
+        verify(service).deactivate("provider@example.test", 42L);
     }
 
     private static VehicleResponse vehicle() {

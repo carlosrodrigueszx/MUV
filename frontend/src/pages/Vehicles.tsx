@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { LuTrash2 } from "react-icons/lu";
 import { ProviderLayout } from "../components/layout/ProviderLayout";
 import { createVehicleApi } from "../features/vehicles/api/vehicleApi";
 import { useVehicles } from "../features/vehicles/hooks/useVehicles";
@@ -8,7 +9,7 @@ import type { Vehicle, NewVehiclePayload } from "../features/vehicles/types";
 
 export default function Vehicles() {
   const api = useMemo(() => createVehicleApi(), []);
-  const { vehicles, loading, error, createVehicle, updateVehicle } =
+  const { vehicles, loading, error, createVehicle, updateVehicle, loadVehicles } =
     useVehicles(api);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -16,6 +17,9 @@ export default function Vehicles() {
 
   const [loadingVehicle, setLoadingVehicle] = useState(false);
   const [detailsError, setDetailsError] = useState("");
+  const [vehicleToDelete, setVehicleToDelete] = useState<Vehicle | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [deletingVehicle, setDeletingVehicle] = useState(false);
 
   function handleNewVehicle() {
     setDetailsError("");
@@ -44,6 +48,21 @@ export default function Vehicles() {
       await updateVehicle(selectedVehicle.id, payload);
     } else {
       await createVehicle(payload);
+    }
+  }
+
+  async function handleDeleteVehicle() {
+    if (!vehicleToDelete || deletingVehicle) return;
+    setDeletingVehicle(true);
+    setDeleteError("");
+    try {
+      await api.deleteVehicle(vehicleToDelete.id);
+      await loadVehicles();
+      setVehicleToDelete(null);
+    } catch (issue) {
+      setDeleteError(issue instanceof Error ? issue.message : "Não foi possível excluir o veículo.");
+    } finally {
+      setDeletingVehicle(false);
     }
   }
 
@@ -93,8 +112,53 @@ export default function Vehicles() {
           ) : error ? (
             <p className="text-sm text-red-600">{error}</p>
           ) : (
-            <VehicleList vehicles={vehicles} onEdit={handleEditVehicle} />
+            <VehicleList vehicles={vehicles} onEdit={handleEditVehicle} onDelete={vehicle => {
+              setDeleteError("");
+              setVehicleToDelete(vehicle);
+            }} />
           )}
+        </div>
+      )}
+      {vehicleToDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !deletingVehicle) setVehicleToDelete(null);
+          }}
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-vehicle-title"
+            aria-describedby="delete-vehicle-description"
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+          >
+            <h2 id="delete-vehicle-title" className="text-lg font-bold text-[#26383d]">Excluir veículo?</h2>
+            <p id="delete-vehicle-description" className="mt-2 text-sm leading-6 text-[#637479]">
+              {vehicleToDelete.brand} {vehicleToDelete.model} será desativado e permanecerá visível como inativo.
+              Viagens e históricos relacionados serão preservados.
+            </p>
+            {deleteError && <p role="alert" className="mt-3 rounded-lg bg-[#fff1f0] p-3 text-sm text-[#b42318]">{deleteError}</p>}
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={deletingVehicle}
+                onClick={() => setVehicleToDelete(null)}
+                className="min-h-11 rounded-lg px-4 text-sm font-semibold text-[#637479] hover:bg-[#f5f7f8] disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={deletingVehicle}
+                onClick={() => void handleDeleteVehicle()}
+                className="flex min-h-11 items-center gap-2 rounded-lg bg-[#b42318] px-4 text-sm font-semibold text-white hover:bg-[#912018] disabled:opacity-50"
+              >
+                <LuTrash2 aria-hidden="true" />
+                {deletingVehicle ? "Excluindo…" : "Excluir veículo"}
+              </button>
+            </div>
+          </section>
         </div>
       )}
     </ProviderLayout>

@@ -87,6 +87,14 @@ public class VehicleService {
         return get(email, id);
     }
 
+    @Transactional
+    public void deactivate(String email, long id) {
+        long providerId = providerId(email);
+        if (!vehicles.deactivate(id, providerId)) {
+            throw notFound();
+        }
+    }
+
     private VehicleResponse withGallery(VehicleResponse vehicle) {
         var additional = vehicles.findAdditionalPhotos(vehicle.id());
         if (additional.isEmpty()) return vehicle;
